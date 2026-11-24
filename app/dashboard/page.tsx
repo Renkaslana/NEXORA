@@ -132,16 +132,16 @@ Platform: SPECO (Universitas Harkat Negeri - TIM SPECO 7A)
           1. HEADER NAVIGATION
       ============================================================================== */}
       <header className="fixed top-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-2xs">
-        <div className="h-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-6">
-            <Link href="/" className="flex items-center gap-3 group shrink-0">
+        <div className="h-16 sm:h-20 max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-3 sm:gap-6 min-w-0">
+            <Link href="/" className="flex items-center gap-2 sm:gap-3 group shrink-0">
               <Image
                 src="/brand/speco-logo.png"
                 alt="SPECO Indonesia"
                 width={136}
                 height={48}
                 priority
-                className="h-9 w-auto object-contain transition-transform group-hover:scale-105"
+                className="h-7 sm:h-9 w-auto object-contain transition-transform group-hover:scale-105"
               />
             </Link>
 
@@ -167,7 +167,7 @@ Platform: SPECO (Universitas Harkat Negeri - TIM SPECO 7A)
             </nav>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <button
               onClick={() => setActiveTab("wishlist")}
               className="hidden sm:flex items-center gap-2 px-3.5 py-2 bg-slate-100 hover:bg-slate-200/80 rounded-full text-slate-800 transition-colors text-xs font-bold"
@@ -181,14 +181,14 @@ Platform: SPECO (Universitas Harkat Negeri - TIM SPECO 7A)
 
             <button
               onClick={() => setActiveTab("notifikasi")}
-              className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 relative transition-colors"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 relative transition-colors"
               title="Notifikasi Harga"
             >
               <BellIcon className="w-5 h-5" />
-              <span className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white" />
+              <span className="absolute top-2 right-2 sm:top-2.5 sm:right-2.5 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white" />
             </button>
 
-            <div className="flex items-center gap-2.5 pl-1.5 py-1 pr-3 bg-white border border-slate-200/80 rounded-full shadow-2xs">
+            <div className="flex items-center gap-2 sm:gap-2.5 p-1 sm:pl-1.5 sm:py-1 sm:pr-3 bg-white border border-slate-200/80 rounded-full shadow-2xs">
               <div className="w-8 h-8 rounded-full bg-emerald-700 text-white flex items-center justify-center font-black text-xs">
                 {studentInitials}
               </div>
@@ -731,7 +731,7 @@ Platform: SPECO (Universitas Harkat Negeri - TIM SPECO 7A)
               {/* TAB 2: LAPTOP DISIMPAN / WISHLIST */}
               {activeTab === "wishlist" && (
                 <div className="space-y-4">
-                  <div className="p-4 rounded-2xl bg-emerald-50/80 border border-emerald-200 flex items-center justify-between">
+                  <div className="p-4 rounded-2xl bg-emerald-50/80 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     <span className="text-xs font-bold text-emerald-900">
                       Menampilkan {savedLaptops.length} laptop favorit Anda
                     </span>
@@ -740,7 +740,7 @@ Platform: SPECO (Universitas Harkat Negeri - TIM SPECO 7A)
                         setSavedLaptops([]);
                         localStorage.removeItem("speco_saved_laptops");
                       }}
-                      className="text-xs font-bold text-red-600 hover:underline"
+                      className="text-xs font-bold text-red-600 hover:underline self-start sm:self-auto"
                     >
                       Kosongkan Wishlist
                     </button>
@@ -807,14 +807,14 @@ Platform: SPECO (Universitas Harkat Negeri - TIM SPECO 7A)
 
               {/* TAB 3: KOMPARASI SIDE-BY-SIDE */}
               {activeTab === "komparasi" && (
-                <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
-                  <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div className="bg-white rounded-3xl p-4 sm:p-6 border border-slate-200/80 shadow-xs space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
                     <h2 className="text-base font-black text-slate-900">
                       Tabel Perbandingan 2 Pilihan Teratas
                     </h2>
                     <Link
                       href="/bandingkan"
-                      className="text-xs font-bold text-emerald-800 hover:underline flex items-center gap-1"
+                      className="text-xs font-bold text-emerald-800 hover:underline flex items-center gap-1 self-start sm:self-auto"
                     >
                       <span>Buka Halaman Komparasi Lengkap</span>
                       <ArrowRightIcon className="w-3.5 h-3.5" />
@@ -864,14 +864,14 @@ Platform: SPECO (Universitas Harkat Negeri - TIM SPECO 7A)
 
               {/* TAB 4: NOTIFIKASI HARGA */}
               {activeTab === "notifikasi" && (
-                <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
+                <div className="bg-white rounded-3xl p-4 sm:p-6 border border-slate-200/80 shadow-xs space-y-4">
                   <h2 className="text-base font-black text-slate-900">
                     Notifikasi Penurunan Harga Terpantau
                   </h2>
                   <div className="space-y-3">
-                    <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 flex items-center justify-between">
-                      <div>
-                        <div className="flex items-center gap-2">
+                    <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="px-2 py-0.5 rounded-full bg-emerald-700 text-white text-[10px] font-black uppercase">
                             Turun Rp400.000
                           </span>
@@ -885,15 +885,15 @@ Platform: SPECO (Universitas Harkat Negeri - TIM SPECO 7A)
                         href="https://shopee.co.id"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="px-3 py-1.5 rounded-xl bg-white text-emerald-800 border border-emerald-300 font-bold text-xs"
+                        className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-white text-emerald-800 border border-emerald-300 font-bold text-xs shrink-0"
                       >
                         Beli
                       </a>
                     </div>
 
-                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between">
-                      <div>
-                        <div className="flex items-center gap-2">
+                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="px-2 py-0.5 rounded-full bg-teal-700 text-white text-[10px] font-black uppercase">
                             Turun Rp200.000
                           </span>
@@ -907,7 +907,7 @@ Platform: SPECO (Universitas Harkat Negeri - TIM SPECO 7A)
                         href="https://tokopedia.com"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="px-3 py-1.5 rounded-xl bg-white text-slate-800 border border-slate-300 font-bold text-xs"
+                        className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-white text-slate-800 border border-slate-300 font-bold text-xs shrink-0"
                       >
                         Beli
                       </a>
