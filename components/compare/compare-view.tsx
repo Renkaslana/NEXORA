@@ -378,7 +378,7 @@ function EmptyCompare() {
   const catalog = allDetailLaptops.filter((laptop) => laptop.id.startsWith("cat-")).slice(0, 4)
   const presets = [catalog.slice(0, 2), catalog.slice(2, 4)].filter((pair) => pair.length === 2)
   const steps = [
-    "Buka katalog dan pilih dua sampai empat laptop",
+    `Buka katalog dan pilih dua sampai ${MAX_COMPARE} laptop`,
     "Lihat perbedaan spesifikasi, harga, dan skor SAW",
     "Tandai satu laptop sebagai pilihanmu",
   ]
