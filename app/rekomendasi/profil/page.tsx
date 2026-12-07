@@ -1,11 +1,15 @@
 import { Suspense } from "react";
-import type { Metadata } from "next";
 import { FlowHeader } from "@/components/layout/flow-header";
 import { ProfileView } from "@/components/profile/profile-view";
 import { Skeleton } from "@/components/ui/skeleton";
+import { seoMetadata } from "@/lib/seo";
 
 // /rekomendasi/profil — Profil Kebutuhan (PRD §8, §16). Mendukung ?mock=error (PRD §26).
-export const metadata: Metadata = { title: "Profil Kebutuhan · SPECO" };
+export const metadata = seoMetadata({
+  title: "Profil Kebutuhan Laptop",
+  description: "Ringkasan kebutuhan laptopmu: spek wajib, kompromi, dan perkiraan anggaran sebelum melihat rekomendasi.",
+  path: "/rekomendasi/profil",
+});
 
 function Fallback() {
   return (

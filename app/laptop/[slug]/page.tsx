@@ -5,6 +5,8 @@ import { FlowHeader } from "@/components/layout/flow-header";
 import { DetailView } from "@/components/laptop/detail-view";
 import { getLaptopSlugs } from "@/lib/api";
 import { allDetailLaptops } from "@/lib/detail-catalog";
+import { formatRupiahShort } from "@/lib/format";
+import { seoMetadata } from "@/lib/seo";
 
 // /laptop/[slug] — Detail Laptop (PRD §8, §19). Mendukung ?mock=error (PRD §26).
 
@@ -14,8 +16,29 @@ export function generateStaticParams() {
   return getLaptopSlugs().map((slug) => ({ slug }));
 }
 
-// Metadata statis (generateMetadata yang membaca params memblokir prefetch di Next 16).
-export const metadata: Metadata = { title: "Detail Laptop · SPECO" };
+// Judul dan canonical unik per laptop. generateMetadata mengorbankan prefetch, tetapi diperlukan
+// agar 462 halaman tidak dianggap duplikat oleh Google.
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const { slug } = await params;
+  const laptop = allDetailLaptops.find((item) => item.slug === slug);
+  const path = `/laptop/${slug}`;
+
+  if (!laptop) {
+    return seoMetadata({
+      title: "Laptop tidak ditemukan",
+      description: "Halaman laptop yang dicari tidak tersedia di katalog SPECO.",
+      path,
+    });
+  }
+
+  const name = `${laptop.brand} ${laptop.model}`;
+  return seoMetadata({
+    title: `${name} - Spesifikasi & Rekomendasi`,
+    description: `${name} sekitar ${formatRupiahShort(laptop.priceIdr)}, ${laptop.cpu.name}, RAM ${laptop.ram.gb} GB, layar ${laptop.display.inch} inci ${laptop.display.panel}. Lihat skor SAW, kelebihan, dan trade-off di SPECO.`,
+    path,
+    image: laptop.imageUrl || undefined,
+  });
+}
 
 export default function LaptopPage({ params }: { params: Params }) {
   return (

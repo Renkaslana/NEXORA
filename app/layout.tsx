@@ -42,9 +42,6 @@ export const metadata: Metadata = {
   authors: [{ name: "Muhammad Affif & TIM SPECO (Kelompok 7A)", url: "https://speco.nour.web.id" }],
   creator: "Muhammad Affif",
   publisher: "Universitas Harkat Negeri",
-  alternates: {
-    canonical: "/",
-  },
   verification: {
     google:
       process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION ||

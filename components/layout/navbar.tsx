@@ -13,10 +13,10 @@ import { Button } from "@/components/ui/button"
 // Mobile: logo + hamburger + CTA ikon. Sticky, latar putih; `tone="cobalt"` di landing (menyatu
 // dengan hero kobalt; CTA navbar memakai inverse agar kuning hanya di aksi utama hero).
 
-// "Jelajahi Laptop" (/jelajah, PRD §8 Should have) disembunyikan sampai halamannya dibuat
-// agar demo tidak menemui 404. Tambahkan kembali: { href: "/jelajah", label: "Jelajahi Laptop" }.
+// "Jelajahi Laptop" mengarah ke /katalog yang memuat seluruh 450 entri katalog.
 const links = [
   { href: "/#cara-kerja", label: "Cara Kerja" },
+  { href: "/katalog", label: "Jelajahi Laptop" },
   { href: "/#tentang", label: "Tentang" },
 ]
 
