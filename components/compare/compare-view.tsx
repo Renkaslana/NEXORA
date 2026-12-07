@@ -6,15 +6,17 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { cn } from "cn"
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/ssr/ArrowCounterClockwise"
 import { ArrowLeftIcon } from "@phosphor-icons/react/dist/ssr/ArrowLeft"
+import { ArrowRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowRight"
 import { ArrowsLeftRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowsLeftRight"
 import { CheckIcon } from "@phosphor-icons/react/dist/ssr/Check"
-import { LaptopIcon } from "@phosphor-icons/react/dist/ssr/Laptop"
 import { MedalIcon } from "@phosphor-icons/react/dist/ssr/Medal"
 import { PlusIcon } from "@phosphor-icons/react/dist/ssr/Plus"
 import { TrophyIcon } from "@phosphor-icons/react/dist/ssr/Trophy"
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/ssr/WarningCircle"
 import { XIcon } from "@phosphor-icons/react/dist/ssr/X"
 import { FlowHeader } from "@/components/layout/flow-header"
+import { LaptopRender } from "@/components/ui/laptop-render"
+import { allDetailLaptops } from "@/lib/detail-catalog"
 import { compareHref } from "@/lib/routes"
 import { Button } from "@/components/ui/button"
 import { Chip, StatusChip } from "@/components/ui/chip"
@@ -130,6 +132,18 @@ function CompareBody({ data, ids, announce }: { data: CompareData; ids: string[]
 
   return (
     <div className="flex flex-col gap-8">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-card border border-border bg-surface px-4 py-3 type-small text-text-muted">
+        <span>
+          <strong className="num font-semibold text-text">{laptops.length}</strong> laptop dipilih
+        </span>
+        <span aria-hidden="true">·</span>
+        <span>
+          <strong className="num font-semibold text-text">{rows.length}</strong> kriteria dibandingkan
+        </span>
+        <span aria-hidden="true">·</span>
+        <span>{profile ? "Profil kebutuhan aktif" : "Profil kebutuhan belum diisi"}</span>
+      </div>
+
       {/* ------------------------------------------------------------ Paling cocok untukmu */}
       {verdict && (
         <section aria-labelledby="verdict-title" data-tone="cobalt" className="flex flex-col gap-3 rounded-[20px] bg-cobalt-600 p-5 text-white md:flex-row md:items-center md:gap-6 md:p-6">
@@ -167,12 +181,14 @@ function CompareBody({ data, ids, announce }: { data: CompareData; ids: string[]
       <div className="flex flex-wrap items-center justify-between gap-3">
         <label className="flex min-h-11 cursor-pointer items-center gap-3">
           <input type="checkbox" checked={onlyDiff} onChange={(e) => setOnlyDiff(e.target.checked)} className="size-5 accent-primary" />
-          <span className="type-small text-text">Tampilkan hanya perbedaan</span>
+          <span className="type-small text-text">
+            Tampilkan hanya perbedaan <span className="text-text-muted">(sembunyikan nilai yang sama)</span>
+          </span>
         </label>
         {laptops.length < MAX_COMPARE && (
-          <Button asChild variant="ghost" size="sm">
-            <Link href={RESULTS_HREF}>
-              <PlusIcon weight="bold" aria-hidden="true" /> Tambah laptop
+          <Button asChild variant="secondary" size="sm">
+            <Link href="/katalog">
+              <PlusIcon weight="bold" aria-hidden="true" /> Tambah dari katalog
             </Link>
           </Button>
         )}
@@ -202,9 +218,14 @@ function CompareBody({ data, ids, announce }: { data: CompareData; ids: string[]
                 >
                   <div className="flex flex-col gap-2">
                     <div className="flex items-start justify-between gap-2">
-                      <span aria-hidden="true" className="grid aspect-[4/3] w-16 place-items-center rounded-control bg-cobalt-700 text-cobalt-100">
-                        <LaptopIcon weight="bold" className="size-5" />
-                      </span>
+                      <LaptopRender
+                        image={l.image}
+                        customSrc={l.imageUrl}
+                        decorative
+                        label={false}
+                        className="w-16 shrink-0 rounded-control"
+                        sizes="80px"
+                      />
                       <Button
                         variant="ghost"
                         size="icon"
@@ -279,8 +300,7 @@ function CompareBody({ data, ids, announce }: { data: CompareData; ids: string[]
                 <li key={cell.laptopId} className="flex flex-col gap-1.5 rounded-control bg-bg p-3">
                   <p className="type-small text-text">
                     <span className="num mr-2 text-text-muted">{String.fromCharCode(65 + i)}</span>
-                    <span className="sr-only">{nameOf(laptops[i])}: </span>
-                    {cell.text}
+                    <span className="font-medium">{nameOf(laptops[i])}:</span> {cell.text}
                   </p>
                   <CellBadges cell={cell} />
                 </li>
@@ -295,9 +315,18 @@ function CompareBody({ data, ids, announce }: { data: CompareData; ids: string[]
           {rows.length - shownRows.length} baris dengan nilai sama disembunyikan.
         </p>
       )}
-      <p className="type-micro text-text-muted">
-        “Unggul” = nilai terbaik di baris itu. ✓/✕ dibandingkan dengan Profil Kebutuhanmu. Data contoh (demo).
-      </p>
+      <div className="flex flex-col gap-3 rounded-card border border-border bg-surface p-4">
+        <p className="type-small text-text-muted">
+          <strong className="font-semibold text-text">Cara membaca:</strong> “Unggul” menandai nilai terbaik di
+          baris itu. ✓ berarti memenuhi kebutuhanmu, ✕ berarti kurang, dan “≈ Mendekati” berarti masih dalam
+          toleransi 10% dari budget.
+        </p>
+        <Button asChild variant="secondary" size="sm" className="self-start">
+          <Link href="/katalog">
+            Bandingkan laptop lain <ArrowRightIcon weight="bold" aria-hidden="true" />
+          </Link>
+        </Button>
+      </div>
     </div>
   )
 }
@@ -346,59 +375,74 @@ function CompareLoader({ ids, mock, onRetry, announce }: { ids: string[]; mock: 
 }
 
 function EmptyCompare() {
+  const catalog = allDetailLaptops.filter((laptop) => laptop.id.startsWith("cat-")).slice(0, 4)
+  const presets = [catalog.slice(0, 2), catalog.slice(2, 4)].filter((pair) => pair.length === 2)
+  const steps = [
+    "Buka katalog dan pilih dua sampai empat laptop",
+    "Lihat perbedaan spesifikasi, harga, dan skor SAW",
+    "Tandai satu laptop sebagai pilihanmu",
+  ]
+
   return (
-    <div className="flex flex-col items-center justify-center py-12 px-4 max-w-2xl mx-auto text-center space-y-6">
-      <div className="w-16 h-16 rounded-3xl bg-emerald-100 text-emerald-800 flex items-center justify-center shadow-sm">
-        <ArrowsLeftRightIcon className="w-8 h-8" />
-      </div>
-
-      <div>
-        <h2 className="text-2xl font-black text-slate-900 tracking-tight">
-          Pilih 2 atau 3 Laptop untuk Dibandingkan
-        </h2>
-        <p className="text-sm text-slate-500 mt-1 max-w-md mx-auto">
-          Kamu bisa memilih laptop langsung dari katalog 450 laptop di bawah ini, atau gunakan preset komparasi favorit mahasiswa.
-        </p>
-      </div>
-
-      {/* Preset Komparasi Cepat */}
-      <div className="w-full p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3 text-left">
-        <span className="text-xs font-black text-slate-900 uppercase tracking-wider block">
-          Preset Komparasi Populer Mahasiswa 2026:
+    <div className="mx-auto flex max-w-3xl flex-col gap-6 rounded-[24px] border border-border bg-surface p-6 md:p-8">
+      <div className="flex items-start gap-4">
+        <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary-soft text-primary">
+          <ArrowsLeftRightIcon weight="bold" className="size-6" aria-hidden="true" />
         </span>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-          <Link
-            href="/bandingkan?ids=lp-001,lp-002"
-            className="p-3 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 transition-all font-bold text-slate-800 flex items-center justify-between"
-          >
-            <span>ASUS Vivobook vs Lenovo IdeaPad</span>
-            <span className="text-[10px] text-emerald-700 font-black">Bandingkan →</span>
-          </Link>
-          <Link
-            href="/bandingkan?ids=lp-001,lp-004"
-            className="p-3 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 transition-all font-bold text-slate-800 flex items-center justify-between"
-          >
-            <span>Vivobook IPS vs Vivobook S OLED</span>
-            <span className="text-[10px] text-emerald-700 font-black">Bandingkan →</span>
-          </Link>
+        <div>
+          <h2 className="type-h3 text-text">Pilih minimal dua laptop</h2>
+          <p className="type-body mt-1 text-text-muted">
+            Bandingkan spesifikasi, harga, dan skor kecocokan SAW secara berdampingan. Maksimal {MAX_COMPARE} laptop
+            dalam satu perbandingan.
+          </p>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-center gap-3">
-        <Button asChild className="rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-black text-xs px-5 py-2.5 h-11 shadow-sm">
-          <Link href="/">
-            <ArrowLeftIcon weight="bold" className="w-4 h-4 mr-1.5" aria-hidden="true" />
-            <span>Pilih dari Beranda & Simulasi</span>
+      <ol className="grid gap-3 sm:grid-cols-3">
+        {steps.map((text, index) => (
+          <li key={text} className="flex items-start gap-3 rounded-card border border-border bg-bg p-3">
+            <span className="num grid size-7 shrink-0 place-items-center rounded-full bg-primary text-white type-small font-semibold">
+              {index + 1}
+            </span>
+            <span className="type-small text-text">{text}</span>
+          </li>
+        ))}
+      </ol>
+
+      {presets.length > 0 && (
+        <div className="rounded-card border border-border bg-bg p-4">
+          <p className="type-small font-semibold text-text">Contoh perbandingan cepat</p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            {presets.map((pair) => (
+              <Link
+                key={pair.map((laptop) => laptop.id).join("-")}
+                href={compareHref(pair.map((laptop) => laptop.id))}
+                className="flex items-center justify-between gap-3 rounded-control border border-border bg-surface p-3 type-small text-text hover:border-primary"
+              >
+                <span className="min-w-0">
+                  <span className="block truncate">{nameOf(pair[0])}</span>
+                  <span className="text-text-muted">vs</span>
+                  <span className="block truncate">{nameOf(pair[1])}</span>
+                </span>
+                <ArrowRightIcon weight="bold" className="size-4 shrink-0 text-primary" aria-hidden="true" />
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="flex flex-wrap gap-3">
+        <Button asChild>
+          <Link href="/katalog">
+            Jelajahi katalog laptop <ArrowRightIcon weight="bold" aria-hidden="true" />
           </Link>
         </Button>
-        <Button asChild variant="secondary" className="rounded-xl border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs px-5 py-2.5 h-11">
-          <Link href="/rekomendasi/budget">
-            <span>Mulai Kuis Rekomendasi</span>
-          </Link>
+        <Button asChild variant="secondary">
+          <Link href="/rekomendasi/budget">Mulai kuis rekomendasi</Link>
         </Button>
       </div>
     </div>
-  );
+  )
 }
 
 // ---------------------------------------------------------------- Halaman
@@ -419,24 +463,26 @@ export function CompareView() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#faf8ff] text-[#131b2e] antialiased flex flex-col">
-      <FlowHeader tone="emerald" />
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full flex flex-1 flex-col gap-6 pt-6 pb-20 md:pt-8">
-        <div className="flex items-center justify-between">
-          <Link href="/" className="inline-flex min-h-10 items-center gap-1.5 rounded-xl text-xs font-bold text-emerald-800 hover:text-emerald-950 transition-colors">
-            <ArrowLeftIcon weight="bold" className="w-4 h-4" aria-hidden="true" /> Kembali ke Beranda
+    <div className="flex min-h-screen flex-col bg-bg text-text antialiased">
+      <FlowHeader tone="cobalt" />
+      <main className="page-container flex w-full flex-1 flex-col gap-6 pt-6 pb-20 md:pt-8">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Link href="/katalog" className="inline-flex min-h-10 items-center gap-1.5 rounded-control type-small font-medium text-primary hover:underline">
+            <ArrowLeftIcon weight="bold" className="size-4" aria-hidden="true" /> Kembali ke katalog
           </Link>
+          <span className="type-small text-text-muted">Langkah 2 dari 3 · Bandingkan</span>
         </div>
 
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black uppercase tracking-wider">
-              Komparasi Head-to-Head
-            </span>
-          </div>
-          <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight leading-tight">
-            Bandingkan Spesifikasi Laptop
+        <div className="flex flex-col gap-2">
+          <span className="w-fit rounded-full bg-primary-soft px-3 py-1 type-small font-medium text-primary">
+            Komparasi head-to-head
+          </span>
+          <h1 className="text-3xl font-extrabold tracking-tight text-text md:text-4xl">
+            Bandingkan spesifikasi laptop
           </h1>
+          <p className="type-body max-w-2xl text-text-muted">
+            Lihat perbedaan spesifikasi, harga, dan skor kecocokan SAW secara berdampingan sebelum mengambil keputusan.
+          </p>
         </div>
 
         {!hydrated ? (
