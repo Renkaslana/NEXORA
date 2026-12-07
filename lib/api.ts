@@ -2,6 +2,7 @@ import { glossary } from "@/data/glossary";
 import { budgetNeedFit, budgetNeeds, budgetPreviewRange, criterionHints, demoBudget } from "@/data/landing";
 import { laptops } from "@/data/laptops";
 import { catalogLaptops } from "@/lib/catalog-service";
+import { allDetailLaptops } from "@/lib/detail-catalog";
 import { requirementProfiles } from "@/data/mock-requirements";
 import { scenarios } from "@/data/mock-results";
 import {
@@ -17,7 +18,9 @@ import {
 } from "@/data/options";
 import { checkScenarios } from "@/lib/mock-check";
 import { getPartnerStoreByBrand } from "@/lib/partner-stores";
+import { PERSONA_WEIGHTS } from "@/lib/spk-saw";
 import type {
+  BreakdownItem,
   BudgetPreset,
   BudgetPresetId,
   Laptop,
@@ -201,6 +204,79 @@ function withPartnerStore(laptop: Laptop): Laptop {
   };
 }
 
+interface NativeScoredLaptop {
+  id: string;
+  scorePercent: number;
+  pros?: string;
+  cons?: string;
+  price?: number;
+}
+
+const SAW_PERSONA_BY_UI: Record<PersonaId, string> = {
+  teknik: "informatika",
+  desain: "desain",
+  umum: "umum",
+  profesional: "bisnis_data",
+};
+
+/** Breakdown dipakai untuk penjelasan skor; bobotnya mengikuti PERSONA_WEIGHTS di engine SAW. */
+function nativeBreakdown(laptop: Laptop, scorePercent: number, persona: PersonaId): BreakdownItem[] {
+  const weights = (PERSONA_WEIGHTS[SAW_PERSONA_BY_UI[persona]] ?? PERSONA_WEIGHTS.informatika).weights;
+  const rows: BreakdownItem[] = [
+    { criterion: "performa", weight: Math.round(weights.c1_cpu_gpu * 100), score: laptop.cpu.benchScore },
+    { criterion: "ram", weight: Math.round(weights.c2_ram * 100), score: Math.min(100, Math.round((laptop.ram.gb / 32) * 100)) },
+    { criterion: "storage", weight: Math.round(weights.c3_storage * 100), score: Math.min(100, Math.round((laptop.storage.gb / 1024) * 100)) },
+    { criterion: "layar", weight: Math.round(weights.c4_display * 100), score: laptop.display.panel === "OLED" ? 100 : laptop.display.srgbPercent },
+    { criterion: "portabilitas", weight: Math.round(weights.c5_portability * 100), score: Math.min(100, Math.round((2.5 / Math.max(laptop.weightKg, 0.8)) * 100)) },
+    { criterion: "budget", weight: Math.round(weights.c6_price * 100), score: Math.min(100, Math.round((10_000_000 / Math.max(laptop.priceIdr, 1)) * 100)) },
+  ];
+  const weighted = rows.reduce((sum, row) => sum + (row.weight * row.score) / 100, 0);
+  const factor = weighted > 0 ? scorePercent / weighted : 1;
+  return rows.map((row) => ({ ...row, score: Math.min(100, Math.max(0, Math.round(row.score * factor))) }));
+}
+
+/** Ubah payload /api/recommendation menjadi bentuk yang dipakai komponen hasil. */
+function toNativeSet(profile: UserProfile, recommendations: NativeScoredLaptop[]): RecommendationSet {
+  const persona = getPersonaForMajor(profile.major);
+  const budgetMax = profile.budget.max * (profile.budget.flexible ? 1.1 : 1);
+  const items = recommendations.flatMap((scored) => {
+    const laptop = allDetailLaptops.find((item) => item.id === `cat-${scored.id}`);
+    if (!laptop) return [];
+    const budgetFit =
+      laptop.priceIdr <= budgetMax ? 100 : Math.min(99, Math.round((budgetMax / Math.max(laptop.priceIdr, 1)) * 100));
+    const cons = scored.cons
+      ? String(scored.cons)
+          .split(",")
+          .map((part) => part.trim())
+          .filter(Boolean)
+      : laptop.cons;
+    const result: RecommendationResult = {
+      laptopId: laptop.id,
+      matchScore: scored.scorePercent,
+      summary: scored.pros || `${laptop.brand} ${laptop.model} masuk peringkat teratas berdasarkan SAW.`,
+      subScores: {
+        performance: laptop.cpu.benchScore,
+        value: Math.min(100, Math.round((10_000_000 / Math.max(laptop.priceIdr, 1)) * 100)),
+        portability: Math.min(100, Math.round((2.5 / Math.max(laptop.weightKg, 0.8)) * 100)),
+        budgetFit,
+      },
+      breakdown: nativeBreakdown(laptop, scored.scorePercent, persona),
+      reasons: [{ text: scored.pros || "Spek seimbang untuk kebutuhanmu.", source: "Dataset katalog 450 laptop" }],
+      tradeOffs: cons.map((text) => ({ text, source: "Dataset katalog 450 laptop" })),
+    };
+    return [{ result, laptop: withPartnerStore(laptop) }];
+  });
+
+  return {
+    scenarioId: `saw-${persona}-${profile.budget.max}`,
+    persona,
+    personaName: personas.find((item) => item.id === persona)?.label ?? "Mahasiswa",
+    title: "Rekomendasi dari 450 laptop",
+    profile,
+    items,
+  };
+}
+
 export async function getRecommendations(profile: UserProfile, options?: ApiOptions): Promise<RecommendationSet> {
   if (API_URL && !options?.mock) {
     try {
@@ -215,6 +291,31 @@ export async function getRecommendations(profile: UserProfile, options?: ApiOpti
       console.warn(`Backend /recommendations returned ${res.status}, falling back to local.`);
     } catch (e) {
       console.warn("Backend /recommendations unreachable, falling back to local:", e);
+    }
+  }
+
+  if (!options?.mock) {
+    try {
+      const nativeRes = await fetch("/api/recommendation", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          budget: profile.budget.max,
+          budgetMin: profile.budget.min || undefined,
+          major: profile.major,
+          needs: profile.activities,
+          limit: 10,
+        }),
+      });
+      if (nativeRes.ok) {
+        const json = await nativeRes.json();
+        if (json.success && Array.isArray(json.data?.recommendations)) {
+          return toNativeSet(profile, json.data.recommendations as NativeScoredLaptop[]);
+        }
+      }
+      console.warn("Native /api/recommendation returned unusable payload, falling back to local.");
+    } catch (e) {
+      console.warn("Native /api/recommendation unreachable, falling back to local:", e);
     }
   }
 
@@ -257,7 +358,7 @@ export function getCatalogPreview() {
 
 /** Semua slug laptop untuk generateStaticParams & validasi rute (sinkron: daftar statis). */
 export function getLaptopSlugs(): string[] {
-  return laptops.map((l) => l.slug);
+  return allDetailLaptops.map((l) => l.slug);
 }
 
 /** Mengembalikan `null` bila tidak ditemukan (PRD §26: state 404 di Detail). */
@@ -271,7 +372,7 @@ export async function getLaptop(slug: string, options?: ApiOptions): Promise<Lap
       console.warn(`Backend /laptops/${slug} unreachable, falling back to local:`, e);
     }
   }
-  const found = laptops.find((l) => l.slug === slug) ?? null;
+  const found = allDetailLaptops.find((l) => l.slug === slug) ?? null;
   return respond(found ? withPartnerStore(found) : null, options);
 }
 
@@ -284,7 +385,7 @@ export async function getLaptops(ids: string[], options?: ApiOptions): Promise<L
       console.warn("Backend /laptops unreachable, falling back to local:", e);
     }
   }
-  const byId = new Map(laptops.map((l) => [l.id, l]));
+  const byId = new Map(allDetailLaptops.map((l) => [l.id, l]));
   return respond(
     ids
       .map((id) => byId.get(id))

@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { laptops } from "@/data/laptops";
+import { allDetailLaptops } from "@/lib/detail-catalog";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const baseUrl = "https://speco.nour.web.id";
@@ -58,7 +58,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   ];
 
   // Rute halaman detail spesifikasi tiap laptop
-  const laptopRoutes: MetadataRoute.Sitemap = laptops.map((laptop) => ({
+  const laptopRoutes: MetadataRoute.Sitemap = allDetailLaptops.map((laptop) => ({
     url: `${baseUrl}/laptop/${laptop.slug}`,
     lastModified: now,
     changeFrequency: "weekly",

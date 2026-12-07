@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { FlowHeader } from "@/components/layout/flow-header";
 import { DetailView } from "@/components/laptop/detail-view";
 import { getLaptopSlugs } from "@/lib/api";
+import { allDetailLaptops } from "@/lib/detail-catalog";
 
 // /laptop/[slug] — Detail Laptop (PRD §8, §19). Mendukung ?mock=error (PRD §26).
 
@@ -27,5 +28,38 @@ export default function LaptopPage({ params }: { params: Params }) {
 async function LaptopDetail({ params }: { params: Params }) {
   const { slug } = await params;
   if (!getLaptopSlugs().includes(slug)) notFound();
-  return <DetailView slug={slug} />;
+
+  const laptop = allDetailLaptops.find((item) => item.slug === slug);
+  const jsonLd = laptop
+    ? {
+        "@context": "https://schema.org",
+        "@type": "Product",
+        name: `${laptop.brand} ${laptop.model}`,
+        sku: laptop.id,
+        brand: { "@type": "Brand", name: laptop.brand },
+        description: laptop.pros.join(". "),
+        image: laptop.imageUrl ? [laptop.imageUrl] : undefined,
+        offers:
+          laptop.priceIdr > 0
+            ? {
+                "@type": "Offer",
+                priceCurrency: "IDR",
+                price: laptop.priceIdr,
+                availability: "https://schema.org/InStock",
+              }
+            : undefined,
+      }
+    : null;
+
+  return (
+    <>
+      {jsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
+        />
+      )}
+      <DetailView slug={slug} />
+    </>
+  );
 }

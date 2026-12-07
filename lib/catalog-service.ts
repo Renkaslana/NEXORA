@@ -213,7 +213,7 @@ function getWorkloadWeights(workload: string) {
   }
 }
 
-function estimateCpuScore(cpu: string): number {
+export function estimateCpuScore(cpu: string): number {
   const str = (cpu || "").toLowerCase();
   if (str.includes("core ultra 9") || str.includes("ryzen 9") || str.includes("i9")) return 98;
   if (str.includes("core ultra 7") || str.includes("ryzen 7") || str.includes("i7") || str.includes("m3") || str.includes("m2")) return 90;
