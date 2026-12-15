@@ -11,7 +11,7 @@ export async function GET(req: NextRequest) {
   const minPrice = searchParams.get("minPrice") ? Number(searchParams.get("minPrice")) : null;
   const limit = searchParams.get("limit") ? Number(searchParams.get("limit")) : 50;
 
-  let filtered = rawCatalogItems;
+  let filtered = (rawCatalog as any[]) || [];
 
   if (brand && brand !== "all") {
     filtered = filtered.filter((d) => (d.Brand || "").toLowerCase().includes(brand));
@@ -39,11 +39,11 @@ export async function GET(req: NextRequest) {
   }
 
   if (maxPrice) {
-    filtered = filtered.filter((d) => (parseFloat(String(d.Estimasi_Harga_Pasar_IDR)) || 0) <= maxPrice);
+    filtered = filtered.filter((d) => (parseFloat(d.Estimasi_Harga_Pasar_IDR) || 0) <= maxPrice);
   }
 
   if (minPrice) {
-    filtered = filtered.filter((d) => (parseFloat(String(d.Estimasi_Harga_Pasar_IDR)) || 0) >= minPrice);
+    filtered = filtered.filter((d) => (parseFloat(d.Estimasi_Harga_Pasar_IDR) || 0) >= minPrice);
   }
 
   const enriched = filtered.slice(0, limit).map((d) => {
