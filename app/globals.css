@@ -181,6 +181,18 @@
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+  /* Redesign sinematik: serif untuk kata-kata cerita (app/fonts.ts) */
+  --font-serif: var(--font-instrument), ui-serif, Georgia, serif;
+
+  /* Redesign sinematik — mode Panggung & Kertas (docs/redesign/CREATIVE_DIRECTION.md §4) */
+  --color-stage: #121110;
+  --color-stage-raised: #1c1a18;
+  --color-chalk: #edeae3;
+  --color-chalk-muted: #a39e95;
+  --color-paper: #f4f1ea;
+  --color-ink: #1a1917;
+  --color-signal: #f2a93b;
+  --color-signal-hover: #f6bb5e;
 
   /* Radius PRD §22 */
   --radius-sm: calc(var(--radius) * 0.5);

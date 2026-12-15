@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { instrumentSerif } from "./fonts";
 import "./globals.css";
 
 // PRD §22: Plus Jakarta Sans untuk heading & body, JetBrains Mono untuk angka spek/skor
@@ -134,7 +135,7 @@ const jsonLd = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="id" className={`${jakarta.variable} ${jetbrains.variable} h-full`}>
+    <html lang="id" className={`${jakarta.variable} ${jetbrains.variable} ${instrumentSerif.variable} h-full`}>
       <head>
         <script
           type="application/ld+json"

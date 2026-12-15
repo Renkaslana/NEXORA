@@ -1,6 +1,8 @@
 import { glossary } from "@/data/glossary";
 import { budgetNeedFit, budgetNeeds, budgetPreviewRange, criterionHints, demoBudget } from "@/data/landing";
 import { laptops } from "@/data/laptops";
+import { heroStoryLines, noiseQuestions, noiseResolution } from "@/data/story";
+export type { StoryLine } from "@/data/story";
 import { catalogLaptops } from "@/lib/catalog-service";
 import { allDetailLaptops } from "@/lib/detail-catalog";
 import { requirementProfiles } from "@/data/mock-requirements";
@@ -134,6 +136,11 @@ export function getLandingStoryContent() {
  */
 export function getBudgetPreviewContent() {
   return { needs: budgetNeeds, range: budgetPreviewRange, fit: budgetNeedFit };
+}
+
+/** Cerita landing sinematik (docs/COPY-LANDING.md): kalimat hero → spek, dan pertanyaan Bab 1 "Bising". */
+export function getCinematicStory() {
+  return { heroLines: heroStoryLines, noise: { questions: noiseQuestions, resolution: noiseResolution } };
 }
 
 /** Penjelasan awam istilah teknis per komponen (PRD §28). Sinkron: konfigurasi statis. */
