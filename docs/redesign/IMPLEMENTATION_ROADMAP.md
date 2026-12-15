@@ -1,80 +1,64 @@
-# IMPLEMENTATION_ROADMAP — Urutan Pengerjaan
+# IMPLEMENTATION_ROADMAP: "Bangku Uji" (v2.1)
 
-Semua dikerjakan di branch `redesign/cinematic`. Tiap milestone: cek di browser (desktop + HP), `npm run lint`, `npm run build`, commit. Push dan merge hanya dengan izin.
+Status: arah A disetujui Fahren (15 Des 2026). Blueprint produksi (`PRODUCTION_BLUEPRINT.md`) **menunggu persetujuan kelayakan teknis**. Branch: `redesign/cinematic`. Prototipe v1 (`/prototipe`) diganti, bukan dipoles.
 
-## Milestone 0 — Keputusan & pondasi
-**Prasyarat (butuh persetujuan Fahren):**
-1. Izin dependensi: `three`, `@react-three/fiber`, `@react-three/drei`, (opsional) `lenis`.
-2. Perbarui `CLAUDE.md`: izinkan 3D/sinematik sesuai `CREATIVE_DIRECTION.md`; catat arsitektur fullstack yang sebenarnya.
-3. Putuskan konflik toko mitra vs "Kami tidak jualan".
-4. Sepakati pembagian kerja dengan Nourivex (landing & halaman pengguna di branch ini).
+## M0: Keputusan & pondasi (± 1 hari)
+Butuh keputusan Fahren:
+1. Setujui blueprint produksi.
+2. Izin dependensi `@react-three/drei` dan `gsap`.
+3. Jalur aset laptop: **A1** (bodi dari model siap pakai + internal di kode + sesi Blender singkat), A2 (beli model berinternal), atau A3 (model khusus).
+4. Nilai kebutuhan per profil (Affif). Sampai ada, dipakai nilai contoh yang ditandai.
 
-**Pekerjaan:**
-- Token baru di `app/globals.css` (panggung, kertas, signal, 6 aksen, gerak) + font Instrument Serif.
-- `lib/profiles.ts`, `components/stage/quality.ts`, `use-stage-store.ts`.
-- Catat keputusan di `docs/DECISIONS.md`.
+Pekerjaan:
+- Token v2 dan font Geist + Geist Mono menggantikan Instrument Serif.
+- Primitif `Scale`, `Readout`, `BigNumber`, `PillGroup`.
+- Fungsi `lib/api.ts` baru: `getLandingProfiles`, `getShowroomPicks`, `getLaptopVariant`.
+- Kode v1 yang tidak dipakai dihapus (dengan izin).
 
-**Selesai bila:** build lolos, halaman lama tidak berubah tampilan (token baru belum dipakai).
+**Selesai bila:** build & lint lolos, halaman lain tidak berubah.
 
-## Milestone 1 — Prototipe hero (titik keputusan)
-- `stage-canvas`, `speco-laptop` prosedural, cahaya, bayangan kontak.
-- Hero: headline, scramble kalimat → angka, laptop membuka saat scroll, pointer tilt.
-- Mode `static` (gambar render) dan reduced-motion.
+## M1A: Aset & frame hero (titik keputusan visual · ± 2–3 hari)
+- Pilih dan periksa model bodi. Pisahkan `bottom_cover` dan pivot engsel (Blender). Jalankan pipeline `gltf-transform`.
+- Komponen internal kode + tekstur. Material §3.3. HDRI.
+- Render **frame hero diam** (kamera p 0) dan **frame tumpukan bongkar diam** (p 0,34) dengan kualitas final, di desktop dan HP.
 
-**Selesai bila:** 60 fps di laptop, ≥ 40 fps di HP menengah (mode `low`), LCP < 2,5 dtk, Fahren menyetujui kesan visualnya.
-**Jika tidak disetujui:** ganti ke model `.glb` (Spline/Blender) sebelum lanjut — timeline animasi tetap.
+**Selesai bila:** Fahren menyetujui kedua frame. Tanpa itu, animasi tidak dibangun.
 
-## Milestone 2 — Landing lengkap
-Urutan: Bab 2 (cincin profil) → Bab 1 → Bab 3 → Bab 4 → Bab 5 → Penutup → Header & footer baru.
-- Fitur fork dipertahankan: palet pencarian, modal laptop cepat, bookmark, menu profil.
-- Ganti `app/page.tsx` ke landing baru; komponen lama dihapus setelah disetujui.
+## M1B: Mesin timeline (± 2 hari)
+- `studioClock`, `use-master-timeline` (pin, scrub, label, snap), `camera-rig` (Catmull-Rom, fov, up-vector aman).
+- Keyframe desktop dan HP sebagai data. Mode quality high/low/static. Tombol "Lewati ke budget".
 
-**Selesai bila:** semua bab sesuai `ANIMATION_BLUEPRINT.md` §1, keyboard bisa mengoperasikan cincin, Lighthouse HP ≥ 85 performa / 100 aksesibilitas, tidak ada angka karangan (data dari katalog/SAW).
+**Selesai bila:** kamera berjalan mulus p 0 → 1 dengan placeholder, ≥ 55 fps desktop.
 
-## Milestone 3 — Wizard & Profil Kebutuhan
-- Layout dua kolom + laptop kecil yang berubah; transisi langkah; "spek-mu sejauh ini".
-- **Sub-tugas data (terpisah, perlu Affif):** langkah 2 "Kamu siapa?" (6 profil + jurusan) → `types`, `wizard/steps.ts`, `data/options.ts`, bobot SAW profil non-mahasiswa. Sampai disetujui, langkah 2 tetap "Jurusan" dengan visual baru.
-- Profil Kebutuhan: angka jatuh → kartu, panggung → kertas.
+## M1C: Adegan 1–3 (± 3 hari)
+Hero (drag meja, readout), balik dalam busur, urutan bongkar, readout komponen + tombol DOM setara, pil profil + skala.
 
-**Selesai bila:** alur wizard lama tetap lolos (validasi, persist sessionStorage, `?mock=error|empty`), `lib/mock-check.ts` konsisten.
+**Selesai bila:** adegan 1–3 sesuai blueprint, ≥ 40 fps di HP menengah nyata, reduced motion menampilkan semua konten.
 
-## Milestone 4 — Analisis (momen sinema)
-- InstancedMesh 450 kartu + atlas foto (skrip pembuat atlas).
-- Fase sebar → saring → urutkan → pemenang; tombol Lewati; versi 2D untuk HP/static.
-- View Transition ke hasil.
+## M2: Adegan 4–6 (± 4 hari)
+- Bangku + rel + meja (lazy-load p 0,30). Track kartu produk asli dengan filter & urutkan.
+- Laptop parametris, transisi elevasi bertahap, tabel skala sejajar.
+- **Serah terima rel → `Slider`**: `rail-fit`, posisi nilai store, scroll balik, form tanpa JS.
+- Navigasi `/rekomendasi/budget?budget=` memakai store.
 
-**Selesai bila:** durasi mengikuti jeda nyata API, tidak menghambat bila API cepat/lambat/error.
+**Selesai bila:** satu timeline tanpa reset latar. Nilai slider terbawa ke wizard (diuji: pilih Rp12 jt → wizard menampilkan Rp12 jt). Lighthouse HP ≥ 85 performa / 100 aksesibilitas.
 
-## Milestone 5 — Halaman keputusan (Kertas)
-Hasil → Detail → Bandingkan → Katalog.
-- Komponen kartu/baris produk baru, rincian skor, View Transitions foto.
-- Tetap Server Components; tanpa bundle 3D.
+## M2B: Render statis & ganti `/` (± 1 hari)
+- Skrip render 7 WebP dari scene (mode static).
+- Landing baru menggantikan `/`. Landing lama disimpan di branch sampai disetujui dihapus.
 
-**Selesai bila:** 450 halaman detail tetap ter-build, SEO/canonical tidak berubah, bilah bandingkan jalan dari semua halaman.
-
-## Milestone 6 — Akun & dokumentasi
-Login, Daftar, Dashboard, Riwayat, Docs dengan gaya baru. Fungsi Supabase tidak diubah.
-
-## Milestone 7 — Pemolesan & QA
-- Audit performa (Lighthouse, FPS), aksesibilitas (keyboard, pembaca layar, kontras), responsif (390 / 768 / 1440).
-- Uji fallback: tanpa WebGL, reduced-motion, Save-Data, koneksi lambat.
-- Hapus kode lama yang tidak terpakai (dengan izin), perbarui `README.md` & `docs/`.
-
-## Dependensi antar milestone
+## M3–M7: Sama seperti v2
+Wizard & Profil → Analisis → halaman instrumen (Hasil, Detail, Katalog, Bandingkan) → akun & docs → QA. Plakat foto cutout untuk showroom (opsional) masuk M5.
 
 ```
-M0 ──► M1 (titik keputusan visual) ──► M2 ──► M3 ──► M4
-                                   └──► M5 (bisa paralel dengan M3/M4)
-M5 ──► M6 ──► M7
-Sub-tugas data M3 (Affif) berjalan terpisah, tidak memblokir visual.
+M0 ─► M1A (setuju frame) ─► M1B ─► M1C ─► M2 ─► M2B ─► M3 …
 ```
 
-## Kriteria uji umum (setiap milestone)
-
+## Kriteria uji tiap milestone
 | Area | Cek |
 | --- | --- |
-| Fungsi | Alur wizard → hasil, bandingkan, bookmark, login tetap jalan |
-| Visual | Screenshot 1440 / 768 / 390, mode terang & gelap sesuai rute |
-| Gerak | Sesuai blueprint; reduced-motion menampilkan semua konten |
-| Performa | LCP, CLS, INP, FPS sesuai anggaran |
-| Kode | `npm run lint` tanpa error baru, `npm run build` lolos |
+| Fungsi | Wizard → hasil, bandingkan, bookmark, login tetap jalan; nilai budget dari landing terbawa |
+| Visual | Screenshot 1440 / 768 / 390, terang & malam, setiap label adegan |
+| Gerak | Sesuai blueprint; reduced motion & static menampilkan semua konten |
+| Performa | Anggaran §9 blueprint (draw call, segitiga, FPS, LCP/CLS/INP) |
+| Kode | Lint tanpa error baru, build lolos |

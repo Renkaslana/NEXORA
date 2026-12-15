@@ -1,113 +1,96 @@
-# TECHNICAL_IMPLEMENTATION — Arsitektur & Strategi Teknis
+# TECHNICAL_IMPLEMENTATION — "Bangku Uji" (v2)
 
-Prinsip: **tambah dependensi sesedikit mungkin, 3D hanya di tempat yang bermakna, halaman keputusan tetap ringan.**
-Versi pasti tiap library dicek saat instalasi (lewat dokumentasi resminya), bukan diasumsikan.
+Status: usulan, menunggu persetujuan. Belum ada dependensi baru yang dipasang untuk v2.
 
-## 1. Evaluasi stack sekarang
+## 1. Stack sekarang (sudah ada di branch `redesign/cinematic`)
 
-| Sudah ada | Dipakai untuk redesign? |
-| --- | --- |
-| Next.js 16 App Router, React 19 | Ya. Server Components untuk halaman keputusan; Client Components hanya untuk scene dan interaksi |
-| Tailwind v4 `@theme` | Ya. Token baru (`--stage`, `--paper`, `--signal`, aksen profil, gerak) |
-| `motion` v14 | Ya, **motor animasi utama** UI: reveal, layout, gesture, `useScroll`/`useTransform` untuk scrub |
-| Radix/shadcn | Ya, primitif aksesibel (dialog, tooltip, slider, tabs) |
-| Zustand | Ya, + satu store kecil untuk state scene (profil aktif, progres bab) |
-| Phosphor | Ya |
+Next.js 16 (App Router, cacheComponents), React 19, Tailwind v4, `motion` v14, Zustand, `three` 0.187 + `@react-three/fiber` 9 (dari prototipe v1).
 
-## 2. Kandidat teknologi baru
+## 2. Evaluasi teknologi
 
-| Teknologi | Perlu? | Halaman/section | Kenapa | Dampak performa | Alternatif lebih sederhana |
+| Teknologi | Keputusan | Dipakai di | Kenapa | Dampak performa | Alternatif lebih sederhana |
 | --- | --- | --- | --- | --- | --- |
-| **three** + **@react-three/fiber** | **Ya** | Hero, Bab 2–5, penutup, wizard, analisis | Laptop 3D real-time yang membuka, berubah, dan bereaksi pada pointer; kartu analisis instanced | ±150–200 KB gzip; dimuat **hanya** di rute Panggung via `next/dynamic` (`ssr: false`) | Image sequence (lebih berat aset) atau 2.5D (kurang interaktif) |
-| **@react-three/drei** | **Ya** (impor per modul) | Sama | `RoundedBox`, `ContactShadows`, `Environment`, `useTexture`, `Html`/render-target untuk layar | Tree-shakable; hanya bagian yang diimpor | Menulis sendiri (lebih lama) |
-| **lenis** | **Opsional, disarankan** | Landing saja | Scroll halus yang sinkron dengan scrub 3D | ±5 KB; nonaktif saat reduced-motion & di HP bila terasa berat | Scroll native + `motion` `useScroll` |
-| **GSAP + ScrollTrigger** | **Tidak untuk sekarang** | — | `motion` sudah cukup untuk pin/scrub yang dirancang | Menghindari dua mesin animasi | Pakai bila nanti butuh timeline kompleks yang sulit di `motion` |
-| **GLSL shader kustom** | **Minimal** | Lantai panggung (gradasi cahaya lembut), opsional | Cahaya panggung realistis tanpa gradient CSS | Satu shader kecil | `ContactShadows` + environment map |
-| **View Transitions API** | **Ya** | Antar halaman keputusan, landing → wizard, analisis → hasil | Morph foto laptop antar halaman | Native browser; degradasi otomatis | Fade biasa |
-| **CSS animation** | Ya | Micro-interaction, scramble ringan | Paling murah | — | — |
+| **three + @react-three/fiber 9** | Pertahankan | Landing, wizard, analisis | Satu scene persisten, model GLB, kamera bertimeline | ±240 KB gzip (terukur di v1), dimuat dinamis hanya di rute yang perlu | Video pra-render (tidak interaktif) |
+| **@react-three/drei** | **Tambah** | Landing, wizard | `useGLTF` (Draco/Meshopt), `Environment` (HDRI), `AccumulativeShadows` + `RandomizedLight` (bayangan realistis), `PresentationControls` (drag meja putar), `useTexture`, `View`/`Hud` | Impor per modul; ±30–60 KB tambahan | Menulis loader & bayangan sendiri (lama, kualitas lebih rendah) |
+| **GSAP + ScrollTrigger** | **Tambah** | Landing (timeline tunggal), analisis | Satu timeline panjang yang menyinkronkan kamera 3D, objek, dan teks DOM, dengan scrub & label adegan; jauh lebih andal daripada banyak `useScroll` terpisah. Gratis untuk penggunaan komersial (lisensi standar GSAP, sejak 2025) | ±45 KB gzip (core + ScrollTrigger) | `motion` `useScroll` (dipakai v1, sulit untuk timeline panjang terkoordinasi) |
+| **Lenis** | **Tambah, opsional** | Landing saja | Scroll halus sehingga scrub kamera tidak patah-patah di roda mouse | ±5 KB; mati di HP & reduced motion | Scroll native |
+| **motion** | Pertahankan | Semua UI (pil, slider, transisi halaman, micro-interaction) | Sudah ada; cocok untuk komponen | — | — |
+| **GLSL kustom** | Minimal | Garis pindai di layar laptop, transisi lantai cove | Efek kecil spesifik | Kecil | Tekstur animasi |
+| **Postprocessing** | **Tidak** | — | Bayangan & AO sudah dari drei + model; bloom/glow tidak diinginkan | — | — |
 
-Total dependensi baru: **3 wajib** (`three`, `@react-three/fiber`, `@react-three/drei`) + **1 opsional** (`lenis`). Butuh persetujuan sesuai aturan proyek.
+Total baru: `@react-three/drei`, `gsap`. `lenis` tidak lagi diperlukan (scrub 0,8 sudah cukup halus); bisa diuji belakangan. **Butuh persetujuan.**
 
-## 3. Arsitektur folder baru
+## 3. Aset 3D
+
+Kebutuhan lengkap ada di **`PRODUCTION_BLUEPRINT.md` §3**: hierarki node laptop, komponen internal untuk bongkar dengan ukuran nyata, material, opsi produksi A1/A2/A3, dan target berkas. Ringkasnya:
+
+- **Satu laptop uji** generik tanpa merek, dengan node terpisah: `lid` (pivot engsel), `screen`, `bottom_cover`, `cooling`, `ram_0/1`, `ssd`, `battery`, `mainboard`. Model biasa yang hanya terdiri dari bodi dan tutup **tidak cukup**.
+- Komponen internal berupa geometri kode dengan proporsi asli (SO-DIMM 69,6 × 30 mm, M.2 2280) dan tekstur PBR. Hanya bodi luar yang perlu GLB.
+- Lingkungan (cove, meja putar, bangku, rel ukur) dibuat di kode. HDRI dari Poly Haven (CC0).
+- Katalog **tidak** memakai model 3D per laptop. Produk tampil sebagai foto asli di kartu DOM. Laptop parametris (diskalakan dari ukuran layar asli) hanya untuk perbandingan.
+
+Pipeline: Blender (pemisahan `bottom_cover`, pivot) → glTF → `gltf-transform` (Meshopt, KTX2/WebP, resize) → `public/models/speco-laptop.glb` ≤ 1,8 MB. Lisensi tiap aset dicatat di `docs/DECISIONS.md`.
+
+**Hal yang tidak bisa saya lakukan sendiri:** mengoperasikan Blender. Untuk jalur A1 dibutuhkan sesi singkat oleh Fahren (± 1–2 jam).
+
+## 4. Arsitektur
 
 ```
-components/
-  stage/                    ← dunia Panggung (client-only)
-    stage-canvas.tsx        Canvas R3F tunggal per halaman, dimuat dinamis
-    laptop/
-      speco-laptop.tsx      Laptop prosedural: base, lid (pivot engsel), keyboard, layar
-      laptop-screen.tsx     Tekstur layar dari canvas/render-target (UI mini)
-      components-burst.tsx  RAM/SSD/GPU/baterai yang keluar + garis penunjuk
-    lights.tsx              Key, rim (warna aksen), environment
-    use-stage-store.ts      Profil aktif, progres bab, kualitas (high/low/static)
-    quality.ts              Deteksi WebGL, GPU tier kasar, reduced-motion, hemat data
-    fallback-image.tsx      Render statis saat 3D tidak dipakai
-  story/                    ← bab landing (DOM)
-    hero.tsx, noise.tsx, profile-ring.tsx, translation.tsx, saw-reason.tsx,
-    not-selling.tsx, finale.tsx
-  motion/
-    scramble-text.tsx       Serif → mono, huruf demi huruf
-    reveal.tsx, count-up.tsx, magnetic.tsx, pin-section.tsx
-  paper/                    ← primitif mode Kertas (kartu produk, baris alternatif)
-lib/
-  profiles.ts               6 profil: id, aksen, kata raksasa, software, komponen
+components/studio/
+  studio-canvas.tsx          Canvas tunggal (dynamic, ssr:false, frameloop="demand")
+  clock.ts                   studioClock { p, scene, local }: objek mutable, bukan state React
+  scene/
+    cove.tsx                 lantai & dinding studio
+    turntable.tsx            meja putar + cincin skala + PresentationControls (desktop)
+    test-laptop.tsx          useGLTF + node; props: lidAngle, flip, explode (0–1), variant (ukuran/warna)
+    internals.tsx            mainboard, cooling, RAM, SSD, baterai (geometri kode + tekstur)
+    bench.tsx                bangku, meja P1…P4, rel ukur (tekstur tick = skala slider)
+    photo-plaques.tsx        plakat foto produk (atlas tekstur, opsional M5)
+    lighting.tsx             Environment HDRI + key light + bayangan sesuai mode
+  timeline/
+    keyframes.desktop.ts     keyframe kamera & objek (data murni, tabel §5 blueprint)
+    keyframes.mobile.ts      tabel terpisah untuk HP
+    camera-rig.tsx           Catmull-Rom posisi/target, lerp fov, up-vector aman di 90°
+    use-master-timeline.ts   satu GSAP ScrollTrigger (pin, scrub 0.8, label) → studioClock + tween DOM
+    rail-fit.ts              menghitung jarak kamera agar rel 3D = kotak slider DOM
+  quality.ts                 (dari v1) high / low / static
+components/landing-v2/
+  scene-copy.tsx             teks per adegan (DOM, SEO)
+  part-readout.tsx           readout komponen (tombol DOM setara untuk keyboard)
+  profile-pills.tsx          radiogroup profil
+  showroom-track.tsx         kartu produk asli, filter & urutkan (FLIP)
+  compare-table.tsx          skala sejajar DOM
+  budget-handoff.tsx         form + Slider asli + serah terima dari rel 3D
+components/instrument/       Scale, Readout, BigNumber, PillGroup (dipakai juga di halaman lain)
 ```
 
-Komponen lama (`components/landing/stitch-landing.tsx`, 10 komponen landing tidak terpakai, `ui/laptop-render.tsx`) dihapus **setelah** pengganti selesai dan disetujui.
+Fungsi baru di `lib/api.ts` (data tetap lewat satu pintu): `getLandingProfiles()`, `getShowroomPicks(profileId, limit)`, `getLaptopVariant(id)` (ukuran layar, bobot, warna untuk laptop parametris).
 
-## 4. Strategi 3D
+- **Satu sumber kebenaran:** satu timeline GSAP menulis `studioClock` dan menganimasikan DOM. `useFrame` hanya membaca `studioClock`.
+- **Serah terima slider:** `budget-handoff.tsx` mengukur kotak slider (`ResizeObserver`), `rail-fit.ts` menghitung keyframe kamera p 0,92 saat resize, sehingga rel 3D selalu tepat di bawah slider DOM.
+- Pembagian lengkap R3F / GSAP / React / CSS: `PRODUCTION_BLUEPRINT.md` §1.
 
-- **Satu `<Canvas>` per halaman**, fixed di belakang konten (`position: fixed`, `pointer-events` hanya di area interaktif). Bab-bab DOM menggerakkan scene lewat store (progres scroll → nilai yang di-lerp di `useFrame`).
-- **Laptop prosedural (opsi A):** `RoundedBox` untuk base & lid, lid di grup ber-pivot di engsel; keyboard = instanced mesh tombol; layar = `CanvasTexture` dari UI mini yang digambar ulang hanya saat berubah. Material `meshStandardMaterial` matte; tanpa post-processing berat.
-- **Jalur upgrade ke `.glb`:** komponen `SpecoLaptop` punya prop `variant="procedural" | "gltf"`; animasi memakai pivot bernama sama (`lid`, `screen`), jadi model Blender/Spline bisa menggantikan tanpa mengubah timeline. Format: glTF binary, kompresi Draco/Meshopt, tekstur KTX2, target < 1,5 MB.
-- **Analisis:** 450 kartu = `InstancedMesh` satu geometri bidang + satu **atlas tekstur** foto kecil (mis. 64 px per foto, satu file WebP), bukan 450 tekstur terpisah.
-- **Render on demand:** `frameloop="demand"` saat tidak ada gerak; `dpr` dibatasi `[1, 1.75]`; Canvas di-pause saat tab tersembunyi atau section di luar layar.
+## 5. Performa & aksesibilitas
 
-## 5. Strategi animasi DOM
+| Target | Nilai |
+| --- | --- |
+| LCP (HP 4G) | < 2,5 dtk — headline DOM, bukan Canvas |
+| CLS | < 0,05 |
+| INP | < 200 ms |
+| FPS | ≥ 55 desktop, ≥ 40 HP menengah (mode low) |
+| JS awal landing | < 200 KB gzip sebelum 3D; bundle 3D dimuat setelah konten pertama |
+| Model + HDRI | ≤ 3 MB total, dimuat bertahap (placeholder render statis dulu) |
 
-- `motion` untuk semua reveal, layout (`layoutId` stepper), gesture (drag cincin), dan scrub (`useScroll` + `useTransform`).
-- Bab yang di-pin memakai `position: sticky` + tinggi kontainer = n × viewport (tanpa scroll-jacking).
-- Scramble teks: komponen ringan berbasis `requestAnimationFrame`, berhenti saat tidak terlihat.
-- Semua token durasi/easing dari `lib/motion.ts` (diperluas), tidak ada angka acak di komponen.
+- **Mode low (HP):** dpr 1, bayangan bake statis (bukan akumulasi live), bangku 4 meja, tanpa Lenis.
+- **Mode static:** render diam per adegan (WebP) yang dihasilkan dari scene sendiri; layout dan teks sama.
+- Teks semua adegan ada di DOM (SEO, pembaca layar); Canvas `aria-hidden`; pil profil dan slider bisa dioperasikan keyboard; tombol "Lewati cerita" menuju ajakan.
 
-## 6. Mode kualitas (wajib)
+## 6. Risiko
 
-| Mode | Kapan | Isi |
-| --- | --- | --- |
-| `high` | Desktop/laptop dengan WebGL2, tidak reduced-motion | Semua scene 3D, pointer tilt, Lenis |
-| `low` | HP modern / GPU lemah | 3D dengan dpr 1, tanpa bayangan dinamis, komponen lebih sedikit, tanpa Lenis |
-| `static` | Tanpa WebGL, `prefers-reduced-motion`, `Save-Data`, HP sangat lemah | Gambar render laptop (AVIF/WebP) per keadaan (tertutup/terbuka/per profil), animasi fade saja |
-
-Deteksi sekali di klien (`quality.ts`), disimpan di store; pengguna bisa mengganti lewat tombol kecil "Mode ringan" di footer.
-
-## 7. Aset yang dibutuhkan
-
-| Aset | Sumber | Ukuran target |
-| --- | --- | --- |
-| Laptop 3D | Prosedural di kode (tahap awal) | 0 KB aset |
-| Render statis laptop (fallback): tertutup, terbuka, 6 profil | Dirender dari scene sendiri (screenshot Canvas) | ≤ 80 KB/gambar AVIF |
-| Tangkapan layar software (VS Code, Excel, Premiere, dll.) untuk layar laptop | Ilustrasi UI buatan sendiri (bukan screenshot berlisensi) | ≤ 30 KB/gambar |
-| Atlas foto 450 laptop (analisis) | Dari `devices-catalog.json`, diproses skrip build | ≤ 600 KB total |
-| Font | Instrument Serif (baru), Plus Jakarta Sans & JetBrains Mono (ada) | subset Latin |
-
-Foto produk masih di-hotlink ke server merek → disarankan disalin ke Supabase Storage/`public` lewat skrip (di luar cakupan desain, tetapi memengaruhi keandalan).
-
-## 8. Performa, SEO, aksesibilitas
-
-- **Anggaran:** LCP < 2,5 dtk (HP 4G), CLS < 0,05, INP < 200 ms; JS rute Panggung awal < 250 KB gzip (3D dimuat setelah konten pertama tampil).
-- **LCP = teks headline**, bukan Canvas; Canvas muncul setelahnya.
-- Halaman keputusan tetap **Server Components** tanpa bundle 3D.
-- Semua teks cerita ada di DOM (SEO & pembaca layar), Canvas `aria-hidden`.
-- Kontras AA di kedua mode; fokus keyboard terlihat; cincin profil bisa dioperasikan keyboard; tombol jeda untuk semua autoplay.
-- Uji: Lighthouse (HP), Chrome DevTools performance (FPS saat scroll), perangkat Android menengah nyata.
-
-## 9. Risiko & mitigasi
-
-| Risiko | Dampak | Mitigasi |
-| --- | --- | --- |
-| Laptop prosedural terlihat kurang premium | Kesan murahan | Prototipe hero dulu (Milestone 1) sebagai titik keputusan; jalur `.glb` |
-| FPS turun di HP | UX buruk | Mode `low/static`, render on demand, uji di HP nyata tiap milestone |
-| Scroll terasa terkunci | Pengguna bingung | `sticky` bukan scroll-jacking, pin ≤ 3 viewport, tombol lewati bab di indikator |
-| Bentrok dengan kerja Nourivex | Konflik merge | Branch `redesign/cinematic`, sepakati pembagian file |
-| Perubahan "Kamu siapa?" menyentuh data & SAW | Hasil rekomendasi salah | Dikerjakan terpisah, butuh persetujuan Affif, diuji dengan `lib/mock-check.ts` |
-| Bundle membengkak | LCP buruk | `next/dynamic` per rute, impor drei per modul, cek `next build` output tiap milestone |
+| Risiko | Mitigasi |
+| --- | --- |
+| Aset laptop kurang bagus | Milestone 1A: pilih & uji aset dulu sebelum menulis timeline |
+| Satu scene panjang berat di HP | Mode low/static, lazy-load bangku showroom saat mendekati adegan 4 |
+| Sinkronisasi DOM ↔ 3D | Satu timeline GSAP, keyframe sebagai data |
+| Lisensi aset | Hanya CC0/royalty-free komersial, dicatat |
+| Konflik dengan pekerjaan Nourivex | Branch terpisah, landing baru menggantikan setelah disetujui |

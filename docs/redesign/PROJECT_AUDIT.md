@@ -81,3 +81,9 @@ Tujuan: memetakan apa yang ada sebelum redesign sinematik, supaya tidak ada fung
 | Narasi "Kami tidak jualan / 0 iklan" vs fitur **toko mitra** | (a) hapus toko mitra; (b) ganti klaim menjadi "Urutan rekomendasi tidak dibayar" |
 | Wizard langkah 2 masih "jurusan" vs target baru **semua orang** (6 profil) | Butuh perubahan `types`, `steps.ts`, opsi wizard, dan bobot SAW non-mahasiswa (dengan Affif) |
 | Landing versi Nourivex vs redesign baru | Redesign menggantikan; koordinasi dengan Nourivex supaya tidak saling timpa |
+
+## 7. Tambahan 15 Des 2026 — status setelah prototipe v1
+
+- Branch `redesign/cinematic` berisi prototipe v1 di `/prototipe` (commit `ebef0aa`): `three` + `@react-three/fiber` 9, laptop prosedural, Instrument Serif, token Panggung/Kertas. **Ditolak Fahren** (tipografi generik, garis dekoratif, 3D kurang meyakinkan, komposisi konvensional, tanpa kontinuitas sinematik).
+- Arah baru v2 "Bangku Uji" (lihat `CREATIVE_DIRECTION.md`) akan **menggantikan** kode v1, bukan memolesnya. Yang dipertahankan dari v1: `components/stage/quality.ts` (mode high/low/static + `?kualitas=`), pola pemuatan Canvas dinamis, dependensi `three` + R3F.
+- Build `next build` sempat berhenti dengan peringatan keamanan Next.js (rekomendasi upgrade); ulang build lolos. Upgrade belum dijalankan.

@@ -1,120 +1,96 @@
-# CREATIVE_DIRECTION — SPECO Sinematik
+# CREATIVE_DIRECTION — "Bangku Uji" (v2)
 
-Status: usulan · 15 Des 2026 · Bahan: `getlayers.ai`, `brandmotion.dev` (template VOLTA dkk.), `docs/COPY-LANDING.md`.
+Status: **usulan, menunggu persetujuan Fahren** · 15 Des 2026
+Menggantikan v1 ("Ruang Terjemahan", panggung gelap + serif). Storyboard visual: https://claude.ai/artifact/5xkyYy23TK7BCuvkQuV1Fh
 
-## 1. Apa yang membuat referensi terasa premium (bukan sekadar efeknya)
+## 0. Kenapa prototipe v1 ditinggalkan
 
-| Pengamatan di referensi | Kenapa terasa premium | Pelajaran untuk SPECO |
+| Masalah v1 | Akar masalah | Jawaban v2 |
 | --- | --- | --- |
-| VOLTA: satu papan piring yang bisa diputar jadi aktor hero | Satu objek, satu tindakan yang jelas; pengunjung **memegang** sesuatu | SPECO butuh **satu** objek utama, bukan banyak hiasan |
-| Pilihan mengubah seluruh halaman (warna, kata raksasa, bahan yang keluar) | Sebab-akibat terasa; halaman "mendengarkan" | Setiap profil mengubah warna, kata, isi layar, komponen |
-| Scroll = bab cerita (pin, panel menumpuk, headline menyala per kata) | Ritme dan jeda, seperti film; bukan daftar section | Landing ditulis sebagai bab, bukan blok fitur |
-| "3D" kebanyakan 2.5D berlapis + sedikit WebGL | Ringan, tajam, art-directed; 3D dipakai di titik yang bermakna | 3D real-time hanya untuk laptop; sisanya foto asli berlapis |
-| Autoplay sampai pengunjung mengambil alih | Tidak ada layar mati; tetap terasa hidup | Hero & cincin profil bergerak sendiri dulu |
-| getlayers memamerkan skor PageSpeed 98–100 | Premium = cepat; efek tidak boleh mengorbankan kecepatan | Anggaran performa jadi bagian desain |
-| Tipografi besar, sedikit kata, ruang kosong yang disengaja | Percaya diri; tiap kata punya tempat | Headline pendek (≤ 32 karakter), banyak ruang |
+| Serif besar + miring + sans biasa terasa generik | Formula "editorial mewah" yang dipakai ribuan template AI | Satu keluarga neo-grotesk (Geist) dengan hierarki dari ukuran, ketebalan, dan posisi |
+| Garis tipis, label kapital kecil, pemisah dekoratif | Memberi kesan "rapi" tanpa fungsi | Satu-satunya "garis" adalah **skala ukur yang menunjukkan nilai**; tanpa border dekoratif |
+| Laptop 3D terasa murah | Geometri prosedural, cahaya tanpa lingkungan, tanpa pantulan asli | Model GLB detail + HDRI studio + bayangan terakumulasi + material fisik |
+| Teks kiri, objek kanan | Komposisi landing standar | Tiga lapis ruang: dinding = tipografi, meja putar = objek, lantai = data & aksi (lihat `PRODUCTION_BLUEPRINT.md` §4) |
+| Bagian-bagian terpisah | Tiap bab punya panggung sendiri | **Satu scene 3D persisten** untuk seluruh landing; kamera bergerak terus |
+| Panggung gelap + aksen emas | "Premium = gelap + emas" | Studio **terang aluminium**, oranye hanya sebagai penunjuk |
 
-Yang **tidak** diambil: estetika ungu-biru AI, partikel neon, kaca buram di mana-mana, kartu berulang.
+## 1. Tiga arah yang dijelajahi (ringkas; detail & sketsa di storyboard)
 
-## 2. Tiga arah yang dijelajahi
+| | A · Bangku Uji | B · Hari-Harimu | C · Materi Spek |
+| --- | --- | --- | --- |
+| Gagasan | Laboratorium kalibrasi: laptop **diukur** terhadap hidupmu | Layar laptop = jendela ke kota miniatur kehidupan; tiap profil satu ruangan | Spek sebagai materi: laptop dibangun dari balok setinggi nilai spek |
+| Rasa | Presisi, terang, industrial | Hangat, ramah, bercerita | Swiss, grafis, eksperimental |
+| Tipografi | Geist 500/700 + Geist Mono | Hanken Grotesk 800 + Geist Mono | Archivo 800–900 + Geist Mono |
+| Warna | Aluminium `#e9eaec`, hitam `#121314`, oranye penunjuk `#ff4f00` | Krem tanah liat, hijau sage, aprikot | Putih, hitam, merah/biru/kuning primer |
+| 3D | 1 laptop GLB realistis + studio cove + meja putar | 5–6 diorama + laptop | Balok geometri, kamera ortografis |
+| Skor (dari 70) | **58** | 46 | 54 |
 
-### A. "Ruang Terjemahan" — studio gelap, satu laptop di bawah lampu ✅ dipilih
-Panggung gelap hangat seperti studio foto produk. Satu laptop SPECO di bawah key light. Kata-kata kehidupan (serif, manusiawi) melayang dan **diterjemahkan** menjadi angka spek (monospace, mesin) yang masuk ke laptop.
-- **Kuat:** langsung mewujudkan nama *Spec for You* dan cerita "Kamu, dalam angka"; satu objek; mudah dijaga konsisten; cocok untuk palet per profil.
-- **Lemah:** risiko terasa "gelap = keren" yang klise; perlu kontras hangat dan transisi ke halaman terang agar tidak melelahkan.
+**Dipilih: A**, dengan meminjam dari C: angka besar dan skala sejajar untuk halaman Bandingkan & Hasil.
 
-### B. "Meja Kerja" — diorama meja di siang hari
-Laptop di atas meja kayu; tiap profil mengganti benda di meja (buku, kamera, stik game, berkas kantor).
-- **Kuat:** hangat, dekat dengan keseharian, sangat cocok untuk "orang umum".
-- **Lemah:** butuh banyak aset 3D/foto benda per profil; mudah jadi ilustrasi lucu yang kurang premium; berat di HP.
+## 2. Filosofi
 
-### C. "Cetak Biru" — gambar teknik, laptop terurai
-Garis-garis teknik, laptop meledak menjadi komponen dengan label ukuran.
-- **Kuat:** jelas, edukatif, cocok untuk explainability.
-- **Lemah:** dingin dan terasa seperti template "tech" generik; kurang emosi.
+> **SPECO tidak menjual laptop. SPECO mengukurnya — terhadap harimu.**
 
-**Keputusan:** **A sebagai dunia utama**, dengan **meminjam "laptop terurai" dari C** untuk momen komponen (label tipis + angka mono) dan **kehangatan B** lewat warna dan kalimat keseharian, bukan lewat benda 3D tambahan.
+1. **Dunia alat ukur.** Seluruh situs adalah satu ruang kalibrasi: bersih, terang, jujur. Setiap elemen visual mengukur, menunjuk, atau membandingkan sesuatu.
+2. **Satu objek, satu kamera, satu timeline.** Laptop dan meja putarnya adalah tokoh; scroll adalah tangan yang menggerakkan kamera.
+3. **Oranye = kebenaran.** Oranye `#ff4f00` hanya muncul di tempat yang menunjukkan **nilai nyata** (jarum skala, angka yang cocok, tombol utama). Tidak pernah untuk hiasan.
+4. **Fungsi lebih dulu dari efek.** Halaman keputusan memakai bahasa visual yang sama (skala, angka, aluminium) tanpa scene 3D berat.
 
-## 3. Konsep inti
+## 3. Identitas visual
 
-> **"Ceritakan harimu. Kami terjemahkan jadi spek."**
-> Kata-kata hidupmu (serif) → angka spek (mono) → satu laptop yang cocok, dengan alasannya.
-
-Prinsip turunan:
-1. **Satu objek, satu cerita.** Laptop SPECO adalah tokoh utama dari landing sampai wizard.
-2. **Dari sinema ke kejernihan.** Halaman cerita (landing, wizard, analisis) gelap dan sinematik; halaman keputusan (hasil, detail, bandingkan, katalog) terang, tenang, mudah dibaca. Transisi gelap → terang adalah momen "jawaban muncul".
-3. **Setiap gerak menjelaskan sesuatu.** Animasi hanya untuk menunjukkan sebab-akibat, urutan, atau perhitungan.
-4. **Jujur di setiap layar.** Kekurangan (trade-off) selalu terlihat, tidak disembunyikan di balik efek.
-
-## 4. Sistem warna
-
-### Dasar
+### Warna
 | Token | Nilai | Peran |
 | --- | --- | --- |
-| `--stage` | `#121110` arang hangat | Latar halaman cerita (bukan hitam pekat) |
-| `--stage-raised` | `#1C1A18` | Permukaan di atas panggung |
-| `--paper` | `#F4F1EA` kertas hangat | Latar halaman keputusan |
-| `--paper-raised` | `#FFFFFF` | Kartu di halaman keputusan |
-| `--ink` | `#1A1917` | Teks di kertas |
-| `--chalk` | `#EDEAE3` | Teks di panggung |
-| `--muted` | `#8C877E` | Teks sekunder (hanya di latar netral, tidak di atas warna aksen) |
-| `--signal` | `#F2A93B` amber | Warna merek SPECO: tombol utama, fokus, angka penting |
+| `--alu` | `#e9eaec` | Latar utama (studio aluminium) |
+| `--alu-deep` | `#dfe0e3` | Lantai studio, permukaan sekunder |
+| `--plate` | `#f6f6f7` | Permukaan meja putar, kartu terangkat |
+| `--ink` | `#121314` | Teks dan elemen utama |
+| `--ink-soft` | `#5b5e63` | Teks sekunder (kontras AA di `--alu`) |
+| `--pointer` | `#ff4f00` | Penunjuk nilai, tombol utama, fokus |
+| `--steel` | `#9a9ea5` | Material sekunder, bayangan dingin |
+| Malam | `--alu` → `#141517`, `--ink` → `#ececea`, oranye tetap | Mode gelap = studio yang sama dengan lampu dimatikan |
 
-Tanpa gradient dekoratif. "Cahaya" di panggung berasal dari **lampu 3D** (key/rim light) dan bayangan kontak, bukan dari glow CSS.
+Tanpa gradient dekoratif. Gradasi hanya terjadi secara fisik dari cahaya 3D.
 
-### Aksen per profil (mengganti warna halaman di Bab 2 dan di wizard)
-| Profil | Aksen | Alasan |
+### Tipografi (neo-grotesk, satu keluarga)
+| Peran | Font | Ukuran desktop / HP | Catatan |
+| --- | --- | --- | --- |
+| Display | Geist 700, tracking −2% | 6,4vw (maks 104 px) / 13vw | Kalimat pendek, 1 baris desktop / 2 baris HP; selalu di latar dinding polos, tidak pernah tertutup objek |
+| Judul bagian | Geist 600 | 40–56 px / 30–36 px | |
+| Isi | Geist 400 | 17–18 px / 16 px | Maks 64 karakter per baris |
+| Angka & readout | Geist Mono 500, `tabular-nums` | 13–28 px; angka hero 72–120 px | Angka adalah elemen grafis utama |
+| Label | Geist 500, sentence case | 13–14 px | **Tanpa** kapital renggang, tanpa label berulang |
+
+Geist & Geist Mono tersedia di Google Fonts (`next/font`, lisensi OFL). Instrument Serif dari prototipe v1 **dihapus**.
+
+### Elemen grafis yang diizinkan
+- **Skala ukur** (garis tick + jarum oranye): hanya bila menunjukkan nilai nyata.
+- **Readout**: titik oranye + garis penunjuk pendek ke bagian laptop + label & angka. Maks 2–3 per layar, hanya untuk fakta.
+- Bentuk bulat (meja putar, tombol pil). Tanpa border dekoratif, tanpa garis pemisah antar bagian.
+
+## 4. Dunia 3D
+
+- **Lingkungan:** studio tanpa sudut (*infinity cove*) berwarna aluminium; lantai dan dinding menyatu, tanpa horizon keras.
+- **Objek:** satu laptop generik (tanpa merek pihak ketiga) dengan detail: engsel nyata, bezel, kamera, port, bevel, keyboard dengan tuts terpisah, trackpad kaca, kaki karet. Material: aluminium anodized (metal 1, roughness 0.35), layar kaca dengan clearcoat, tuts plastik matte.
+- **Meja putar kalibrasi:** piringan putih dengan cincin skala halus; berputar pelan, bisa diputar pointer/drag.
+- **Cahaya:** HDRI studio (softbox atas & samping) untuk pantulan asli + satu key light directional; **bayangan terakumulasi** (soft, realistis), ambient occlusion dibakar di model.
+- **Kamera:** lensa panjang (setara 70–90 mm), gerak lambat, di-scrub scroll; tidak ada guncangan.
+- **Layar laptop:** menampilkan UI SPECO asli (render tekstur), menjadi sumber cahaya oranye saat "memindai".
+
+## 5. Narasi landing (satu timeline)
+
+| Adegan | Momen | Kalimat utama |
 | --- | --- | --- |
-| Pelajar | `#E8C547` kuning kapur | Papan tulis, buku tulis |
-| Mahasiswa | `#3FA372` hijau terminal | Kode, laboratorium |
-| Pekerja kantor | `#D9733F` oranye bata | Hangat, profesional, bukan biru korporat klise |
-| Kreator | `#D8577F` rosé | Warna, karya visual |
-| Gamer | `#47B8AE` hijau laut | Dingin tapi tidak neon |
-| Keluarga / umum | `#C5915A` terakota | Rumah, nyaman |
+| 1 Hero | Laptop di meja putar, studio terang | **Laptop yang kamu ukur.** |
+| 2 Cara kerja | Tutup membuka, layar memindai, komponen terurai & diukur | **Setiap komponen diukur terhadap harimu.** |
+| 3 Profil (sub-adegan) | Komponen berganti ukuran saat profil berganti (6 profil) | **Kreator butuh warna. Kantor butuh baterai.** |
+| 4 Katalog | Kamera mundur: meja putar ternyata satu dari banyak di bangku showroom | **450 perangkat. Satu meja panjang.** |
+| 5 Bandingkan | Dua meja ke tengah, kamera naik ke tampak atas, skala sejajar | **Diukur di skala yang sama.** |
+| 6 Ajakan | Kamera tinggi; bangku menipis jadi skala budget = pertanyaan pertama | **Budget kamu berapa?** · tombol *Mulai ukur* |
 
-Semua aksen diuji kontras: teks di atas aksen memakai `--ink`; aksen sebagai teks hanya di atas `--stage`.
+## 6. Kritik diri & risiko
 
-## 5. Tipografi — manusia vs mesin
-
-| Peran | Font (Google Fonts, via `next/font`) | Dipakai untuk |
-| --- | --- | --- |
-| **Cerita (manusia)** | Instrument Serif (regular + italic) | Headline bab, kalimat cerita, kata raksasa profil |
-| **Antarmuka** | Plus Jakarta Sans (sudah ada) | Teks isi, tombol, navigasi, label |
-| **Spek (mesin)** | JetBrains Mono (sudah ada) | Angka spek, skor, kode `Ryzen 5 · 16 GB · 512 SSD` |
-
-Kontras serif ↔ mono adalah inti konsep "terjemahan": kalimat serif berubah huruf demi huruf (scramble) menjadi teks mono.
-Skala: display 72–120 px (desktop) / 44–56 px (HP); body 16–18 px; mono 13–15 px. Headline maksimal 2 baris.
-
-## 6. Bahasa visual 3D
-
-- **Objek:** satu laptop SPECO, dibangun prosedural di kode (bodi aluminium matte warna grafit, sudut membulat, engsel, keyboard sederhana, layar = tekstur HTML/canvas yang bisa menampilkan UI asli).
-- **Material:** logam matte (roughness tinggi), tanpa krom berkilau; layar emisif lembut.
-- **Cahaya:** satu key light hangat dari kiri atas, rim light tipis, environment map lembut; bayangan kontak di lantai panggung. Warna rim light mengikuti aksen profil.
-- **Kamera:** lensa panjang (sudut pandang sempit, ±30°) supaya terasa seperti foto produk, bukan game. Gerak kamera pelan dan terencana.
-- **Komponen terurai:** RAM, SSD, GPU, baterai sebagai bentuk sederhana yang keluar dari bodi dengan garis penunjuk tipis + label mono.
-- **Foto produk asli (2.5D):** 450 foto katalog dipakai di katalog, hasil, detail, bandingkan, dan momen analisis, dengan parallax kedalaman ringan.
-
-## 7. Navigasi
-
-- Header tipis melayang (bukan kaca buram): logo, `Cara kerja`, `Katalog`, `Bandingkan`, ikon cari, menu akun, tombol **Mulai ceritamu** (warna `--signal`).
-- Di halaman cerita: header transparan di atas panggung, menipis saat scroll.
-- Di halaman keputusan: header padat di atas kertas.
-- Indikator bab di landing: garis vertikal kecil di kanan dengan nama bab (dapat diklik), hanya di desktop.
-
-## 8. Bahasa transisi
-
-| Transisi | Cara |
-| --- | --- |
-| Antar bab landing | Pin + crossfade warna; laptop tetap di tempat sebagai benang merah |
-| Landing → wizard | Laptop membuka penuh, layar membesar memenuhi viewport, pertanyaan pertama muncul dari dalam layar |
-| Wizard → profil | Angka spek "jatuh" dari laptop dan tersusun menjadi kartu Profil Kebutuhan |
-| Analisis → hasil | Panggung gelap "terbuka" menjadi kertas terang; Best Match maju dari kerumunan kartu |
-| Antar halaman keputusan | View Transitions API: foto laptop yang sama berpindah posisi (morph), sisanya fade cepat |
-
-## 9. Kritik diri dan risiko
-
-- **Gelap terus melelahkan.** Diatasi dengan "dari sinema ke kejernihan": halaman keputusan terang.
-- **Laptop prosedural bisa terlihat murahan.** Mitigasi: material dan cahaya yang hati-hati; jalur upgrade ke model `.glb` tanpa mengubah animasi.
-- **Serif untuk produk teknologi bisa terasa aneh.** Justru itu pembeda; dibatasi hanya untuk kalimat cerita, bukan UI.
-- **Enam aksen bisa membuat identitas terpecah.** Aksen hanya muncul saat profil aktif; identitas tetap dipegang `--signal`, panggung, dan tipografi.
-- **Risiko mirip template referensi.** Konsep, objek, dan cerita khas SPECO; yang dipinjam hanya prinsip (satu objek, sebab-akibat, ritme bab).
+- **Terang bisa terasa "klinis".** Mitigasi: aluminium hangat (bukan biru-abu), bayangan lembut, kalimat yang manusiawi.
+- **Kualitas bergantung pada aset laptop.** Tanpa model yang baik, arah ini gagal → aset dipilih/diuji lebih dulu (Milestone 1A).
+- **Readout bisa berubah jadi dekorasi.** Aturan: hanya untuk fakta nyata, maks 3 per layar.
+- **Satu scene persisten = kompleksitas teknis.** Dikelola dengan satu timeline GSAP dan "bab" sebagai keyframe kamera (lihat TECHNICAL).

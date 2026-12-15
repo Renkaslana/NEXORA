@@ -1,106 +1,88 @@
-# PAGE_REDESIGN_PLAN — Rencana per Halaman
+# PAGE_REDESIGN_PLAN — "Bangku Uji" (v2)
 
-Acuan: `CREATIVE_DIRECTION.md` (dunia "Ruang Terjemahan"), `docs/COPY-LANDING.md` (teks).
-Dua mode visual: **Panggung** (gelap, sinematik) dan **Kertas** (terang, tenang).
+Status: usulan, menunggu persetujuan · Acuan: `CREATIVE_DIRECTION.md` v2, storyboard https://claude.ai/artifact/5xkyYy23TK7BCuvkQuV1Fh
 
-| Rute | Mode | Peran dalam cerita |
+Dua tingkat pengalaman, satu bahasa visual:
+- **Studio (3D penuh):** landing — satu scene persisten.
+- **Instrumen (2D presisi):** semua halaman fungsional — aluminium, Geist, skala, angka; 3D hanya sebagai objek kecil bila bermakna.
+
+| Rute | Tingkat | Peran |
 | --- | --- | --- |
-| `/` | Panggung | Memperkenalkan konsep, membangun kepercayaan |
-| `/rekomendasi/[step]` | Panggung | Pengguna bercerita, laptop berubah |
-| `/rekomendasi/profil` | Panggung → Kertas | "Ini kamu, dalam angka" |
-| `/rekomendasi/analisis` | Panggung | Momen sinema: 450 → 1 |
-| `/rekomendasi/hasil` | Kertas | Keputusan |
-| `/laptop/[slug]` | Kertas | Laporan satu laptop |
-| `/bandingkan` | Kertas | Memutuskan di antara 2–3 |
-| `/katalog` | Kertas | Menjelajah bebas |
-| `/login`, `/daftar` | Panggung ringan | Masuk tanpa gangguan |
-| `/dashboard`, `/riwayat` | Kertas | Ruang pribadi |
-| `/docs` | Kertas | Dokumentasi |
+| `/` | Studio | Cerita, penjelasan, konversi |
+| `/rekomendasi/[step]` | Instrumen + laptop 3D kecil | Pengguna "mengatur alat ukur" |
+| `/rekomendasi/profil` | Instrumen | Hasil ukur kebutuhan |
+| `/rekomendasi/analisis` | Studio ringan | Pengukuran berlangsung |
+| `/rekomendasi/hasil` | Instrumen | Laporan ukur |
+| `/laptop/[slug]` | Instrumen + putar 360° foto/3D | Lembar spesifikasi |
+| `/katalog` | Instrumen | Bangku showroom versi fungsional |
+| `/bandingkan` | Instrumen | Skala sejajar |
+| `/login`, `/daftar` | Instrumen | Masuk ke "lab" |
+| `/dashboard`, `/riwayat` | Instrumen | Arsip pengukuranmu |
+| `/docs` | Instrumen | Dokumentasi |
 | `/admin` | **Tidak diubah** | — |
 
 ---
 
-## 1. Landing `/` (Panggung)
+## 1. Landing `/` — satu studio, enam adegan
 
-Struktur mengikuti 7 bagian di copy deck.
+Seluruh landing berbagi **satu Canvas fixed** di belakang teks; teks DOM tersusun per adegan dan di-scrub oleh timeline yang sama dengan kamera.
 
-| Bagian | Komposisi | Hierarki konten | Interaksi penting |
+| Adegan | Komposisi | Isi | Interaksi |
 | --- | --- | --- | --- |
-| **Hero** | Laptop 3D di tengah-kanan, headline serif besar di kiri, kalimat cerita mengetik di bawah headline | Headline → subjudul → tombol utama → petunjuk scroll | Kalimat → angka; scroll membuka laptop; pointer memiringkan laptop sedikit |
-| **Bab 1 Bising** | Layar penuh, pertanyaan tersebar di berbagai kedalaman | Kalimat penutup bab di tengah | Pertanyaan bertambah saat scroll, lalu lenyap sekaligus |
-| **Bab 2 Kamu siapa?** | Cincin 6 profil di depan laptop, kata raksasa di belakang, komponen melayang di sekitar | Nama profil → kalimat profil → 3 komponen beralasan | Drag/swipe/panah/tab memutar cincin; warna halaman berganti; profil Mahasiswa membuka baris jurusan |
-| **Bab 3 Terjemahan** | Tiga panel di-pin dan menumpuk; laptop berpindah dari kanan ke kiri | Nomor langkah → judul → isi → contoh di layar laptop | Scroll menukar panel; layar laptop mengikuti langkah |
-| **Bab 4 Alasan (SAW)** | Tabel bobot di kiri, skor besar di kanan | Judul → penjelasan → rincian → skor | Batang bobot mengalir; skor menghitung naik; slider prioritas mini bisa digeser (demo) |
-| **Bab 5 Tidak jualan** | Laptop sendiri di tengah, label promo berjatuhan | Headline → isi → 3 fakta | Label promo jatuh dan lenyap saat scroll |
-| **Penutup** | Laptop terbuka penuh, layar menampilkan pertanyaan pertama | Headline → isi → 2 tombol | Klik "Mulai ceritamu" → transisi masuk ke wizard dari layar laptop |
-| **Footer** | Kertas, rata kiri, tipis | Kalimat merek → 3 kolom → baris hukum | — |
+| 1 Hero | Tiga lapis ruang: headline Geist satu baris di lapis dinding atas, laptop di meja putar di tengah-kanan, data & tombol di lapis lantai. Kamera elevasi 14° | "Laptop yang kamu ukur." + satu kalimat + tombol *Mulai ukur* | Drag/pointer memutar meja ±15°; 2 readout fakta (layar, bobot) |
+| 2 Cara kerja | Kamera dolly masuk; laptop di kiri, komponen terurai berbaris di kanan dengan skala | "Setiap komponen diukur terhadap harimu." | Ketuk komponen → penjelasan singkat |
+| 3 Profil | Komposisi sama, skala berubah | 6 profil sebagai tombol pil di bawah: Pelajar, Mahasiswa, Kantor, Kreator, Gamer, Keluarga | Pilih profil → komponen membesar/mengecil, jarum bergerak, layar laptop berganti software |
+| 4 Katalog | Kamera mundur & truck ke samping; bangku panjang 5–7 meja | "450 perangkat. Satu meja panjang." Readout harga & spek per meja | Scroll menggeser bangku; hover memutar laptop; tombol *Buka katalog* |
+| 5 Bandingkan | Kamera naik ke tampak atas; 2 meja di tengah; skala sejajar di bawah | "Diukur di skala yang sama." | Pilih 2 laptop contoh; jarum bergerak |
+| 6 Ajakan | Kamera tinggi; bangku menipis jadi satu skala = slider budget | "Budget kamu berapa?" + slider aktif + *Mulai ukur* | Slider berfungsi; nilai dibawa ke wizard |
+| Footer | Aluminium datar, isi rata kiri | Tautan produk, tentang, dokumentasi | — |
 
-Fitur fork yang dipertahankan di landing: palet pencarian (ikon cari di header), modal laptop cepat, drawer bookmark, menu profil pengguna. **Dihapus dari landing:** section katalog-brand dan simulasi budget lama (fungsinya pindah ke `/katalog` dan wizard).
+Konten foto produk di adegan 4–5 memakai **foto katalog asli** sebagai tekstur layar/kartu.
 
-## 2. Wizard `/rekomendasi/[step]` (Panggung)
+## 2. Wizard `/rekomendasi/[step]`
 
-- **Komposisi:** dua kolom di desktop. Kiri: pertanyaan (serif besar) + pilihan. Kanan: laptop 3D kecil yang berubah mengikuti jawaban, dengan ringkasan "spek-mu sejauh ini" (mono) di bawahnya. HP: laptop menjadi strip kecil di atas, pertanyaan di bawah.
-- **Langkah:**
-  1. **Budget** — slider besar; laptop berganti "kelas" (tebal/tipis, bahan) secara halus; insight harga di bawah.
-  2. **Kamu siapa?** — 6 kartu profil (mengganti "Jurusan"); memilih profil mengganti aksen halaman. Mahasiswa → pilihan 7 jurusan.
-  3. **Aktivitas** — chip aktivitas sesuai profil; komponen yang relevan menyala di laptop.
-  4. **Software** — ikon software; isi layar laptop berganti ke software terpilih.
-  5. **Prioritas** — 4 kriteria; mode urutan (drag) atau bobot (slider 100%). Visual bobot seperti di Bab 4.
-- **Stepper:** 5 titik di atas dengan nama langkah; tombol Kembali/Lanjut tetap di bawah (HP: menempel di bawah layar).
-- **Perubahan data:** langkah 2 butuh penyesuaian `types`, `wizard/steps.ts`, `data/options.ts`, dan bobot SAW (lihat roadmap).
+- Kiri: pertanyaan (Geist 600, besar) + kontrol. Kanan: **laptop 3D kecil di meja putar** (Canvas sendiri, ringan) yang berubah: budget → kelas bodi; profil → layar; aktivitas → komponen menyala; prioritas → skala bobot.
+- Kontrol sebagai instrumen: slider budget dengan skala tick asli, pilihan profil sebagai pil, prioritas sebagai skala bobot yang bisa digeser (total 100%).
+- HP: laptop menjadi strip 3D kecil di atas (atau gambar statis di mode static).
 
-## 3. Profil Kebutuhan `/rekomendasi/profil` (Panggung → Kertas)
+## 3. Profil Kebutuhan
 
-- **Pembuka:** angka-angka dari wizard jatuh dari laptop dan tersusun menjadi kartu spek. Panggung memudar ke kertas.
-- **Isi:** judul "Ini kamu, dalam angka."; daftar spek minimum (mono besar + alasan serif kecil); peringatan budget; kompromi.
-- **Aksi:** "Cari laptopnya" → analisis; "Ubah jawaban" → wizard.
+"Hasil ukur kebutuhanmu": daftar spek minimum sebagai baris skala (nilai minimum = penanda oranye, rentang wajar = area abu), alasan di bawah tiap baris dalam kalimat biasa.
 
-## 4. Analisis `/rekomendasi/analisis` (Panggung)
+## 4. Analisis
 
-- **Komposisi:** ruang 3D dengan foto produk asli sebagai kartu melayang di berbagai kedalaman (2.5D, bukan model 3D).
-- **Urutan:** 450 kartu tersebar → kartu yang tidak memenuhi spek minimum gugur (jatuh & memudar) → sisa diurutkan menurut skor → Best Match maju ke depan → panggung membuka menjadi kertas → halaman hasil.
-- **Teks:** tahapan di bawah, mono: `450 perangkat · 63 memenuhi spek · 12 sesuai budget · 1 paling cocok`.
-- **Durasi:** mengikuti jeda nyata dari `lib/api.ts`, minimal 3,5 dtk agar cerita terbaca; tombol "Lewati" selalu ada.
+Studio ringan: meja putar di tengah, ~60 foto laptop kandidat melintas di bangku, yang tidak lolos turun ke lantai, pemenang naik ke meja. Penghitung Geist Mono: `450 → 63 → 12 → 1`. Tombol Lewati. HP/static: versi 2D.
 
-## 5. Hasil `/rekomendasi/hasil` (Kertas)
+## 5. Hasil
 
-- **Atas:** foto Best Match besar (2.5D, parallax halus), nama, skor (mono besar, menghitung naik), satu kalimat alasan utama, tombol Detail/Bandingkan/Simpan.
-- **Tengah:** "Kenapa cocok" (3 alasan dengan ikon), "Yang perlu kamu tahu" (trade-off), rincian skor SAW (batang).
-- **Bawah:** alternatif berkategori (Termurah, Paling ringan, Paling kencang) sebagai baris horizontal yang bisa digeser, bukan grid kartu sama.
-- Bilah bandingkan menempel di bawah.
+- Atas: foto Best Match besar, skor kecocokan sebagai **angka raksasa** Geist Mono, satu kalimat alasan.
+- Tengah: "Kenapa cocok" (3 alasan) dan "Yang dikorbankan" (trade-off), rincian skor SAW sebagai skala berbobot.
+- Bawah: alternatif sebagai baris horizontal yang bisa digeser (Termurah, Paling ringan, Paling kencang).
 
-## 6. Detail `/laptop/[slug]` (Kertas)
+## 6. Detail `/laptop/[slug]`
 
-- **Hero:** galeri foto asli dengan transisi morph dari halaman sebelumnya; nama, harga, skor (bila datang dari hasil).
-- **Bagian:** Kebutuhanmu vs laptop ini (✓/✕), rincian skor, spesifikasi lengkap (accordion), kelebihan/kekurangan, alternatif.
-- 450 halaman statis tetap; SEO dan canonical tidak berubah.
+Lembar spesifikasi: foto besar + putar (foto asli; 3D hanya bila nanti ada model), angka utama besar, "Kebutuhanmu vs laptop ini" sebagai skala, spesifikasi lengkap dalam tabel rapi tanpa border dekoratif (zebra tipis aluminium).
 
-## 7. Bandingkan `/bandingkan` (Kertas)
+## 7. Katalog `/katalog`
 
-- Kolom berdampingan dengan header foto menempel saat scroll; baris "Kebutuhanmu"; penanda "Unggul" per baris; toggle "Hanya perbedaan".
-- HP: geser horizontal antar laptop dengan kolom kebutuhan tetap.
+Bangku showroom versi fungsional: daftar baris lebar (foto, nama, spek mono, harga), filter di kiri (desktop) / lembar bawah (HP). Filter = tombol pil; hasil yang tidak cocok tidak hilang mendadak tetapi turun (animasi singkat) lalu tersaring.
 
-## 8. Katalog `/katalog` (Kertas)
+## 8. Bandingkan `/bandingkan`
 
-- Filter di kiri (desktop) / lembar bawah (HP): profil, budget, merek, tipe perangkat.
-- Daftar sebagai baris lebar berisi foto, nama, spek mono, harga — bukan grid kartu identik.
-- Hover: foto naik sedikit dan spek tambahan muncul.
+Kolom 2–3 laptop dengan foto di header yang menempel; setiap kriteria = **skala sejajar** dengan jarum per laptop dan nilai Geist Mono; pemenang per baris ditandai oranye; toggle "Hanya perbedaan". HP: geser antar laptop, kolom kebutuhan tetap.
 
-## 9. Login & Daftar (Panggung ringan)
+## 9. Login & Daftar
 
-- Satu kolom form di atas panggung gelap, laptop 3D kecil tertutup di samping (desktop saja, statis atau sangat pelan).
-- Tab Pengguna/Admin dipertahankan. Fungsi Supabase tidak berubah.
+Satu kolom form di atas aluminium, meja putar kosong kecil di samping (desktop) — "laptopmu belum diukur". Fungsi Supabase, tab Pengguna/Admin tetap.
 
-## 10. Dashboard & Riwayat (Kertas)
+## 10. Dashboard & Riwayat
 
-- Dashboard: "Halo, {nama}", laptop tersimpan, rekomendasi terakhir, tombol mulai ulang.
-- Riwayat: linimasa rekomendasi (tanggal, profil, Best Match, skor).
-- Logika localStorage/Supabase tidak berubah; hanya tata letak dan gaya.
+"Arsip pengukuranmu": daftar hasil sebelumnya (tanggal, profil, Best Match, skor), laptop tersimpan. Logika tetap.
 
-## 11. Docs `/docs` (Kertas)
+## 11. Docs
 
-- Tata letak dokumentasi biasa: navigasi kiri, isi tengah, tipografi rapi. Tanpa efek 3D.
+Dokumentasi biasa dengan tipografi Geist yang rapi; tanpa 3D.
 
 ## 12. Tidak berubah
 
-`/admin`, `/dev`, `/dev/components`, semua `app/api/*`, `lib/api.ts`, `lib/spk-saw.ts`, `store/*`.
+`/admin`, `/dev/*`, `app/api/*`, `lib/api.ts` (kecuali fungsi konten baru), `lib/spk-saw.ts`, `store/*`.
