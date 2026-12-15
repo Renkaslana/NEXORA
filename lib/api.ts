@@ -1,6 +1,8 @@
 import { glossary } from "@/data/glossary";
 import { budgetNeedFit, budgetNeeds, budgetPreviewRange, criterionHints, demoBudget } from "@/data/landing";
 import { laptops } from "@/data/laptops";
+import { landingProfiles, type LandingProfile, type LandingProfileId } from "@/data/landing-profiles";
+export type { LandingProfile, LandingProfileId } from "@/data/landing-profiles";
 import { heroStoryLines, noiseQuestions, noiseResolution } from "@/data/story";
 export type { StoryLine } from "@/data/story";
 import { catalogLaptops } from "@/lib/catalog-service";
@@ -366,6 +368,93 @@ export function getCatalogPreview() {
 /** Semua slug laptop untuk generateStaticParams & validasi rute (sinkron: daftar statis). */
 export function getLaptopSlugs(): string[] {
   return allDetailLaptops.map((l) => l.slug);
+}
+
+// ---------------------------------------------------------------- Landing "Bangku Uji"
+// docs/redesign/PRODUCTION_BLUEPRINT.md §4. Sinkron karena dirender di server tanpa jeda palsu.
+
+/** Enam profil adegan Profil. Nilai kebutuhan masih contoh (`sample: true`), menunggu Affif. */
+export function getLandingProfiles(): LandingProfile[] {
+  return landingProfiles;
+}
+
+export type ShowroomSort = "cocok" | "termurah" | "teringan";
+
+export interface ShowroomPick {
+  slug: string;
+  name: string;
+  priceIdr: number;
+  imageUrl: string;
+  image: Laptop["image"];
+  /** Tiga spek ringkas untuk kartu: CPU, RAM, GPU/layar. */
+  specs: [string, string, string];
+  weightKg: number;
+  screenInch: number;
+  /** Berapa dari 4 kebutuhan profil (RAM, GPU, penyimpanan, baterai) yang terpenuhi. Bukan skor SAW. */
+  needsMet: number;
+  needsTotal: 4;
+}
+
+/** Showroom hanya laptop (termasuk 2-in-1); PC rakitan, desktop, dan mini PC ada di katalog tapi bukan isi bangku. */
+const laptopOnlyIds = new Set(
+  catalogLaptops.filter((c) => String(c.Tipe_Perangkat).startsWith("Laptop")).map((c) => `cat-${c.ID_Perangkat}`),
+);
+
+function needsMet(l: Laptop, needs: LandingProfile["needs"]): number {
+  return [
+    l.ram.gb >= needs.ramGb,
+    needs.vramGb === 0 || l.gpu.vramGb >= needs.vramGb,
+    l.storage.gb >= needs.storageGb,
+    l.batteryWh >= needs.batteryWh,
+  ].filter(Boolean).length;
+}
+
+/**
+ * Laptop untuk bangku showroom: hanya yang relevan dengan aktivitas profil, diurutkan menurut jumlah kebutuhan
+ * yang terpenuhi lalu harga (atau sesuai `sort`). Ini urutan tampilan, bukan rekomendasi; rekomendasi tetap
+ * lewat wizard + SAW.
+ */
+export function getShowroomPicks(profileId: LandingProfileId, limit = 8, sort: ShowroomSort = "cocok"): ShowroomPick[] {
+  const profile = landingProfiles.find((p) => p.id === profileId) ?? landingProfiles[0];
+  const pool = allDetailLaptops
+    .filter((l) => laptopOnlyIds.has(l.id) && l.priceIdr > 0 && l.useCases.some((u) => profile.activities.includes(u)))
+    .map((l) => ({ l, met: needsMet(l, profile.needs) }));
+
+  const chosen = pool.sort((a, b) => b.met - a.met || a.l.priceIdr - b.l.priceIdr).slice(0, limit);
+  if (sort === "termurah") chosen.sort((a, b) => a.l.priceIdr - b.l.priceIdr);
+  if (sort === "teringan") chosen.sort((a, b) => a.l.weightKg - b.l.weightKg);
+
+  return chosen.map(({ l, met }) => ({
+    slug: l.slug,
+    name: `${l.brand} ${l.model}`,
+    priceIdr: l.priceIdr,
+    imageUrl: l.customImageUrl || l.imageUrl,
+    image: l.image,
+    specs: [
+      l.cpu.name,
+      `${l.ram.gb} GB RAM`,
+      l.gpu.type === "dedicated" ? l.gpu.name : `${l.display.inch}″ ${l.display.panel}`,
+    ],
+    weightKg: l.weightKg,
+    screenInch: l.display.inch,
+    needsMet: met,
+    needsTotal: 4,
+  }));
+}
+
+export interface LaptopVariant {
+  slug: string;
+  name: string;
+  screenInch: number;
+  weightKg: number;
+  color: Laptop["image"]["color"];
+}
+
+/** Ukuran & warna untuk laptop uji parametris di adegan Bandingkan. `null` bila slug tidak ada. */
+export function getLaptopVariant(slug: string): LaptopVariant | null {
+  const l = allDetailLaptops.find((x) => x.slug === slug);
+  if (!l) return null;
+  return { slug: l.slug, name: `${l.brand} ${l.model}`, screenInch: l.display.inch, weightKg: l.weightKg, color: l.image.color };
 }
 
 /** Mengembalikan `null` bila tidak ditemukan (PRD §26: state 404 di Detail). */
