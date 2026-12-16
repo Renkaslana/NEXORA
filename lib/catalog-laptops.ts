@@ -160,7 +160,8 @@ function priceTier(price: number): string {
 }
 
 function toLaptop(raw: RawDevice): Laptop {
-  const price = Math.round(toNumber(raw.Estimasi_Harga_Pasar_IDR, 0));
+  // Katalog menulis sebagian harga dalam notasi ilmiah ("1.0899E7"); toNumber akan membuang "E" → Rp1.
+  const price = Math.round(Number(String(raw.Estimasi_Harga_Pasar_IDR ?? "").replace(/[^0-9.eE+-]/g, "")) || 0);
   const brand = String(raw.Brand || "Laptop").trim();
   const model = String(raw.Model_Seri || raw.ID_Perangkat).trim();
   const id = String(raw.ID_Perangkat || "").trim();

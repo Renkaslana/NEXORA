@@ -41,7 +41,7 @@ export interface CatalogLaptop {
 
 // Parsing awal 450 laptop dengan data numerik terstandardisasi & relasi toko mitra resmi
 export const catalogLaptops: CatalogLaptop[] = (rawCatalog as any[]).map((item) => {
-  const numericPrice = parseFloat(String(item.Estimasi_Harga_Pasar_IDR || "0").replace(/[^0-9.]/g, "")) || 0;
+  const numericPrice = parseFloat(String(item.Estimasi_Harga_Pasar_IDR || "0").replace(/[^0-9.eE+-]/g, "")) || 0;
   const numericRam = parseInt(String(item.RAM_GB || "8").replace(/[^0-9]/g, ""), 10) || 8;
   const numericWeight = parseFloat(String(item.Bobot_kg || "1.5").replace(/[^0-9.]/g, "")) || 1.5;
   const partnerStore = getPartnerStoreByBrand(item.Brand || "", item.partner_store_id);
