@@ -55,6 +55,10 @@ DEVICES = arg("--devices", "desktop,mobile").split(",")
 SAMPLES = int(arg("--samples", "128"))
 SCALE = int(arg("--scale", "100"))
 EXPORT = "--no-export" not in argv
+# --live: dipakai scripts/blender/live.py di Blender GUI. Bangun adegan + kamera saja (tanpa render/ekspor/simpan),
+# lalu viewport menampilkan hasil rendered supaya Fahren bisa memantau.
+LIVE = "--live" in argv
+LIVE_VIEW = arg("--view", "hero3:desktop")
 # Frame v3 (hero3, kebutuhan3) ke docs/redesign/v3, frame lama ke docs/redesign/m1a.
 RENDER_DIR = ROOT / "docs" / "redesign" / arg("--out", "v3")
 
@@ -87,7 +91,15 @@ def srgb(hex_):
 
 
 def reset():
-    bpy.ops.wm.read_factory_settings(use_empty=True)
+    if not LIVE:
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        return
+    # Mode live: jangan reset tata letak jendela Blender; cukup hapus isi adegan.
+    for coll in (bpy.data.objects, bpy.data.meshes, bpy.data.materials, bpy.data.lights, bpy.data.cameras,
+                 bpy.data.images, bpy.data.worlds, bpy.data.curves):
+        ids = list(coll)
+        if ids:
+            bpy.data.batch_remove(ids)
 
 
 def mat(name, color, rough=0.5, metal=0.0, coat=0.0, emit=None, emit_strength=0.0, image=None):
@@ -588,7 +600,8 @@ def build_architecture(M):
     wall = mat("arch_wall", "#d3d3d0", rough=0.92)
     strip = mat("arch_strip", "#ffffff", rough=0.6, emit="#fffaf2", emit_strength=3.0)
     portal = mat("arch_portal", "#f4f3ef", rough=0.95, emit="#fff7ee", emit_strength=0.9)
-    floor = mat("arch_floor", "#e6e5e1", rough=0.22, metal=0.05)
+    # Lantai poles seperti referensi: pantulan pedestal dan gerbang terbaca jelas tapi sedikit buram.
+    floor = mat("arch_floor", "#a7a8a6", rough=0.07, metal=0.0, coat=0.6)
 
     # lantai mengilap, satu bidang
     bpy.ops.mesh.primitive_plane_add(size=40)
@@ -605,6 +618,17 @@ def build_architecture(M):
         a = i * 2
         faces.append((a, a + 2, a + 3, a + 1))
     obj_from_three("arch_backwall", verts, faces, wall)
+    # Lis cahaya tersembunyi di kaki dinding: pita terang yang menyapu dinding dari bawah dan terpantul di lantai,
+    # memberi gradasi terang-gelap seperti referensi (bukan dinding abu-abu rata).
+    v, f = [], []
+    for i in range(seg + 1):
+        th = math.pi * 0.55 + math.pi * 0.9 * i / seg
+        for y in (0.0, 0.08):
+            v.append((7.38 * math.sin(th), y, 7.38 * math.cos(th) + 0.6))
+    for i in range(seg):
+        a = i * 2
+        f.append((a, a + 2, a + 3, a + 1))
+    obj_from_three("arch_wall_cove", v, f, mat("arch_cove", "#ffffff", emit="#fff6ea", emit_strength=8.0), smooth=False)
 
     for k, (pos, rot, outer, inner, legs) in enumerate([
         ((0.9, 0, -4.2), 0.0, 2.3, 1.95, 0.5),
@@ -631,6 +655,24 @@ def build_architecture(M):
     v, f = torus3(3.0, 0.03, math.tau, 160, 8)
     v = [(x, y, z + 0.2) for x, y, z in v]
     obj_from_three("arch_ceiling_light", xform3(rot_x3(v, math.pi / 2), (0.4, 1.95, -3.7)), f, strip)
+
+    # Cahaya jendela tinggi di kanan belakang (referensi: siang lembut masuk di balik gerbang).
+    bpy.ops.mesh.primitive_plane_add(size=1)
+    win = bpy.context.active_object
+    win.name = "arch_window"
+    win.scale = (2.6, 3.2, 1)
+    win.location = three_to_blender((4.6, 1.7, -4.2))
+    win.rotation_euler = (math.radians(90), 0, math.radians(-58))
+    win.data.materials.append(mat("arch_window", "#ffffff", rough=1.0, emit="#fff8ef", emit_strength=6.0))
+
+    # Lampu lantai kecil hangat di kaki gerbang kanan: titik cahaya yang terpantul di lantai poles.
+    lamp = mat("arch_lamp", "#ffd9b0", rough=0.4, emit="#ffb46b", emit_strength=18.0)
+    for k, (x, z) in enumerate([(3.1, -4.0), (3.9, -3.1), (-1.5, -4.4)]):
+        bpy.ops.mesh.primitive_cylinder_add(radius=0.035, depth=0.05, vertices=24)
+        o = bpy.context.active_object
+        o.name = f"arch_lamp_{k}"
+        o.location = three_to_blender((x, 0.025, z))
+        o.data.materials.append(lamp)
 
     # cincin oranye solid di alur pedestal (pedestal.tsx): torus r 0,2982, tabung 0,0021, tinggi 0,0115
     orange = mat("pedestal_orange", "#ff6a1a", rough=0.35, emit="#ff6a1a", emit_strength=1.2)
@@ -925,6 +967,12 @@ CAMERAS = {
 }
 
 
+POSES = {
+    "hero": pose_hero, "measure": pose_measure, "teardown": pose_teardown,
+    "hero3": pose_hero3, "kebutuhan3": pose_kebutuhan3,
+}
+
+
 def setup_render():
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"
@@ -1000,11 +1048,20 @@ def main():
     setup_render()
 
     pose_hero(laptop, lid, cover, internals)
+    if LIVE:
+        frame, device = LIVE_VIEW.split(":")
+        POSES[frame](laptop, lid, cover, internals)
+        pos, target, fov, (aw, ah) = CAMERAS[(frame, device)]
+        set_camera(cam, pos, target, fov)
+        sc = bpy.context.scene
+        sc.render.resolution_x, sc.render.resolution_y = (1600, 1000) if aw >= ah else (900, 1950)
+        sc.cycles.preview_samples = 48
+        sc.cycles.use_preview_denoising = True
+        bpy.context.view_layer.update()
+        print("LIVE READY", LIVE_VIEW)
+        return
     for frame in FRAMES:
-        {
-            "hero": pose_hero, "measure": pose_measure, "teardown": pose_teardown,
-            "hero3": pose_hero3, "kebutuhan3": pose_kebutuhan3,
-        }[frame](laptop, lid, cover, internals)
+        POSES[frame](laptop, lid, cover, internals)
         bpy.context.view_layer.update()
         for device in DEVICES:
             render(frame, device, cam)

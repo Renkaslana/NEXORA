@@ -74,6 +74,13 @@ Urutan section: hero → "Satu budget. Banyak kemungkinan." → Cara Kerja → p
   bongkar di bangku). Tombol utama oranye `#FF6A1A` + teks grafit `#24272A` (putih di atas oranye gagal AA).
   Palet brief (putih studio `#F1F0EC`, aluminium `#D1D3D2`, grafit, abu baja `#A6ADB0`) + Geist / IBM Plex Mono.
   Gambar storyboard hanya referensi suasana: kaca, glow, dan angka karangan di gambar tidak dipakai.
+- **Landing jadi sekuens render Blender, 17 Des 2026** (keputusan Fahren): 3D real-time tidak bisa sefotorealistis
+  referensi dan transisinya belum mulus. Visual landing akan menjadi sekuens frame render Blender yang diputar oleh
+  scroll (pola halaman produk Apple). Panel, slider, tabel, dan teks tetap HTML di atasnya; putaran instrumen
+  anggaran memakai sekuens kecil terpisah yang dipilih dari nilai slider. Frame dimuat bertahap (perkiraan
+  10–15 MB per perangkat). Detail adegan dikerjakan di Blender GUI yang dipantau Fahren
+  (`scripts/blender/live.py`, muat ulang otomatis). **Lenis** ditambahkan untuk scroll berinersia (disetujui
+  Fahren). Adegan three.js tetap ada sampai pemutar sekuens siap.
 - **Polish visual landing, 17 Des 2026** (keputusan Fahren, mendekati gambar referensi): (1) aksen oranye di objek
   3D berupa garis/cincin oranye **solid tanpa pendar** (tanpa bloom/halo; aturan no-glow tetap); (2) ruang menjadi
   **interior arsitektur** ala referensi (langit-langit melengkung, lengkung, kolom, lantai mengilap), dibuat di
