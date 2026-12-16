@@ -46,7 +46,7 @@ function brushedRoughness() {
   let v = 0.5;
   for (let i = 0; i < h; i++) {
     v = Math.min(1, Math.max(0, v * 0.6 + Math.random() * 0.4));
-    const g = Math.round(66 + v * 28); // kasar 0,26–0,37: serat halus, bukan cincin kayu
+    const g = Math.round(40 + v * 22); // kasar 0,16–0,24: dipoles, serat tetap terlihat (lighting pass)
     data.set([g, g, g, 255], i * 4);
   }
   const t = new DataTexture(data, 1, h);

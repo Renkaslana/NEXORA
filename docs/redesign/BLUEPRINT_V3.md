@@ -202,3 +202,13 @@ menutup halaman (mode live dan static).
 
 Catatan lanjutan: header tetap ("Lewati ke anggaran") dan indeks 01–06 masih terlihat di atas footer; saat
 dipindah ke landing asli, header perlu berganti ke navbar biasa setelah panggung selesai.
+
+Lighting pass (sudah, 17 Des 2026): pantulan tidak lagi dari `RoomEnvironment` bawaan three yang rata, tetapi
+cubemap studio yang dirender sekali dari softbox `Lightformer` (drei, tanpa file HDR): softbox atas hangat, strip
+tegak kiri (sisi key light) dan kanan, strip rendah depan dengan pita gelap tepat di bawahnya, dinding belakang
+terang, latar abu-abu sedang. Hasilnya pita terang-gelap tegas di sisi pedestal seperti referensi. Kekasaran
+pedestal 0,16–0,24 (dipoles). Hemisphere 0,42, key light 1,9. Bayangan kontak tiap laptop memakai tapak kabur
+(`scene/footprint-shadow.tsx`) karena logam hampir tidak menampakkan bayangan cahaya langsung; makin tinggi
+laptop melayang, makin tipis bayangannya. Dicoba dan ditolak: lantai `MeshReflectorMaterial` (garis sambungan
+dengan lengkung, satu render tambahan per frame) dan `ContactShadows` (menangkap permukaan pedestal sendiri jadi
+kotak abu-abu). Garis oranye menyala di referensi tidak dipakai (aturan tanpa glow).

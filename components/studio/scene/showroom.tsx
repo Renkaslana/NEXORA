@@ -12,6 +12,7 @@ import {
 } from "three";
 import { studioClock } from "../clock";
 import { evalScalar, type Timeline } from "../timeline/tracks";
+import { FOOTPRINT_OPACITY, FootprintShadow } from "./footprint-shadow";
 import { Pedestal, PEDESTAL_TOP } from "./pedestal";
 import { LAPTOP_URL } from "./test-laptop";
 
@@ -170,6 +171,11 @@ export function Showroom({
             <group scale={SIDE_SCALE}>
               <Pedestal pointer={false} />
             </group>
+            <FootprintShadow
+              position={[0, PEDESTAL_TOP * SIDE_SCALE + 0.0008, 0]}
+              scale={side.scale * 1.13}
+              opacity={FOOTPRINT_OPACITY * 0.75}
+            />
             <group
               ref={(el) => {
                 refs.current[i].laptop = el;

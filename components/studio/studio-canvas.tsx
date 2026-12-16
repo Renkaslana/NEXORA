@@ -2,13 +2,14 @@
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber"
 import { Suspense, useEffect, useRef } from "react"
-import type { Object3D } from "three"
+import type { Mesh, MeshBasicMaterial, Object3D } from "three"
 import { onClock, studioClock } from "./clock"
 import type { StudioQuality } from "./quality"
 import { BudgetDial } from "./scene/budget-dial"
 import { StudioEnvironment } from "./scene/environment"
 import { Pedestal, PEDESTAL_TOP } from "./scene/pedestal"
 import { FinalRiser } from "./scene/final-riser"
+import { FOOTPRINT_OPACITY, FootprintShadow } from "./scene/footprint-shadow"
 import { Showroom } from "./scene/showroom"
 import { TestLaptop } from "./scene/test-laptop"
 import { CameraRig } from "./timeline/camera-rig"
@@ -32,8 +33,10 @@ function idleActive(idle: boolean) {
   return idle && studioClock.p < 0.1
 }
 
+
 function FloatingLaptop({ timeline, idle, onReady }: { timeline: Timeline; idle: boolean; onReady?: () => void }) {
   const float = useRef<Object3D>(null)
+  const shadow = useRef<Mesh>(null)
   useFrame(() => {
     const g = float.current
     if (!g) return
@@ -47,11 +50,21 @@ function FloatingLaptop({ timeline, idle, onReady }: { timeline: Timeline; idle:
       bob = Math.sin(phase) * BOB_AMPLITUDE * fade
       sway = Math.sin(phase * 0.5) * SWAY * fade
     }
-    g.position.y = PEDESTAL_TOP + evalScalar(timeline.hover, p) + bob
+    const hover = evalScalar(timeline.hover, p) + bob
+    g.position.y = PEDESTAL_TOP + hover
     g.rotation.y = (evalScalar(timeline.yaw, p) + sway) * DEG
+    const s = shadow.current
+    if (s) {
+      // Tetap di permukaan pedestal; makin tinggi laptop melayang, makin tipis dan lebar bayangannya.
+      s.position.y = -hover + 0.0008
+      const spread = 1 + hover * 2.2
+      s.scale.set(spread, spread, 1)
+      ;(s.material as MeshBasicMaterial).opacity = FOOTPRINT_OPACITY * Math.max(0.35, 1 - hover * 7)
+    }
   })
   return (
     <group ref={float}>
+      <FootprintShadow meshRef={shadow} />
       <TestLaptop timeline={timeline} onReady={onReady} />
     </group>
   )
