@@ -13,6 +13,7 @@ import { useMasterTimeline } from "@/components/studio/timeline/use-master-timel
 import { LaptopRender } from "@/components/ui/laptop-render"
 import { getBudgetInsight, getLandingProfiles, getShowroomCompare, getShowroomPicks, getWizardOptions, type LandingProfile, type LandingProfileId, type ShowroomPick } from "@/lib/api"
 import { formatRupiah, formatRupiahShort, rupiahToWords } from "@/lib/format"
+import { Footer } from "@/components/layout/footer"
 import { Slider } from "@/components/ui/slider"
 import { useProfileStore } from "@/store/profile"
 
@@ -55,7 +56,7 @@ const COPY: Record<SceneId, { title: string; body: string }> = {
   },
   final: {
     title: "Siap menemukan laptop idealmu?",
-    body: "Jawab lima pertanyaan singkat dan dapatkan rekomendasi yang sesuai untukmu.",
+    body: "Sekarang waktunya menemukan laptop yang benar-benar cocok dengan kebutuhanmu.",
   },
 }
 
@@ -344,6 +345,20 @@ function BudgetPanel({ budget, onBudget }: { budget: number; onBudget: (v: numbe
   )
 }
 
+/** Section 06: satu CTA utama, satu tautan sekunder (BLUEPRINT_V3 §3, 06). */
+function FinalActions() {
+  return (
+    <div className="pointer-events-auto mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
+      <Link href="/rekomendasi/budget" className={primaryButton}>
+        Mulai Rekomendasi <span aria-hidden>→</span>
+      </Link>
+      <Link href="/katalog" className={secondaryLink}>
+        Jelajahi Katalog <span aria-hidden>→</span>
+      </Link>
+    </div>
+  )
+}
+
 function LiveStudio({ quality, isMobile }: { quality: Exclude<StudioQuality, "static">; isMobile: boolean }) {
   const container = useRef<HTMLDivElement>(null)
   const fps = useRef<HTMLSpanElement>(null)
@@ -451,6 +466,7 @@ function LiveStudio({ quality, isMobile }: { quality: Exclude<StudioQuality, "st
                   </h2>
                   <p className="mt-4 max-w-[38ch] text-base text-lab-soft">{COPY[s.id].body}</p>
                   {s.id === "kebutuhan" ? <ProfilePicker profileId={profileId} onProfile={setProfileId} /> : null}
+                  {s.id === "final" ? <FinalActions /> : null}
                 </div>
               )}
               {s.id === "kebutuhan" ? <NeedsList profileId={profileId} /> : null}
@@ -487,13 +503,8 @@ function LiveStudio({ quality, isMobile }: { quality: Exclude<StudioQuality, "st
         </div>
       </div>
 
-      <section className="flex min-h-svh flex-col items-start justify-center gap-4 px-5 md:px-[5.5vw]">
-        <h2 className="text-4xl font-bold tracking-tight md:text-6xl">Sesudah landing</h2>
-        <p className="max-w-[52ch] text-lab-soft">
-          Penanda akhir uji: panggung berhenti menempel dan halaman lanjut seperti biasa. Footer asli menyusul di
-          section 06.
-        </p>
-      </section>
+      {/* Panggung berhenti menempel; halaman berakhir di footer biasa (BLUEPRINT_V3 §3, 06). */}
+      <Footer />
     </>
   )
 }
@@ -524,6 +535,7 @@ function StaticStudio({ isMobile }: { isMobile: boolean }) {
                 </h2>
                 <p className="mt-4 max-w-[38ch] text-base text-lab-soft">{COPY[s.id].body}</p>
                 {s.id === "kebutuhan" ? <ProfilePicker profileId={profileId} onProfile={setProfileId} /> : null}
+                {s.id === "final" ? <FinalActions /> : null}
               </>
             )}
           </div>
@@ -533,6 +545,7 @@ function StaticStudio({ isMobile }: { isMobile: boolean }) {
           {s.id === "anggaran" ? <BudgetPanel budget={budget} onBudget={setBudget} /> : null}
         </section>
       ))}
+      <Footer />
     </>
   )
 }

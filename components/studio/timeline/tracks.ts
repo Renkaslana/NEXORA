@@ -36,6 +36,8 @@ export interface Timeline {
   compare: ScalarKeys
   /** Section 05: 0 = cincin skala rata di pedestal, 1 = berdiri dan membesar jadi instrumen anggaran. */
   dial: ScalarKeys
+  /** Section 06: 0 = lantai, 1 = pedestal naik satu tingkat di atas alas baru (pedestal final). */
+  rise: ScalarKeys
 }
 
 export const sineInOut = (t: number) => -(Math.cos(Math.PI * t) - 1) / 2

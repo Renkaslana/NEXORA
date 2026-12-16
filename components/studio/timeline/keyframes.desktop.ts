@@ -24,7 +24,9 @@ export const desktopTimeline: Timeline = {
     { p: 0.72, position: [0.12, 0.7, 2.7], target: [0.0, 0.26, 0], fov: 24, note: "Turun, pedestal kembali satu" },
     { p: 0.76, position: [0.0, 0.58, 2.95], target: [0.0, DIAL_Y, 0], fov: 24, note: "Instrumen berdiri" },
     { p: 0.86, position: [0.0, 0.58, 2.9], target: [0.0, DIAL_Y, 0], fov: 24, note: "Anggaran diam" },
-    { p: 1.0, position: [0.6, 0.42, 1.5], target: [0.0, 0.15, 0], fov: 24, note: "Sementara: final" },
+    { p: 0.91, position: [0.0, 0.5, 1.9], target: [0.0, 0.24, 0], fov: 24, note: "Turun ke laptop, pedestal naik" },
+    { p: 0.95, position: [0.42, 0.48, 1.78], target: [-0.08, 0.22, 0], fov: 24, note: "Orbit pelan 20°" },
+    { p: 1.0, position: [0.78, 0.56, 2.25], target: [-0.2, 0.2, 0], fov: 24, note: "Final: mundur, laptop di kanan" },
   ],
   yaw: [
     [0, -22],
@@ -42,6 +44,12 @@ export const desktopTimeline: Timeline = {
     [0.86, 0],
     [0.94, 108],
     [1, 108],
+  ],
+  rise: [
+    [0, 0],
+    [0.87, 0],
+    [0.93, 1],
+    [1, 1],
   ],
   dial: [
     [0, 0],

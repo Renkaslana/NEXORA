@@ -163,7 +163,7 @@ Belum:
 - Garis penunjuk dari baris kebutuhan ke lapisannya (perlu proyeksi titik 3D ke layar).
 - Layar section 02 masih tekstur "Yang jalan bersamaan" tetap (16 GB), belum mengikuti profil.
 - Komponen internal masih sederhana; dari dekat papan terlihat polos.
-- Section 06: hanya teks dan kamera sementara.
+- Semua enam section sudah punya adegan 3D dan teks.
 
 Section 03 (sudah): track `split` (p 0,37–0,45). Dua pedestal samping (skala 0,86, x ±0,6, z −0,18) meluncur
 keluar dari dalam pedestal utama; laptop pembanding (layar mati, skala = ukuran layar asli / 14″, dibatasi
@@ -192,3 +192,13 @@ eksponensial, `invalidate` selama bergerak). Slider Radix asli menulis `profile.
 terbawa ke wizard; angka di piringan adalah DOM (tajam, terbaca pembaca layar lewat label slider). Panel:
 jumlah laptop di bawah batas (`getBudgetInsight`, data katalog) dan spek umum per rentang; di HP spek umum
 disembunyikan. CTA "Temukan Laptop" → `/rekomendasi/budget`.
+
+Section 06 (sudah): track `rise` (p 0,87–0,93). Instrumen kembali rebah jadi cincin skala, laptop membuka dan
+naik lagi, alas lebar (`scene/final-riser.tsx`) keluar dari lantai dan mengangkat pedestal, instrumen, dan
+laptop setinggi 5 cm: pedestal final dua tingkat. Kamera turun ke laptop, orbit ±20°, lalu mundur; laptop di
+kanan, teks di kiri (HP: teks di atas, laptop di bawah). CTA **Mulai Rekomendasi** → `/rekomendasi/budget`,
+tautan sekunder Jelajahi Katalog. Panggung berhenti menempel dan `components/layout/footer.tsx` yang sudah ada
+menutup halaman (mode live dan static).
+
+Catatan lanjutan: header tetap ("Lewati ke anggaran") dan indeks 01–06 masih terlihat di atas footer; saat
+dipindah ke landing asli, header perlu berganti ke navbar biasa setelah panggung selesai.

@@ -25,6 +25,8 @@ export const mobileTimeline: Timeline = {
     { p: 0.72, position: [0.1, 1.1, 3.4], target: [0.0, 0.34, 0], fov: 30, note: "Turun" },
     { p: 0.76, position: [0.0, 0.7, 4.3], target: [0.0, DIAL_Y - 0.1, 0], fov: 30, note: "Instrumen berdiri" },
     { p: 0.86, position: [0.0, 0.7, 4.3], target: [0.0, DIAL_Y - 0.1, 0], fov: 30, note: "Anggaran diam" },
-    { p: 1.0, position: [0.0, 0.7, 2.4], target: [0.0, 0.12, 0], fov: 30, note: "Sementara" },
+    { p: 0.91, position: [0.0, 0.9, 2.9], target: [0.0, 0.4, 0], fov: 30, note: "Pedestal naik" },
+    { p: 0.95, position: [0.5, 0.88, 2.8], target: [0.0, 0.4, 0], fov: 30, note: "Orbit pelan" },
+    { p: 1.0, position: [0.85, 0.95, 3.2], target: [0.0, 0.42, 0], fov: 30, note: "Final: mundur" },
   ],
 }

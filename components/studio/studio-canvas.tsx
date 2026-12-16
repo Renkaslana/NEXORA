@@ -8,6 +8,7 @@ import type { StudioQuality } from "./quality"
 import { BudgetDial } from "./scene/budget-dial"
 import { StudioEnvironment } from "./scene/environment"
 import { Pedestal, PEDESTAL_TOP } from "./scene/pedestal"
+import { FinalRiser } from "./scene/final-riser"
 import { Showroom } from "./scene/showroom"
 import { TestLaptop } from "./scene/test-laptop"
 import { CameraRig } from "./timeline/camera-rig"
@@ -128,10 +129,14 @@ export default function StudioCanvas({ timeline, quality, sides = [1, 1], budget
       <CameraRig timeline={timeline} />
       <StudioEnvironment quality={quality} />
       <IdleDriver idle={idle} />
-      <Pedestal ticksRef={pedestalTicks} />
-      <BudgetDial timeline={timeline} value={budget} pedestalTicks={pedestalTicks} />
+      <FinalRiser timeline={timeline}>
+        <Pedestal ticksRef={pedestalTicks} />
+        <BudgetDial timeline={timeline} value={budget} pedestalTicks={pedestalTicks} />
+        <Suspense fallback={null}>
+          <FloatingLaptop timeline={timeline} idle={idle} onReady={onReady} />
+        </Suspense>
+      </FinalRiser>
       <Suspense fallback={null}>
-        <FloatingLaptop timeline={timeline} idle={idle} onReady={onReady} />
         <Showroom timeline={timeline} sides={[{ scale: sides[0] }, { scale: sides[1] }]} />
       </Suspense>
       <FrameProbe onFps={onFps} />
