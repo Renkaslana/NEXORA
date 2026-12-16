@@ -213,7 +213,8 @@ def build_materials():
     M["key"] = mat("key", "#1d1e20", rough=0.62)
     M["kb_plate"] = mat("keyboard_plate", "#0d0e0f", rough=0.85)
     M["glass"] = mat("glass_black", "#060607", rough=0.04, coat=1.0)
-    M["screen"] = mat("screen", "#060607", rough=0.05, coat=1.0, image=TEX / "screen-budget.png", emit_strength=2.4)
+    # Layar anti-silau (lighting pass): softbox studio tidak boleh memudarkan isi UI.
+    M["screen"] = mat("screen", "#060607", rough=0.45, coat=0.0, image=TEX / "screen-budget.png", emit_strength=2.4)
     M["rubber"] = mat("rubber", "#1a1a1b", rough=0.92)
     M["port"] = mat("port", "#141516", rough=0.6)
     M["pcb"] = mat("pcb", "#0f2a22", rough=0.45)
@@ -229,7 +230,7 @@ def build_materials():
     M["plate"] = mat("turntable", "#fafafa", rough=0.45)
     M["tick"] = mat("turntable_tick", "#9a9ea5", rough=0.5)
     M["cove"] = mat("studio_cove", "#f1f0ec", rough=0.9)
-    M["pedestal"] = mat("pedestal", "#d1d3d2", rough=0.3, metal=1.0)
+    M["pedestal"] = mat("pedestal", "#d1d3d2", rough=0.2, metal=1.0)  # dipoles, sama dengan web (lighting pass)
     bsdf = next(n for n in M["pedestal"].node_tree.nodes if n.type == "BSDF_PRINCIPLED")
     if "Anisotropic" in bsdf.inputs:  # serat melingkar (tangen bawaan radial di sumbu Z)
         bsdf.inputs["Anisotropic"].default_value = 0.6
@@ -576,6 +577,67 @@ def lights():
         bg.inputs["Strength"].default_value = 0.18
 
 
+def reflection_studio(cove):
+    """Salinan studio pantulan web (components/studio/scene/environment.tsx, lighting pass 17 Des 2026).
+
+    Di web, cubemap pantulan hanya berisi latar abu-abu + softbox Lightformer, tanpa lengkung studio. Di sini
+    sama: lengkung tidak terlihat oleh sinar pantul, dan latar + panel hanya terlihat oleh sinar pantul (tidak
+    menerangi permukaan, tidak tampak di kamera). Posisi dalam koordinat three, dikonversi ke Blender.
+    """
+    K = 0.85  # environmentIntensity web
+    cove.visible_glossy = False
+
+    def emission_mat(name, color, strength):
+        m = bpy.data.materials.new(name)
+        nt = m.node_tree
+        for n in list(nt.nodes):
+            nt.nodes.remove(n)
+        em = nt.nodes.new("ShaderNodeEmission")
+        em.inputs["Color"].default_value = srgb(color)
+        em.inputs["Strength"].default_value = strength * K
+        out = nt.nodes.new("ShaderNodeOutputMaterial")
+        nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
+        return m
+
+    def glossy_only(o):
+        o.visible_camera = False
+        o.visible_diffuse = False
+        o.visible_shadow = False
+        o.visible_transmission = False
+        o.visible_volume_scatter = False
+        o.visible_glossy = True
+
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=30, segments=32, ring_count=16)
+    sphere = bpy.context.active_object
+    sphere.name = "reflection_backdrop"
+    sphere.data.materials.append(emission_mat("reflection_backdrop", "#868a8c", 1.0))
+    glossy_only(sphere)
+
+    panels = [
+        # nama, posisi three, ukuran [lebar, tinggi], warna, intensitas
+        ("softbox_top", (0, 6, 0.5), (9, 5), "#fff4e8", 2.6),
+        ("strip_left", (-5, 1.6, 1.5), (1.4, 6), "#fff6ee", 3.2),
+        ("strip_right", (5, 1.4, 0.5), (1, 6), "#ffffff", 1.6),
+        ("strip_front", (0, 0.9, 6), (12, 0.5), "#ffffff", 2.4),
+        ("band_dark", (0, 0.05, 5.9), (12, 1.1), "#2a2d30", 1.0),
+        ("wall_back", (0, 2.2, -6), (16, 3.2), "#f6f4ef", 1.7),
+        ("floor_bounce", (0, -3, 0), (20, 20), "#f1f0ec", 0.9),
+    ]
+    for name, pos3, (w, h), color, power in panels:
+        bpy.ops.mesh.primitive_plane_add(size=1)
+        o = bpy.context.active_object
+        o.name = name
+        o.scale = (w, h, 1)
+        o.location = three_to_blender(pos3)
+        if name in ("softbox_top", "floor_bounce"):
+            o.rotation_euler = (0, 0, 0)  # datar; emisi dua sisi
+        else:
+            d = Vector((0, 0, o.location.z)) - o.location
+            o.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
+        o.data.materials.append(emission_mat(name, color, power))
+        glossy_only(o)
+
+
 # ------------------------------------------------------------------ pose & kamera
 
 def three_to_blender(v):
@@ -788,8 +850,9 @@ def main():
     BLEND_PATH.parent.mkdir(parents=True, exist_ok=True)
     M = build_materials()
     laptop, lid, cover, internals = build_laptop(M)
-    build_studio(M)
+    cove, _ = build_studio(M)
     lights()
+    reflection_studio(cove)
     cam_data = bpy.data.cameras.new("camera")
     cam = bpy.data.objects.new("camera", cam_data)
     bpy.context.scene.collection.objects.link(cam)

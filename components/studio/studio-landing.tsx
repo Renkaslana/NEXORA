@@ -155,7 +155,7 @@ function StaticHero({ isMobile }: { isMobile: boolean }) {
   return (
     <div className="relative h-svh overflow-hidden">
       <Image
-        src={isMobile ? "/studio/v3-hero-mobile.webp" : "/studio/v3-hero-desktop.webp"}
+        src={isMobile ? "/studio/v3b-hero-mobile.webp" : "/studio/v3b-hero-desktop.webp"}
         alt=""
         fill
         priority
@@ -492,7 +492,7 @@ function LiveStudio({
               masuk di atasnya. Teks dan tombol sudah terbaca sejak awal. */}
           {fallbackGone ? null : (
             <Image
-              src={isMobile ? "/studio/v3-hero-mobile.webp" : "/studio/v3-hero-desktop.webp"}
+              src={isMobile ? "/studio/v3b-hero-mobile.webp" : "/studio/v3b-hero-desktop.webp"}
               alt=""
               fill
               priority
@@ -575,8 +575,8 @@ function StaticStudio({ isMobile }: { isMobile: boolean }) {
   const budget = useProfileStore((st) => st.profile.budget.max)
   const setBudget = useProfileStore((st) => st.setBudget)
   const frames: Partial<Record<SceneId, string>> = {
-    hero: isMobile ? "/studio/v3-hero-mobile.webp" : "/studio/v3-hero-desktop.webp",
-    kebutuhan: isMobile ? "/studio/v3-kebutuhan-mobile.webp" : "/studio/v3-kebutuhan-desktop.webp",
+    hero: isMobile ? "/studio/v3b-hero-mobile.webp" : "/studio/v3b-hero-desktop.webp",
+    kebutuhan: isMobile ? "/studio/v3b-kebutuhan-mobile.webp" : "/studio/v3b-kebutuhan-desktop.webp",
   }
   return (
     <>

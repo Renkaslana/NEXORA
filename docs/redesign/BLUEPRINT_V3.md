@@ -212,3 +212,10 @@ pedestal 0,16–0,24 (dipoles). Hemisphere 0,42, key light 1,9. Bayangan kontak 
 laptop melayang, makin tipis bayangannya. Dicoba dan ditolak: lantai `MeshReflectorMaterial` (garis sambungan
 dengan lengkung, satu render tambahan per frame) dan `ContactShadows` (menangkap permukaan pedestal sendiri jadi
 kotak abu-abu). Garis oranye menyala di referensi tidak dipakai (aturan tanpa glow).
+
+Render diam v3b (17 Des 2026): skrip Blender meniru studio pantulan web (`reflection_studio()`): bola latar abu-abu
+dan panel softbox dengan posisi/intensitas sama dengan `Lightformer` web, hanya terlihat oleh sinar pantul;
+lengkung studio tidak terlihat oleh sinar pantul (di web cubemap juga tanpa lengkung). Pedestal kasar 0,2, layar
+anti-silau. File baru `public/studio/v3b-*.webp` (nama baru supaya cache gambar Next tidak menyajikan versi lama);
+`v3-*.webp` lama tidak dipakai lagi. Catatan: lapisan mainboard dan baterai di render tampak perak, berbeda dari
+web yang hijau gelap; sudah begitu sejak render v3 pertama.
