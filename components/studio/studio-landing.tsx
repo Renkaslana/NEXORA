@@ -14,6 +14,7 @@ import { LaptopRender } from "@/components/ui/laptop-render"
 import { getBudgetInsight, getLandingProfiles, getShowroomCompare, getShowroomPicks, getWizardOptions, type LandingProfile, type LandingProfileId, type ShowroomPick } from "@/lib/api"
 import { formatRupiah, formatRupiahShort, rupiahToWords } from "@/lib/format"
 import { Footer } from "@/components/layout/footer"
+import { Wordmark } from "@/components/layout/navbar"
 import { Slider } from "@/components/ui/slider"
 import { useProfileStore } from "@/store/profile"
 
@@ -98,12 +99,55 @@ const primaryButton =
 const secondaryLink =
   "inline-flex h-12 items-center gap-2 rounded-full px-2 text-[15px] font-medium text-lab-ink underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pointer"
 
-export function StudioDemo() {
+/**
+ * Landing sinematik SPECO (BLUEPRINT_V3). Dipakai di `/` dan di `/dev/studio` (dengan `debug`: HUD diagnostik).
+ * Uji mode lewat `?kualitas=high|low|static`.
+ */
+export function StudioLanding({ debug = false }: { debug?: boolean }) {
   const quality = useStudioQuality()
   const isMobile = useIsMobile()
   if (quality === null) return <StaticHero isMobile={isMobile} />
   if (quality === "static") return <StaticStudio isMobile={isMobile} />
-  return <LiveStudio quality={quality} isMobile={isMobile} />
+  return <LiveStudio quality={quality} isMobile={isMobile} debug={debug} />
+}
+
+const navLink =
+  "hidden h-11 items-center rounded-full px-3 text-sm font-medium text-lab-ink underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-pointer md:inline-flex"
+
+/** Header landing: logo, tautan utama, dan (live) tombol lewati yang hilang setelah sampai anggaran. */
+function SiteHeader({ fixed, hidden, onSkip }: { fixed: boolean; hidden?: boolean; onSkip?: () => void }) {
+  return (
+    <header
+      inert={hidden}
+      className={`${fixed ? "fixed" : "absolute"} inset-x-0 top-0 z-30 flex items-center justify-between gap-3 px-5 py-3 transition-[opacity,translate] duration-300 motion-reduce:transition-none md:px-[5.5vw] ${hidden ? "-translate-y-4 opacity-0" : ""}`}
+    >
+      <Wordmark />
+      <nav aria-label="Utama" className="flex items-center gap-1">
+        <Link href="/katalog" className={navLink}>
+          Katalog
+        </Link>
+        <Link href="/bandingkan" className={navLink}>
+          Bandingkan
+        </Link>
+        {onSkip ? (
+          <button
+            type="button"
+            onClick={onSkip}
+            className="ml-2 inline-flex h-11 items-center rounded-full bg-lab-ink px-5 text-sm font-medium text-white transition-transform active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pointer"
+          >
+            Lewati ke anggaran
+          </button>
+        ) : (
+          <Link
+            href="/rekomendasi/budget"
+            className="ml-2 inline-flex h-11 items-center rounded-full bg-lab-ink px-5 text-sm font-medium text-white transition-transform active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pointer"
+          >
+            Mulai Rekomendasi
+          </Link>
+        )}
+      </nav>
+    </header>
+  )
 }
 
 /** Sebelum mode kualitas diketahui (hidrasi): render diam hero, posisi sama dengan Canvas nanti. */
@@ -359,7 +403,15 @@ function FinalActions() {
   )
 }
 
-function LiveStudio({ quality, isMobile }: { quality: Exclude<StudioQuality, "static">; isMobile: boolean }) {
+function LiveStudio({
+  quality,
+  isMobile,
+  debug,
+}: {
+  quality: Exclude<StudioQuality, "static">
+  isMobile: boolean
+  debug: boolean
+}) {
   const container = useRef<HTMLDivElement>(null)
   const fps = useRef<HTMLSpanElement>(null)
   const pText = useRef<HTMLSpanElement>(null)
@@ -386,28 +438,33 @@ function LiveStudio({ quality, isMobile }: { quality: Exclude<StudioQuality, "st
     setReady(true)
     window.setTimeout(() => setFallbackGone(true), 800)
   }, [])
+  // Panggung selesai menempel = header dan indeks disembunyikan agar tidak menimpa section 06 yang tergulung naik.
+  const end = useRef<HTMLDivElement>(null)
+  const [pastStage, setPastStage] = useState(false)
+  useEffect(() => {
+    const el = end.current
+    if (!el) return
+    const io = new IntersectionObserver(([e]) => setPastStage(e.isIntersecting || e.boundingClientRect.top < 0))
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
   const onFps = useCallback((n: number | null) => {
     if (fps.current) fps.current.textContent = n === null ? "diam" : String(n)
   }, [])
 
   return (
     <>
-      <header className="fixed inset-x-0 top-0 z-30 flex items-center justify-between gap-3 px-5 py-4 md:px-[5.5vw]">
-        <span className="text-xl font-bold tracking-tight">
-          SPECO<span className="text-pointer">.</span>
-        </span>
-        <button
-          type="button"
-          onClick={() => scrollToScene("anggaran")}
-          className="inline-flex h-11 items-center rounded-full bg-lab-ink px-5 text-sm font-medium text-white transition-transform active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pointer"
-        >
-          Lewati ke anggaran
-        </button>
-      </header>
+      {/* Setelah sampai anggaran, "lewati" tidak berguna lagi: diganti CTA ke wizard. */}
+      <SiteHeader
+        fixed
+        hidden={pastStage}
+        onSkip={scene === "anggaran" || scene === "final" ? undefined : () => scrollToScene("anggaran")}
+      />
 
       <nav
         aria-label="Bagian halaman"
-        className="fixed top-1/2 right-[1.6vw] z-30 hidden -translate-y-1/2 flex-col gap-1 lg:flex"
+        inert={pastStage}
+        className={`fixed top-1/2 right-[1.6vw] z-30 hidden -translate-y-1/2 flex-col gap-1 transition-opacity duration-300 lg:flex ${pastStage ? "opacity-0" : ""}`}
       >
         {SCENES.map((s, i) => (
           <button
@@ -481,6 +538,7 @@ function LiveStudio({ quality, isMobile }: { quality: Exclude<StudioQuality, "st
             </section>
           ))}
 
+          {debug ? (
           <dl
             aria-label="Diagnostik studio"
             className="absolute bottom-3 left-3 z-20 grid grid-cols-[auto_auto] gap-x-3 rounded-lg bg-white/90 px-3 py-2 font-lab-mono text-[11px] tabular-nums md:bottom-4 md:left-auto md:right-4"
@@ -500,10 +558,12 @@ function LiveStudio({ quality, isMobile }: { quality: Exclude<StudioQuality, "st
               {quality} · {isMobile ? "HP" : "desktop"}
             </dd>
           </dl>
+          ) : null}
         </div>
       </div>
 
       {/* Panggung berhenti menempel; halaman berakhir di footer biasa (BLUEPRINT_V3 §3, 06). */}
+      <div ref={end} aria-hidden className="h-px" />
       <Footer />
     </>
   )
@@ -520,6 +580,7 @@ function StaticStudio({ isMobile }: { isMobile: boolean }) {
   }
   return (
     <>
+      <SiteHeader fixed={false} />
       {SCENES.map((s) => (
         <section key={s.id} aria-label={s.label} className="relative flex min-h-svh flex-col overflow-hidden">
           {frames[s.id] ? (

@@ -116,6 +116,9 @@ export function TestLaptop({ timeline, onReady }: { timeline: Timeline; onReady?
     // Idempoten: useMemo bisa dipanggil dua kali (StrictMode), jadi klon material disimpan di node.
     const material = (screen.userData.studioMaterial ??= (screen.material as Material).clone()) as MeshStandardMaterial
     screen.material = material
+    // Lighting pass: softbox studio terpantul di kaca layar dan memudarkan isi UI. Layar matte-anti-silau.
+    material.envMapIntensity = 0.15
+    material.roughness = Math.max(material.roughness, 0.45)
     return { lid, material, budget: material.emissiveMap as Texture | null, layers, inner }
   }, [scene])
 
