@@ -5,10 +5,9 @@ import { Suspense, useEffect, useRef } from "react"
 import type { Object3D } from "three"
 import { onClock, studioClock } from "./clock"
 import type { StudioQuality } from "./quality"
-import { Bench } from "./scene/bench"
 import { StudioEnvironment } from "./scene/environment"
+import { Pedestal, PEDESTAL_TOP } from "./scene/pedestal"
 import { TestLaptop } from "./scene/test-laptop"
-import { Turntable } from "./scene/turntable"
 import { CameraRig } from "./timeline/camera-rig"
 import { evalScalar, type Timeline } from "./timeline/tracks"
 
@@ -21,16 +20,54 @@ function ClockInvalidator() {
   return null
 }
 
-function MainTurntable({ timeline, onReady }: { timeline: Timeline; onReady?: () => void }) {
-  const spin = useRef<Object3D>(null)
+/** Melayang idle di hero (BLUEPRINT_V3 §3, 01): ±4 mm per 6 dtk dan yaw ±2°. Mati di luar hero. */
+const BOB_AMPLITUDE = 0.004
+const BOB_PERIOD = 6000
+const SWAY = 2
+
+function idleActive(idle: boolean) {
+  return idle && studioClock.p < 0.1
+}
+
+function FloatingLaptop({ timeline, idle, onReady }: { timeline: Timeline; idle: boolean; onReady?: () => void }) {
+  const float = useRef<Object3D>(null)
   useFrame(() => {
-    if (spin.current) spin.current.rotation.y = evalScalar(timeline.turntableYaw, studioClock.p) * DEG
+    const g = float.current
+    if (!g) return
+    const p = studioClock.p
+    let bob = 0
+    let sway = 0
+    if (idleActive(idle)) {
+      const phase = (performance.now() / BOB_PERIOD) * Math.PI * 2
+      // Pudar ke nol menjelang akhir hero supaya tidak ada lompatan saat idle berhenti.
+      const fade = Math.min(1, (0.1 - p) / 0.04)
+      bob = Math.sin(phase) * BOB_AMPLITUDE * fade
+      sway = Math.sin(phase * 0.5) * SWAY * fade
+    }
+    g.position.y = PEDESTAL_TOP + evalScalar(timeline.hover, p) + bob
+    g.rotation.y = (evalScalar(timeline.yaw, p) + sway) * DEG
   })
   return (
-    <Turntable groupRef={spin}>
+    <group ref={float}>
       <TestLaptop timeline={timeline} onReady={onReady} />
-    </Turntable>
+    </group>
   )
+}
+
+/** frameloop "demand" tetap dipakai; selama idle aktif, loop ini meminta frame (≈60/dtk) hanya di hero. */
+function IdleDriver({ idle }: { idle: boolean }) {
+  const invalidate = useThree((s) => s.invalidate)
+  useEffect(() => {
+    if (!idle) return
+    let id = 0
+    const tick = () => {
+      if (idleActive(idle) && document.visibilityState === "visible") invalidate()
+      id = requestAnimationFrame(tick)
+    }
+    id = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(id)
+  }, [idle, invalidate])
+  return null
 }
 
 /** Hitung frame yang benar-benar dirender (bukan rAF), ditulis langsung ke elemen HUD. */
@@ -68,6 +105,8 @@ export interface StudioCanvasProps {
 
 /** Satu Canvas untuk seluruh landing (TECHNICAL_IMPLEMENTATION §4). Dimuat dinamis tanpa SSR. */
 export default function StudioCanvas({ timeline, quality, onReady, onFps }: StudioCanvasProps) {
+  // Mode static tidak sampai ke sini (tanpa Canvas), jadi reduced motion sudah tersaring di detectQuality.
+  const idle = quality === "high"
   return (
     <Canvas
       aria-hidden
@@ -80,9 +119,10 @@ export default function StudioCanvas({ timeline, quality, onReady, onFps }: Stud
       <ClockInvalidator />
       <CameraRig timeline={timeline} />
       <StudioEnvironment quality={quality} />
-      <Bench tables={quality === "high" ? 4 : 2} />
+      <IdleDriver idle={idle} />
+      <Pedestal />
       <Suspense fallback={null}>
-        <MainTurntable timeline={timeline} onReady={onReady} />
+        <FloatingLaptop timeline={timeline} idle={idle} onReady={onReady} />
       </Suspense>
       <FrameProbe onFps={onFps} />
     </Canvas>

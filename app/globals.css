@@ -192,20 +192,21 @@
   --color-paper: #f4f1ea;
   --color-ink: #1a1917;
 
-  /* Arah "Bangku Uji" (docs/redesign/CREATIVE_DIRECTION.md §3). Nama sengaja unik supaya tidak menimpa
-     token lama. Oranye penunjuk hanya untuk nilai nyata, tombol utama, dan fokus. Teks oranye di atas
-     aluminium memakai --color-pointer-text (kontras AA). */
+  /* Landing sinematik v3 (docs/redesign/BLUEPRINT_V3.md, palet brief). Nama token dari M0 dipertahankan.
+     Oranye hanya untuk tombol utama, nilai nyata, dan fokus. Teks di atas oranye = grafit (5,3:1), bukan putih
+     (2,9:1). Teks oranye di atas putih studio memakai --color-pointer-text. */
   --font-lab: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
-  --font-lab-mono: var(--font-geist-mono), ui-monospace, monospace;
-  --color-alu: #e9eaec;
-  --color-alu-deep: #dfe0e3;
-  --color-plate: #f6f6f7;
-  --color-lab-ink: #121314;
-  --color-lab-soft: #53565b;
-  --color-steel: #9a9ea5;
-  --color-pointer: #ff4f00;
-  --color-pointer-hover: #e64700;
-  --color-pointer-text: #b33600;
+  --font-lab-mono: var(--font-plex-mono), ui-monospace, monospace;
+  --color-alu: #f1f0ec; /* putih studio */
+  --color-alu-deep: #e4e3de;
+  --color-plate: #ffffff;
+  --color-aluminium: #d1d3d2;
+  --color-lab-ink: #24272a; /* grafit */
+  --color-lab-soft: #55595d;
+  --color-steel: #a6adb0;
+  --color-pointer: #ff6a1a;
+  --color-pointer-hover: #ff7d33;
+  --color-pointer-text: #b33f00;
 
   /* Radius PRD §22 */
   --radius-sm: calc(var(--radius) * 0.5);

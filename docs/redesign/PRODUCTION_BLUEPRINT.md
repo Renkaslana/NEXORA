@@ -1,5 +1,7 @@
 # PRODUCTION_BLUEPRINT: Landing "Bangku Uji"
 
+> **18 Des 2026:** §0 dan §4–§6 digantikan `BLUEPRINT_V3.md` (brief sinematik). Bagian lain tetap berlaku.
+
 Status: **usulan, menunggu persetujuan kelayakan teknis** · 15 Des 2026
 Storyboard visual: https://claude.ai/artifact/5xkyYy23TK7BCuvkQuV1Fh (versi 2)
 Turunan dari `CREATIVE_DIRECTION.md` v2. Dokumen ini adalah acuan produksi untuk landing `/`. Halaman lain mengikuti `PAGE_REDESIGN_PLAN.md`.

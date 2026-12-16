@@ -1,0 +1,163 @@
+# BLUEPRINT v3: Landing sinematik SPECO
+
+Versi 3, 18 Des 2026. Menggabungkan brief "SPECO Cinematic 3D Landing Page" (Fahren, Des 2026) dengan mesin dan
+aset Bangku Uji yang sudah jadi (M1A, M1B). **Menggantikan §0, §4–§6 `PRODUCTION_BLUEPRINT.md`** untuk landing.
+Bagian lain blueprint v2 (pembagian teknologi §1, satuan §2, material §3.3, mode kualitas §8, anggaran performa §9)
+tetap berlaku kecuali disebut di sini.
+
+Keputusan Fahren 18 Des 2026 (dicatat juga di `docs/DECISIONS.md`):
+
+1. Section 02 memakai **urai vertikal ala film produk** (lapisan melayang di udara, tanpa sekrup/bangku teknisi),
+   bukan laptop utuh. Label selalu "spek → artinya untuk harimu".
+2. Tombol utama **oranye `#FF6A1A` dengan teks grafit `#24272A`** (kontras 5,3:1). Teks putih di atas oranye
+   dilarang (2,9:1, gagal AA).
+3. Palet & font brief dipakai: putih studio `#F1F0EC`, aluminium `#D1D3D2`, grafit `#24272A`, abu baja `#A6ADB0`,
+   oranye `#FF6A1A`. Geist untuk judul & UI, **IBM Plex Mono** untuk label teknis kecil.
+4. Copy headline dari brief.
+
+---
+
+## 1. Pemetaan storyboard
+
+Gambar di `C:\Users\Asus TUF\Pictures\referensi konsep\` adalah **referensi suasana, bukan aset**. Diambil:
+komposisi, bentuk pedestal logam bertingkat, lengkung arsitektur studio, cincin konsentris instrumen anggaran,
+tata letak teks kiri dan objek kanan. **Tidak** diambil (melanggar brief & PRD §11): kartu kaca, cincin oranye
+menyala, statistik karangan (100K+, 4.8/5, 94%), produk/harga contoh di gambar, latar gunung, label kapital kecil.
+
+| # | Section | Gambar referensi |
+| --- | --- | --- |
+| 01 | Hero | `Premium Laptop Discovery Landing Page.png` |
+| 02 | Memahami kebutuhan | `SPECO_ Memahami Kebutuhanmu.png` |
+| 03 | Rekomendasi | `SPECO_ Rekomendasi Laptop Personal.png` |
+| 04 | Bandingkan | **Tidak ada gambar.** Dirancang sendiri: bangku perbandingan dari blueprint v2 |
+| 05 | Kalibrasi anggaran | `Kalibrasi Anggaran Futuristik.png` |
+| 06 | Final discovery | `Premium Laptop Recommendation Console.png` (di gambarnya tertulis "06 / Final Discovery") |
+
+## 2. Benang merah: satu pedestal, satu cincin
+
+Satu objek mengikat keenam section: **pedestal logam dengan cincin skala derajat** di tepinya.
+
+- 01–02: laptop melayang di atas pedestal.
+- 03: pedestal "membelah" menjadi tiga (dua pedestal baru meluncur keluar dari bawahnya, bukan muncul).
+- 04: ketiganya merapat ke satu bangku perbandingan.
+- 05: cincin skala di tepi pedestal utama terangkat, berdiri tegak, dan membesar menjadi dial instrumen anggaran.
+- 06: cincin kembali turun, pedestal naik satu tingkat menjadi pedestal final.
+
+Tidak ada objek yang muncul atau hilang tiba-tiba: semua yang terlihat sudah ada di adegan sebelumnya.
+
+## 3. Section & transisi
+
+Progres global `p` 0–1 (satu ScrollTrigger, scrub 0,8, kontainer 1000 svh, panggung sticky). Label snap di
+titik diam setiap section.
+
+### 01 Hero · p 0–0,10 · label 0
+
+| Aspek | Spesifikasi |
+| --- | --- |
+| Komposisi | Teks di kiri (≤ 44% lebar), laptop di kanan. Laptop terbuka 108°, **melayang 6 cm** di atas pedestal logam (jari-jari 0,26 m, dua tingkat) dengan bayangan lunak di permukaan pedestal |
+| Copy | H1 "Temukan laptop yang tepat untukmu." · "Ceritakan kebutuhanmu. SPECO membantu menemukan rekomendasi laptop yang sesuai dengan aktivitas dan anggaranmu." · CTA utama **Mulai Cari Laptop** → `/rekomendasi/budget` · CTA kedua **Jelajahi Katalog** → `/katalog` |
+| Gerak masuk | Laptop naik 4 cm sambil memudar masuk (900 ms), tutup 96° → 108° |
+| Idle | Melayang naik-turun ±4 mm (periode 6 dtk) dan bergoyang yaw ±2°. **Tidak berputar terus.** Mati di mode low/static dan reduced motion |
+| Kamera | (0,30, 0,26, 1,30) → target (−0,18, 0,14, 0), fov 22° |
+
+### Transisi 01 → 02 · p 0,10–0,17: "Mendekat ke layar"
+
+1. Kamera dolly lurus ke arah layar (p 0,10–0,13): layar memenuhi ±60% bingkai, headline hero keluar ke atas.
+2. Kamera naik dan sedikit memutar ke kiri (p 0,13–0,17) sehingga laptop terlihat dari atas-depan 24°.
+3. Laptop berhenti melayang dan naik ke tengah bingkai. Urai dimulai di p 0,16.
+
+### 02 Memahami kebutuhan · p 0,17–0,36 · label 0,27
+
+| Aspek | Spesifikasi |
+| --- | --- |
+| Copy | H2 "Setiap aktivitas membutuhkan performa berbeda." · "SPECO memahami bagaimana kamu menggunakan laptop, lalu menerjemahkannya menjadi kebutuhan spesifikasi yang relevan." |
+| Urai (p 0,16–0,24) | Empat lapisan naik di sumbu Y lokal, berurutan dari atas: **dek + layar** +0,13 m → **pendingin** +0,085 m → **papan, RAM, SSD** +0,05 m → **baterai** +0,022 m. **Tutup bawah tetap** di posisi. Setiap lapisan memakai ease `power2.out`, jeda 12% antar lapisan. Tidak ada rotasi bebas |
+| Label kebutuhan | Empat baris DOM di kanan (RAM, Grafis, Penyimpanan, Baterai), masing-masing dengan titik oranye yang ditarik ke lapisannya. Isi dari `getLandingProfiles()` profil aktif, bahasa harian. **Tanpa persentase** |
+| Pilihan aktivitas | Enam pil profil di kiri bawah (`PillGroup`, radiogroup). Ganti profil → baris kebutuhan berganti nilai |
+| Rakit (p 0,30–0,36) | Lapisan turun dengan urutan terbalik, laptop utuh lagi sebelum showroom |
+| Kamera | (−0,34, 0,62, 1,00) → target (−0,04, 0,16, 0), fov 24° |
+
+### 03 Rekomendasi · p 0,36–0,52 · label 0,45
+
+Pedestal membelah menjadi tiga, kamera mundur. Tengah = laptop uji, kiri-kanan = varian parametris (ukuran layar
+asli dari katalog). Kartu DOM berisi foto asli, nama, harga katalog (`getShowroomPicks`), ditandai
+"contoh untuk profil <nama>". Copy: "Bukan semua laptop cocok untuk semua orang." Kamera truck pelan lalu fokus ke
+tengah.
+
+### 04 Bandingkan · p 0,52–0,68 · label 0,61
+
+Tiga pedestal merapat ke bangku perbandingan dengan rel ukur. Dua laptop berdampingan, kamera naik bertahap
+14° → 40°. Tabel DOM berisi performa, spek, harga, keunggulan dari data katalog. Copy: "Kenali perbedaannya
+sebelum memilih."
+
+### 05 Kalibrasi anggaran · p 0,68–0,86 · label 0,78
+
+Cincin skala pedestal utama terangkat, berdiri, membesar menjadi instrumen: tiga cincin aluminium konsentris,
+jarum oranye, angka anggaran di tengah. Kontrol: `components/ui/slider` (Radix) di DOM, menulis
+`useProfileStore.setBudget(max)` dan memutar dial. Teks: "maks. Rp X" (store menyimpan batas atas, bukan rentang).
+Copy: "Setiap anggaran punya kemungkinan." CTA **Temukan Laptop** → `/rekomendasi/budget` dengan nilai tersimpan.
+
+### 06 Final discovery · p 0,86–1 · label 1
+
+Cincin turun, pedestal naik satu tingkat. Laptop uji (tanpa merek, bukan rekomendasi) di atasnya, kamera orbit
+pelan 20° lalu mundur. Copy: "Siap menemukan laptop idealmu?" CTA **Mulai Rekomendasi**. Panggung berhenti
+menempel, footer yang sudah ada muncul di bawah.
+
+## 4. Navigasi & kendali pengguna
+
+- Indeks section 01–06 di kanan (desktop) yang bisa diklik → `scrollToScene`. Di HP menjadi penanda progres di
+  bawah header.
+- "Lewati ke anggaran" di header.
+- Scroll tetap scroll biasa: tidak ada scroll-jacking, semua gerak bisa diputar mundur.
+
+## 5. Aset
+
+| Aset | Sumber | Status |
+| --- | --- | --- |
+| Laptop uji + internal (28 node) | `scripts/blender/build_speco_laptop.py` → `public/models/speco-laptop.glb` | Ada (M1A). Internal perlu dipercantik (baterai bertekstur sel) |
+| Pedestal logam bertingkat + cincin skala | Kode (`LatheGeometry`), aluminium sikat | Dibuat di irisan vertikal |
+| Studio: lantai, dinding lengkung, lengkung arsitektur | Kode | Lantai & cove ada. Lengkung arsitektur menyusul |
+| Varian laptop showroom | GLB yang sama, diskalakan dari ukuran layar asli | Menyusul (03) |
+| Instrumen anggaran (3 cincin, jarum) | Skrip Blender baru | Menyusul (05) |
+| Foto produk | Katalog (`lib/api.ts`) | Ada |
+
+## 6. Arsitektur
+
+Tetap `components/studio/*` dari M1B. Perubahan: `clock.ts` (6 section baru), `timeline/keyframes.*`,
+`scene/pedestal.tsx` (baru, menggantikan `turntable.tsx`), `scene/test-laptop.tsx` (urai vertikal + melayang).
+Teks dan kontrol di `components/landing-v3/*`.
+
+## 7. Performa & HP
+
+- HP memakai tabel keyframe sendiri. Section 02 di HP: urai tetap ada, label menjadi satu kartu bawah yang berganti.
+- Idle melayang hanya di mode high, saat p < 0,10, dan tanpa reduced motion. Di luar itu render hanya saat scroll.
+- Mode static: gambar diam per section, teks dan kontrol sama.
+
+## 8. Risiko & asumsi
+
+- Gambar section 04 tidak ada. Rancangan 04 belum divalidasi dengan gambar.
+- Kualitas visual komponen internal (render M1A) masih sederhana. Urai vertikal membuatnya lebih terlihat.
+- Nilai kebutuhan per profil masih contoh (`sample: true`), menunggu Affif.
+- Build produksi masih gagal di akhir karena `SecurityFatalError` Next.js 16.4.2 (perlu upgrade, menunggu izin).
+
+## 9. Status irisan vertikal (18 Des 2026)
+
+Halaman uji `/dev/studio` (`?kualitas=high|low|static`).
+
+Sudah:
+- Token palet & font v3 (`app/globals.css`, `app/fonts.ts`). Tombol oranye + teks grafit (5,24:1, hover 5,89:1).
+- Pedestal logam dua tingkat dengan cincin skala dan satu tik oranye (`components/studio/scene/pedestal.tsx`).
+- Laptop melayang 6 cm + idle ±4 mm / ±2° hanya di mode high dan p < 0,10 (`studio-canvas.tsx`).
+- Urai vertikal 4 lapisan dengan jeda 12%, papan & pendingin dibalik agar sisi komponen terlihat, lalu dirakit
+  kembali sebelum section 03 (`scene/test-laptop.tsx`).
+- Copy hero & section 02, pil enam profil, daftar kebutuhan dari `getLandingProfiles()`, indeks 01–06 yang bisa
+  diklik, "Lewati ke anggaran".
+- Kamera desktop & HP untuk 01 → 02.
+
+Belum:
+- Render diam baru dari Blender (pedestal v3) untuk mode static dan sebagai gambar pemuatan. Sementara Canvas
+  memudar masuk di atas latar polos; mode static masih memakai render M1A.
+- Garis penunjuk dari baris kebutuhan ke lapisannya (perlu proyeksi titik 3D ke layar).
+- Layar section 02 masih tekstur "Yang jalan bersamaan" tetap (16 GB), belum mengikuti profil.
+- Komponen internal masih sederhana; dari dekat papan terlihat polos.
+- Section 03–06: hanya teks dan kamera sementara.

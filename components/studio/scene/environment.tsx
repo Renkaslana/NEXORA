@@ -24,7 +24,7 @@ function StudioReflections() {
   return null
 }
 
-const FLOOR_Y = -0.04 // bangku setebal 4 cm berdiri di lantai, permukaannya di y = 0
+const FLOOR_Y = 0 // pedestal berdiri langsung di lantai studio
 const COVE_RADIUS = 1.5
 const WALL_Z = -3
 
@@ -57,9 +57,9 @@ export function StudioEnvironment({ quality }: { quality: Exclude<StudioQuality,
   const shadowSize = quality === "high" ? 2048 : 1024
   return (
     <>
-      <color attach="background" args={["#e9eaec"]} />
+      <color attach="background" args={["#f1f0ec"]} />
       <StudioReflections />
-      <hemisphereLight args={["#ffffff", "#d9dade", 0.55]} />
+      <hemisphereLight args={["#ffffff", "#dedcd6", 0.55]} />
       {/* Key light hangat kiri atas (blueprint Adegan 1) */}
       <directionalLight
         position={[-2, 3, 2]}
@@ -78,7 +78,7 @@ export function StudioEnvironment({ quality }: { quality: Exclude<StudioQuality,
       />
       <directionalLight position={[3, 1.2, 2]} intensity={0.3} />
       <mesh geometry={cove} receiveShadow>
-        <meshStandardMaterial color="#e9eaec" roughness={0.9} />
+        <meshStandardMaterial color="#f1f0ec" roughness={0.9} />
       </mesh>
     </>
   )

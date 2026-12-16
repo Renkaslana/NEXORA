@@ -1,6 +1,6 @@
 /**
- * Data timeline studio: keyframe kamera dan objek sebagai data murni (PRODUCTION_BLUEPRINT §5).
- * Koordinat three.js, meter, Y ke atas. Laptop uji berdiri di pusat meja putar P0 (0, 0, 0).
+ * Data timeline studio: keyframe kamera dan objek sebagai data murni (BLUEPRINT_V3 §3).
+ * Koordinat three.js, meter, Y ke atas. Pedestal utama di (0, 0, 0), laptop melayang di atasnya (BLUEPRINT_V3).
  */
 
 export type Vec3 = readonly [number, number, number]
@@ -20,14 +20,16 @@ export type ScalarKeys = readonly (readonly [number, number])[]
 
 export interface Timeline {
   camera: readonly CameraKey[]
-  /** Yaw meja putar P0, derajat (positif = berlawanan jarum jam dilihat dari atas). */
-  turntableYaw: ScalarKeys
+  /** Yaw laptop di atas pedestal, derajat (positif = berlawanan jarum jam dilihat dari atas). */
+  yaw: ScalarKeys
   /** Sudut tutup laptop, derajat (0 = tertutup). */
   lidAngle: ScalarKeys
   /** 0 = layar langkah budget, 1 = layar "Yang jalan bersamaan". */
   screenMix: ScalarKeys
-  /** Ketinggian kamera di atas rel saat serah terima (dihitung rail-fit di M6; sementara tetap). */
-  railDistance: number
+  /** Tinggi laptop melayang di atas pedestal, meter. */
+  hover: ScalarKeys
+  /** Urai vertikal section 02: 0 = utuh, 1 = keempat lapisan terpisah penuh. */
+  explode: ScalarKeys
 }
 
 export const sineInOut = (t: number) => -(Math.cos(Math.PI * t) - 1) / 2

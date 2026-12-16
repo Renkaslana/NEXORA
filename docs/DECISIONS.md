@@ -69,6 +69,11 @@ Urutan section: hero → "Satu budget. Banyak kemungkinan." → Cara Kerja → p
   yang diukur terhadap hari pengguna (RAM lewat layar, baterai, bobot & tebal, port), bukan bongkar komponen.
   Alasan Fahren: versi bongkar terbaca seperti jasa servis, padahal SPECO adalah alat bantu keputusan untuk orang
   awam. Readout selalu "spek → artinya untuk harimu". Spek lengkap di `docs/redesign/PRODUCTION_BLUEPRINT.md` §4.
+- **Landing sinematik v3, 18 Des 2026** (menggantikan butir sebelumnya untuk section 02): mengikuti brief
+  sinematik Fahren, spek di `docs/redesign/BLUEPRINT_V3.md`. Section 02 = urai vertikal ala film produk (bukan
+  bongkar di bangku). Tombol utama oranye `#FF6A1A` + teks grafit `#24272A` (putih di atas oranye gagal AA).
+  Palet brief (putih studio `#F1F0EC`, aluminium `#D1D3D2`, grafit, abu baja `#A6ADB0`) + Geist / IBM Plex Mono.
+  Gambar storyboard hanya referensi suasana: kaca, glow, dan angka karangan di gambar tidak dipakai.
 
 ## Wizard `/rekomendasi/[step]` (PRD §15)
 

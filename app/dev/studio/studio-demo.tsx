@@ -1,13 +1,16 @@
 "use client"
 
+import Link from "next/link"
 import dynamic from "next/dynamic"
 import Image from "next/image"
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react"
+import { PillGroup } from "@/components/instrument"
 import { onClock, SCENES, type SceneId } from "@/components/studio/clock"
 import { type StudioQuality, useStudioQuality } from "@/components/studio/quality"
 import { desktopTimeline } from "@/components/studio/timeline/keyframes.desktop"
 import { mobileTimeline } from "@/components/studio/timeline/keyframes.mobile"
 import { useMasterTimeline } from "@/components/studio/timeline/use-master-timeline"
+import { getLandingProfiles, type LandingProfile, type LandingProfileId } from "@/lib/api"
 
 const StudioCanvas = dynamic(() => import("@/components/studio/studio-canvas"), { ssr: false })
 
@@ -24,36 +27,135 @@ function useIsMobile() {
   )
 }
 
-/** Teks adegan sementara (M1B). Teks final dan readout dibangun di M1C–M6. */
+/** Copy dari brief sinematik (BLUEPRINT_V3 §3). Section 03–06 masih teks saja sampai adegannya dibangun. */
 const COPY: Record<SceneId, { title: string; body: string }> = {
-  hero: { title: "Laptop yang kamu ukur.", body: "Ceritakan harimu. SPECO menerjemahkannya jadi spek minimum." },
-  ukur: { title: "Setiap spek diukur terhadap harimu.", body: "RAM, baterai, bobot, dan port, dalam bahasa harimu." },
-  profil: { title: "Kamu yang mana?", body: "Pilih profil, jarum kebutuhan ikut bergeser." },
-  showroom: { title: "Laptop yang lolos ukur.", body: "Kartu produk asli sejajar dengan meja di bangku." },
-  bandingkan: { title: "Dua laptop, satu skala.", body: "Ukuran layar dan bodi dibandingkan apa adanya." },
-  ajakan: { title: "Mulai dari budget.", body: "Rel ukur ini menjadi slider budget yang sesungguhnya." },
+  hero: {
+    title: "Temukan laptop yang tepat untukmu.",
+    body: "Ceritakan kebutuhanmu. SPECO membantu menemukan rekomendasi laptop yang sesuai dengan aktivitas dan anggaranmu.",
+  },
+  kebutuhan: {
+    title: "Setiap aktivitas membutuhkan performa berbeda.",
+    body: "SPECO memahami bagaimana kamu menggunakan laptop, lalu menerjemahkannya menjadi kebutuhan spesifikasi yang relevan.",
+  },
+  rekomendasi: {
+    title: "Bukan semua laptop cocok untuk semua orang.",
+    body: "Rekomendasi disusun dari kebutuhan, aktivitas, dan anggaranmu.",
+  },
+  bandingkan: {
+    title: "Kenali perbedaannya sebelum memilih.",
+    body: "Bandingkan performa, spesifikasi, harga, dan keunggulan tiap laptop berdampingan.",
+  },
+  anggaran: {
+    title: "Setiap anggaran punya kemungkinan.",
+    body: "Tentukan batas anggaranmu, SPECO mencari kombinasi spesifikasi terbaik di bawahnya.",
+  },
+  final: {
+    title: "Siap menemukan laptop idealmu?",
+    body: "Jawab lima pertanyaan singkat dan dapatkan rekomendasi yang sesuai untukmu.",
+  },
 }
+
+const PROFILES = getLandingProfiles()
+
+/** Kebutuhan profil dalam bahasa harian (tanpa persentase, BLUEPRINT_V3 §3 section 02). */
+function needRows(profile: LandingProfile) {
+  const n = profile.needs
+  return [
+    {
+      id: "ram",
+      label: "RAM",
+      value: `${n.ramGb} GB`,
+      meaning: n.ramGb >= 16 ? "Banyak tab dan aplikasi tetap lancar bersamaan" : "Cukup untuk dokumen, browser, dan video",
+    },
+    {
+      id: "grafis",
+      label: "Grafis",
+      value: n.vramGb > 0 ? `${n.vramGb} GB VRAM` : "Terintegrasi",
+      meaning: n.vramGb > 0 ? "Kartu grafis terpisah untuk render dan game" : "Tidak perlu kartu grafis terpisah",
+    },
+    {
+      id: "penyimpanan",
+      label: "Penyimpanan",
+      value: `${n.storageGb} GB SSD`,
+      meaning: n.storageGb >= 512 ? "Ruang untuk proyek dan aplikasi besar" : "Cukup bila file utama di cloud",
+    },
+    {
+      id: "baterai",
+      label: "Baterai",
+      value: `${n.batteryWh} Wh`,
+      meaning: n.batteryWh >= 50 ? "Seharian di kampus atau kantor" : "Setengah hari tanpa colokan",
+    },
+  ]
+}
+
+const primaryButton =
+  "inline-flex h-12 items-center gap-2 rounded-full bg-pointer px-6 text-[15px] font-semibold text-lab-ink transition-[background-color,transform] duration-150 hover:bg-pointer-hover active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lab-ink motion-reduce:transition-none"
+const secondaryLink =
+  "inline-flex h-12 items-center gap-2 rounded-full px-2 text-[15px] font-medium text-lab-ink underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pointer"
 
 export function StudioDemo() {
   const quality = useStudioQuality()
   const isMobile = useIsMobile()
-  if (quality === null) return <StaticHero isMobile={isMobile} />
+  if (quality === null) return <StaticHero />
   if (quality === "static") return <StaticStudio isMobile={isMobile} />
   return <LiveStudio quality={quality} isMobile={isMobile} />
 }
 
-function StaticHero({ isMobile }: { isMobile: boolean }) {
+/** Sebelum mode kualitas diketahui (hidrasi): latar studio saja, tanpa gambar render lama. */
+function StaticHero() {
+  return <div className="h-svh" />
+}
+
+function HeroCopy() {
   return (
-    <div className="relative h-svh overflow-hidden">
-      <Image
-        src={isMobile ? "/studio/hero-mobile.webp" : "/studio/hero-desktop.webp"}
-        alt=""
-        fill
-        priority
-        sizes="100vw"
-        className="object-cover"
-      />
+    <>
+      <h1 className="max-w-[13ch] text-[11.5vw] leading-[1] font-bold tracking-[-0.035em] md:text-[min(5.4vw,88px)]">
+        {COPY.hero.title}
+      </h1>
+      <p className="mt-5 max-w-[40ch] text-base text-lab-soft md:text-lg">{COPY.hero.body}</p>
+      <div className="pointer-events-auto mt-8 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Link href="/rekomendasi/budget" className={primaryButton}>
+          Mulai Cari Laptop <span aria-hidden>→</span>
+        </Link>
+        <Link href="/katalog" className={secondaryLink}>
+          Jelajahi Katalog <span aria-hidden>→</span>
+        </Link>
+      </div>
+    </>
+  )
+}
+
+function ProfilePicker({ profileId, onProfile }: { profileId: LandingProfileId; onProfile: (id: LandingProfileId) => void }) {
+  const profile = PROFILES.find((p) => p.id === profileId) ?? PROFILES[0]
+  return (
+    <div className="pointer-events-auto mt-7">
+      <p className="mb-3 font-lab-mono text-xs text-lab-soft">Kamu lebih sering memakai laptop untuk</p>
+      <PillGroup label="Aktivitas utama" options={PROFILES} value={profile.id} onValueChange={onProfile} />
+      <p className="mt-3 max-w-[44ch] text-sm text-lab-soft" aria-live="polite">
+        {profile.line}
+      </p>
     </div>
+  )
+}
+
+function NeedsList({ profileId }: { profileId: LandingProfileId }) {
+  const profile = PROFILES.find((p) => p.id === profileId) ?? PROFILES[0]
+  return (
+    <dl
+      aria-label={`Kebutuhan minimum untuk ${profile.label}`}
+      className="absolute top-[17svh] right-[5.5vw] hidden w-[min(25vw,340px)] md:block"
+    >
+      {needRows(profile).map((row) => (
+        <div key={row.id} className="border-t border-lab-ink/15 py-3.5 first:border-t-0">
+          <dt className="flex items-baseline justify-between gap-3">
+            <span className="text-[15px] font-semibold">{row.label}</span>
+            <span className="font-lab-mono text-sm tabular-nums">{row.value}</span>
+          </dt>
+          <dd className="mt-1 text-sm text-lab-soft">{row.meaning}</dd>
+        </div>
+      ))}
+      <p className="pt-2 font-lab-mono text-[11px] text-lab-soft">Nilai contoh untuk profil {profile.label}.</p>
+    </dl>
   )
 }
 
@@ -63,6 +165,7 @@ function LiveStudio({ quality, isMobile }: { quality: Exclude<StudioQuality, "st
   const pText = useRef<HTMLSpanElement>(null)
   const [scene, setScene] = useState<SceneId>("hero")
   const [ready, setReady] = useState(false)
+  const [profileId, setProfileId] = useState<LandingProfileId>("mahasiswa")
   const { scrollToScene } = useMasterTimeline(container, { enabled: true })
   const timeline = isMobile ? mobileTimeline : desktopTimeline
 
@@ -81,29 +184,48 @@ function LiveStudio({ quality, isMobile }: { quality: Exclude<StudioQuality, "st
 
   return (
     <>
-      <header className="fixed inset-x-0 top-0 z-30 flex items-center justify-between gap-3 px-4 py-3 md:px-8">
-        <span className="font-semibold tracking-tight">SPECO</span>
+      <header className="fixed inset-x-0 top-0 z-30 flex items-center justify-between gap-3 px-5 py-4 md:px-[5.5vw]">
+        <span className="text-xl font-bold tracking-tight">
+          SPECO<span className="text-pointer">.</span>
+        </span>
         <button
           type="button"
-          onClick={() => scrollToScene("ajakan")}
-          className="inline-flex h-11 items-center rounded-full bg-lab-ink px-5 text-sm font-medium text-white transition-transform hover:bg-black active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pointer"
+          onClick={() => scrollToScene("anggaran")}
+          className="inline-flex h-11 items-center rounded-full bg-lab-ink px-5 text-sm font-medium text-white transition-transform active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pointer"
         >
-          Lewati ke budget
+          Lewati ke anggaran
         </button>
       </header>
 
+      <nav
+        aria-label="Bagian halaman"
+        className="fixed top-1/2 right-[1.6vw] z-30 hidden -translate-y-1/2 flex-col gap-1 lg:flex"
+      >
+        {SCENES.map((s, i) => (
+          <button
+            key={s.id}
+            type="button"
+            onClick={() => scrollToScene(s.id)}
+            aria-current={scene === s.id ? "step" : undefined}
+            className="group flex h-9 items-center justify-end gap-2 rounded-full px-2 font-lab-mono text-xs focus-visible:outline-2 focus-visible:outline-pointer"
+          >
+            <span className="sr-only">{s.label}</span>
+            <span aria-hidden className={scene === s.id ? "text-lab-ink" : "text-lab-soft group-hover:text-lab-ink"}>
+              {String(i + 1).padStart(2, "0")}
+            </span>
+            <span
+              aria-hidden
+              className={`h-px transition-[width,background-color] duration-300 ${scene === s.id ? "w-6 bg-pointer" : "w-3 bg-steel"}`}
+            />
+          </button>
+        ))}
+      </nav>
+
       <div ref={container} className="relative" style={{ height: "1000svh" }}>
         <div className="sticky top-0 h-svh overflow-hidden">
-          {/* Render diam di posisi yang sama sampai Canvas + GLB siap: tidak ada pergeseran tata letak. */}
-          <Image
-            src={isMobile ? "/studio/hero-mobile.webp" : "/studio/hero-desktop.webp"}
-            alt=""
-            fill
-            priority
-            sizes="100vw"
-            className={`object-cover transition-opacity duration-500 ${ready ? "opacity-0" : "opacity-100"}`}
-          />
-          <div className="absolute inset-0">
+          {/* Render diam lama (M1A) tidak lagi cocok dengan pedestal v3, jadi sampai render baru ada, Canvas
+              cukup memudar masuk di atas latar studio. Teks dan tombol sudah terbaca sejak awal. */}
+          <div className={`absolute inset-0 transition-opacity duration-700 ${ready ? "opacity-100" : "opacity-0"}`}>
             <StudioCanvas timeline={timeline} quality={quality} onReady={onReady} onFps={onFps} />
           </div>
 
@@ -112,25 +234,29 @@ function LiveStudio({ quality, isMobile }: { quality: Exclude<StudioQuality, "st
               key={s.id}
               data-scene={s.id}
               aria-label={s.label}
-              className="pointer-events-none absolute inset-x-0 top-[12svh] px-5 md:top-[9svh] md:px-[5.5vw]"
+              className="pointer-events-none absolute inset-0"
               style={i === 0 ? undefined : { visibility: "hidden" }}
             >
-              <h2
-                className={
-                  i === 0
-                    ? "max-w-[16ch] text-[13vw] leading-[0.98] font-bold tracking-[-0.035em] md:max-w-none md:text-[min(6.4vw,104px)]"
-                    : "max-w-[16ch] text-[9vw] leading-[1.02] font-bold tracking-[-0.03em] md:max-w-[13ch] md:text-[min(3.6vw,56px)]"
-                }
-              >
-                {COPY[s.id].title}
-              </h2>
-              <p className="mt-4 max-w-[34ch] text-base text-lab-soft md:text-lg">{COPY[s.id].body}</p>
+              {s.id === "hero" ? (
+                <div className="absolute inset-x-5 top-[12svh] md:inset-x-auto md:top-[25svh] md:left-[5.5vw]">
+                  <HeroCopy />
+                </div>
+              ) : (
+                <div className="absolute inset-x-5 top-[12svh] md:inset-x-auto md:top-[12svh] md:left-[5.5vw] md:max-w-[30vw]">
+                  <h2 className="max-w-[16ch] text-[8.6vw] leading-[1.04] font-bold tracking-[-0.03em] md:text-[min(3.4vw,52px)]">
+                    {COPY[s.id].title}
+                  </h2>
+                  <p className="mt-4 max-w-[38ch] text-base text-lab-soft">{COPY[s.id].body}</p>
+                  {s.id === "kebutuhan" ? <ProfilePicker profileId={profileId} onProfile={setProfileId} /> : null}
+                </div>
+              )}
+              {s.id === "kebutuhan" ? <NeedsList profileId={profileId} /> : null}
             </section>
           ))}
 
           <dl
             aria-label="Diagnostik studio"
-            className="absolute right-3 bottom-3 z-20 grid grid-cols-[auto_auto] gap-x-3 rounded-lg bg-white/90 px-3 py-2 font-lab-mono text-xs tabular-nums md:right-6 md:bottom-6"
+            className="absolute bottom-3 left-3 z-20 grid grid-cols-[auto_auto] gap-x-3 rounded-lg bg-white/90 px-3 py-2 font-lab-mono text-[11px] tabular-nums md:bottom-4 md:left-auto md:right-4"
           >
             <dt className="text-lab-soft">p</dt>
             <dd>
@@ -153,8 +279,8 @@ function LiveStudio({ quality, isMobile }: { quality: Exclude<StudioQuality, "st
       <section className="flex min-h-svh flex-col items-start justify-center gap-4 px-5 md:px-[5.5vw]">
         <h2 className="text-4xl font-bold tracking-tight md:text-6xl">Sesudah landing</h2>
         <p className="max-w-[52ch] text-lab-soft">
-          Penanda akhir uji M1B: panggung berhenti menempel dan halaman lanjut seperti biasa. Di M6, posisi ini
-          menjadi serah terima ke slider budget yang asli.
+          Penanda akhir uji: panggung berhenti menempel dan halaman lanjut seperti biasa. Footer asli menyusul di
+          section 06.
         </p>
       </section>
     </>
@@ -165,7 +291,6 @@ function LiveStudio({ quality, isMobile }: { quality: Exclude<StudioQuality, "st
 function StaticStudio({ isMobile }: { isMobile: boolean }) {
   const frames: Partial<Record<SceneId, string>> = {
     hero: isMobile ? "/studio/hero-mobile.webp" : "/studio/hero-desktop.webp",
-    ukur: isMobile ? "/studio/ukur-mobile.webp" : "/studio/ukur-desktop.webp",
   }
   return (
     <>
@@ -174,14 +299,17 @@ function StaticStudio({ isMobile }: { isMobile: boolean }) {
           {frames[s.id] ? (
             <Image src={frames[s.id]!} alt="" fill sizes="100vw" className="object-cover" priority={s.id === "hero"} />
           ) : null}
-          <div className="relative px-5 pt-[12svh] md:px-[5.5vw] md:pt-[9svh]">
-            <h2 className="max-w-[16ch] text-[13vw] leading-[0.98] font-bold tracking-[-0.035em] md:max-w-none md:text-[min(6.4vw,104px)]">
-              {COPY[s.id].title}
-            </h2>
-            <p className="mt-4 max-w-[38ch] text-base text-lab-soft md:text-lg">{COPY[s.id].body}</p>
-            {!frames[s.id] ? (
-              <p className="mt-6 text-sm text-lab-soft">Render diam adegan ini dibuat di M7.</p>
-            ) : null}
+          <div className="relative px-5 pt-[12svh] md:px-[5.5vw] md:pt-[25svh]">
+            {s.id === "hero" ? (
+              <HeroCopy />
+            ) : (
+              <>
+                <h2 className="max-w-[16ch] text-[8.6vw] leading-[1.04] font-bold tracking-[-0.03em] md:text-[min(3.4vw,52px)]">
+                  {COPY[s.id].title}
+                </h2>
+                <p className="mt-4 max-w-[38ch] text-base text-lab-soft">{COPY[s.id].body}</p>
+              </>
+            )}
           </div>
         </section>
       ))}

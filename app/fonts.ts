@@ -1,4 +1,4 @@
-import { Geist, Geist_Mono, Instrument_Serif } from "next/font/google";
+import { Geist, IBM_Plex_Mono, Instrument_Serif } from "next/font/google";
 
 /**
  * Font cerita (redesign sinematik, docs/redesign/CREATIVE_DIRECTION.md §5): serif untuk kata-kata manusia,
@@ -13,8 +13,8 @@ export const instrumentSerif = Instrument_Serif({
 });
 
 /**
- * Font arah "Bangku Uji" (docs/redesign/CREATIVE_DIRECTION.md §3): Geist untuk semua teks, Geist Mono untuk
- * angka & readout. Tidak dipasang di root layout supaya halaman lama tidak ikut memuatnya; pasang
+ * Font landing sinematik (docs/redesign/BLUEPRINT_V3.md): Geist untuk judul & UI, IBM Plex Mono untuk label
+ * teknis kecil dan angka. Tidak dipasang di root layout supaya halaman lama tidak ikut memuatnya; pasang
  * `labFonts` di pembungkus rute yang memakai tampilan baru, lalu pakai kelas `font-lab` / `font-lab-mono`.
  */
 export const geist = Geist({
@@ -22,9 +22,10 @@ export const geist = Geist({
   subsets: ["latin"],
 });
 
-export const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+export const plexMono = IBM_Plex_Mono({
+  variable: "--font-plex-mono",
   subsets: ["latin"],
+  weight: ["400", "500"],
 });
 
-export const labFonts = `${geist.variable} ${geistMono.variable}`;
+export const labFonts = `${geist.variable} ${plexMono.variable}`;
