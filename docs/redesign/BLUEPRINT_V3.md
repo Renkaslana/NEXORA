@@ -154,7 +154,7 @@ Sudah:
   diklik, "Lewati ke anggaran".
 - Kamera desktop & HP untuk 01 → 02.
 
-- Render diam Blender v3 (`--frames hero3,kebutuhan3`, Cycles 160 sampel): `public/studio/v3-{hero,kebutuhan}-
+- Render diam Blender v3 (`--frames hero3,kebutuhan3`, Cycles 160 sampel; kini digantikan v3b, lihat bawah): `public/studio/v3-{hero,kebutuhan}-
   {desktop,mobile}.webp` (±30 KB), salinan tinjau di `docs/redesign/v3/`. Dipakai sebagai gambar pemuatan
   (sudut kamera = keyframe p 0) dan di mode static. Nama berawalan `v3-` supaya cache gambar Next tidak
   menyajikan render lama. `hero-*.webp` dan `ukur-*.webp` (M1A) tidak dipakai lagi.
@@ -217,5 +217,5 @@ Render diam v3b (17 Des 2026): skrip Blender meniru studio pantulan web (`reflec
 dan panel softbox dengan posisi/intensitas sama dengan `Lightformer` web, hanya terlihat oleh sinar pantul;
 lengkung studio tidak terlihat oleh sinar pantul (di web cubemap juga tanpa lengkung). Pedestal kasar 0,2, layar
 anti-silau. File baru `public/studio/v3b-*.webp` (nama baru supaya cache gambar Next tidak menyajikan versi lama);
-`v3-*.webp` lama tidak dipakai lagi. Catatan: lapisan mainboard dan baterai di render tampak perak, berbeda dari
+`v3-*.webp` lama, juga `hero-*.webp` dan `ukur-*.webp` dari M1A, sudah dihapus (17 Des 2026). Catatan: lapisan mainboard dan baterai di render tampak perak, berbeda dari
 web yang hijau gelap; sudah begitu sejak render v3 pertama.
