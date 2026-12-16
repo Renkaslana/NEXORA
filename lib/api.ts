@@ -442,6 +442,42 @@ export function getShowroomPicks(profileId: LandingProfileId, limit = 8, sort: S
   }));
 }
 
+export interface CompareLaptop {
+  slug: string;
+  name: string;
+  priceIdr: number;
+  cpu: string;
+  gpu: string;
+  ramGb: number;
+  storage: string;
+  display: string;
+  weightKg: number;
+  /** Kelebihan pertama dari katalog (bila ada). */
+  pro: string | null;
+}
+
+/**
+ * Data baris tabel "Bandingkan" di landing (BLUEPRINT_V3 §3, section 04). Sinkron, tanpa jeda palsu: data katalog
+ * yang sama dengan `getShowroomPicks`. Baterai sengaja tidak disertakan (sebagian besar nilai katalog perkiraan).
+ */
+export function getShowroomCompare(slugs: string[]): CompareLaptop[] {
+  return slugs
+    .map((slug) => allDetailLaptops.find((l) => l.slug === slug))
+    .filter((l): l is (typeof allDetailLaptops)[number] => Boolean(l))
+    .map((l) => ({
+      slug: l.slug,
+      name: `${l.brand} ${l.model}`,
+      priceIdr: l.priceIdr,
+      cpu: l.cpu.name,
+      gpu: l.gpu.type === "dedicated" ? `${l.gpu.name} · ${l.gpu.vramGb} GB` : `${l.gpu.name} (terintegrasi)`,
+      ramGb: l.ram.gb,
+      storage: `${l.storage.gb >= 1000 ? `${l.storage.gb / 1000} TB` : `${l.storage.gb} GB`} ${l.storage.type}`,
+      display: `${l.display.inch}″ ${l.display.panel}${l.display.refreshHz > 60 ? ` ${l.display.refreshHz} Hz` : ""}`,
+      weightKg: l.weightKg,
+      pro: l.pros[0] ?? null,
+    }));
+}
+
 export interface LaptopVariant {
   slug: string;
   name: string;

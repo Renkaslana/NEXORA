@@ -116,7 +116,8 @@ export default function StudioCanvas({ timeline, quality, sides = [1, 1], onRead
       frameloop="demand"
       shadows={quality === "high" ? "soft" : true}
       dpr={quality === "high" ? [1, 1.75] : [1, 1.25]}
-      gl={{ antialias: quality === "high", powerPreference: "high-performance" }}
+      // alpha: false = kanvas buram; tanpa ini render diam di bawahnya ikut tembus.
+      gl={{ alpha: false, antialias: quality === "high", powerPreference: "high-performance" }}
       camera={{ fov: timeline.camera[0].fov, near: 0.02, far: 40, position: [...timeline.camera[0].position] }}
     >
       <ClockInvalidator />

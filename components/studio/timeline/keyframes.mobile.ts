@@ -17,7 +17,11 @@ export const mobileTimeline: Timeline = {
     { p: 0.42, position: [0.2, 1.5, 4.4], target: [0.0, 0.36, 0], fov: 30, note: "Mundur, pedestal membelah" },
     { p: 0.45, position: [0.0, 1.45, 4.2], target: [0.0, 0.34, 0], fov: 30, note: "Rekomendasi" },
     { p: 0.5, position: [0.0, 1.45, 4.2], target: [0.0, 0.34, 0], fov: 30, note: "Rekomendasi diam" },
-    { p: 0.52, position: [0.0, 0.9, 3.2], target: [0.0, 0.08, 0], fov: 30, note: "Sementara" },
+    { p: 0.52, position: [-0.2, 1.3, 3.6], target: [-0.29, 0.3, 0], fov: 30, note: "Mulai merapat" },
+    { p: 0.56, position: [-0.29, 1.4, 3.0], target: [-0.29, 0.3, 0.05], fov: 30, note: "Naik" },
+    { p: 0.61, position: [-0.29, 2.72, 3.16], target: [-0.29, 0.02, 0.1], fov: 30, note: "Bandingkan dari atas" },
+    { p: 0.66, position: [-0.29, 2.72, 3.16], target: [-0.29, 0.02, 0.1], fov: 30, note: "Bandingkan diam" },
+    { p: 0.72, position: [0.0, 1.2, 2.8], target: [0.0, 0.2, 0], fov: 30, note: "Sementara" },
     { p: 1.0, position: [0.0, 0.7, 2.4], target: [0.0, 0.12, 0], fov: 30, note: "Sementara" },
   ],
 }

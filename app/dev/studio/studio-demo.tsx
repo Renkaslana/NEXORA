@@ -11,7 +11,7 @@ import { desktopTimeline } from "@/components/studio/timeline/keyframes.desktop"
 import { mobileTimeline } from "@/components/studio/timeline/keyframes.mobile"
 import { useMasterTimeline } from "@/components/studio/timeline/use-master-timeline"
 import { LaptopRender } from "@/components/ui/laptop-render"
-import { getLandingProfiles, getShowroomPicks, type LandingProfile, type LandingProfileId, type ShowroomPick } from "@/lib/api"
+import { getLandingProfiles, getShowroomCompare, getShowroomPicks, type LandingProfile, type LandingProfileId, type ShowroomPick } from "@/lib/api"
 import { formatRupiah } from "@/lib/format"
 
 const StudioCanvas = dynamic(() => import("@/components/studio/studio-canvas"), { ssr: false })
@@ -226,6 +226,64 @@ function ShowroomCards({ profileId }: { profileId: LandingProfileId }) {
   )
 }
 
+/** Section 04: laptop kiri dan tengah dari bangku, sama dengan dua laptop yang dirapatkan di 3D. */
+function CompareTable({ profileId }: { profileId: LandingProfileId }) {
+  const picks = benchOrder(profileId)
+  const [a, b] = getShowroomCompare([picks[0]?.slug, picks[1]?.slug].filter(Boolean) as string[])
+  if (!a || !b) return null
+  const cheaper = a.priceIdr === b.priceIdr ? null : a.priceIdr < b.priceIdr ? a.slug : b.slug
+  const lighter = a.weightKg === b.weightKg ? null : a.weightKg < b.weightKg ? a.slug : b.slug
+  const note = (slug: string, winner: string | null, text: string) =>
+    winner === slug ? <span className="ml-1.5 text-xs text-pointer-text">{text}</span> : null
+  // core: tetap tampil di HP (tabel ringkas agar 3D tidak tertutup); sisanya mulai md.
+  const rows: { label: string; core?: true; cell: (l: typeof a) => React.ReactNode }[] = [
+    { label: "Harga", core: true, cell: (l) => <>{formatRupiah(l.priceIdr)}{note(l.slug, cheaper, "lebih murah")}</> },
+    { label: "Prosesor", core: true, cell: (l) => l.cpu },
+    { label: "Grafis", cell: (l) => l.gpu },
+    { label: "RAM", core: true, cell: (l) => `${l.ramGb} GB` },
+    { label: "Penyimpanan", cell: (l) => l.storage },
+    { label: "Layar", cell: (l) => l.display },
+    { label: "Bobot", core: true, cell: (l) => <>{l.weightKg.toLocaleString("id-ID")} kg{note(l.slug, lighter, "lebih ringan")}</> },
+    { label: "Keunggulan", cell: (l) => l.pro ?? "–" },
+  ]
+  return (
+    <div className="pointer-events-auto absolute inset-x-5 bottom-[4svh] rounded-2xl bg-plate/95 p-3 text-[13px] md:inset-x-auto md:top-[13svh] md:right-[5.5vw] md:bottom-auto md:max-h-none md:w-[min(34vw,460px)] md:overflow-visible md:bg-transparent md:p-0">
+      <table className="w-full table-fixed border-collapse md:text-sm">
+        <caption className="sr-only">
+          Perbandingan {a.name} dan {b.name}
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col" className="w-[26%]" />
+            {[a, b].map((l) => (
+              <th key={l.slug} scope="col" className="pb-2 pl-3 text-left align-bottom text-[13px] leading-snug font-semibold md:pb-3 md:text-[15px]">
+                <Link href={`/laptop/${l.slug}`} className="hover:underline focus-visible:outline-2 focus-visible:outline-pointer">
+                  {l.name}
+                </Link>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.label} className={`border-t border-lab-ink/12 ${row.core ? "" : "hidden md:table-row"}`}>
+              <th scope="row" className="py-1.5 pr-2 text-left align-top text-xs font-medium text-lab-soft md:py-2.5">
+                {row.label}
+              </th>
+              {[a, b].map((l) => (
+                <td key={l.slug} className={`py-1.5 pl-3 align-top md:py-2.5 ${row.label === "Harga" ? "font-lab-mono tabular-nums" : ""} ${row.label === "Keunggulan" ? "text-xs text-lab-soft" : ""}`}>
+                  {row.cell(l)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-2 font-lab-mono text-[11px] text-lab-soft md:mt-3">Data katalog. Rel di depan laptop: satu skala, tik tiap 1 cm.</p>
+    </div>
+  )
+}
+
 function LiveStudio({ quality, isMobile }: { quality: Exclude<StudioQuality, "static">; isMobile: boolean }) {
   const container = useRef<HTMLDivElement>(null)
   const fps = useRef<HTMLSpanElement>(null)
@@ -245,7 +303,12 @@ function LiveStudio({ quality, isMobile }: { quality: Exclude<StudioQuality, "st
       }),
     [],
   )
-  const onReady = useCallback(() => setReady(true), [])
+  // Render diam dilepas dari DOM setelah Canvas selesai memudar masuk (700 ms), supaya tidak pernah tembus.
+  const [fallbackGone, setFallbackGone] = useState(false)
+  const onReady = useCallback(() => {
+    setReady(true)
+    window.setTimeout(() => setFallbackGone(true), 800)
+  }, [])
   const onFps = useCallback((n: number | null) => {
     if (fps.current) fps.current.textContent = n === null ? "diam" : String(n)
   }, [])
@@ -293,14 +356,16 @@ function LiveStudio({ quality, isMobile }: { quality: Exclude<StudioQuality, "st
         <div className="sticky top-0 h-svh overflow-hidden">
           {/* Render diam Blender di sudut kamera yang sama (p 0) sampai Canvas + GLB siap, lalu Canvas memudar
               masuk di atasnya. Teks dan tombol sudah terbaca sejak awal. */}
-          <Image
-            src={isMobile ? "/studio/v3-hero-mobile.webp" : "/studio/v3-hero-desktop.webp"}
-            alt=""
-            fill
-            priority
-            sizes="100vw"
-            className="object-cover"
-          />
+          {fallbackGone ? null : (
+            <Image
+              src={isMobile ? "/studio/v3-hero-mobile.webp" : "/studio/v3-hero-desktop.webp"}
+              alt=""
+              fill
+              priority
+              sizes="100vw"
+              className="object-cover"
+            />
+          )}
           <div className={`absolute inset-0 transition-opacity duration-700 ${ready ? "opacity-100" : "opacity-0"}`}>
             <StudioCanvas timeline={timeline} quality={quality} sides={sides} onReady={onReady} onFps={onFps} />
           </div>
@@ -328,6 +393,7 @@ function LiveStudio({ quality, isMobile }: { quality: Exclude<StudioQuality, "st
               )}
               {s.id === "kebutuhan" ? <NeedsList profileId={profileId} /> : null}
               {s.id === "rekomendasi" ? <ShowroomCards profileId={profileId} /> : null}
+              {s.id === "bandingkan" ? <CompareTable profileId={profileId} /> : null}
             </section>
           ))}
 
@@ -393,6 +459,7 @@ function StaticStudio({ isMobile }: { isMobile: boolean }) {
           </div>
           {s.id === "kebutuhan" ? <NeedsList profileId={profileId} /> : null}
           {s.id === "rekomendasi" ? <ShowroomCards profileId={profileId} /> : null}
+          {s.id === "bandingkan" ? <CompareTable profileId={profileId} /> : null}
         </section>
       ))}
     </>

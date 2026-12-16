@@ -32,6 +32,8 @@ export interface Timeline {
   explode: ScalarKeys
   /** Section 03: 0 = satu pedestal, 1 = dua pedestal samping sudah meluncur keluar dan laptopnya mendarat. */
   split: ScalarKeys
+  /** Section 04: 0 = tiga pedestal, 1 = pedestal kiri sejajar pedestal utama di depan rel ukur, kanan keluar. */
+  compare: ScalarKeys
 }
 
 export const sineInOut = (t: number) => -(Math.cos(Math.PI * t) - 1) / 2
