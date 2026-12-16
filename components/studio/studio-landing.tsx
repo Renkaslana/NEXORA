@@ -34,29 +34,48 @@ function useIsMobile() {
 }
 
 /** Copy dari brief sinematik (BLUEPRINT_V3 §3). Section 03–06 masih teks saja sampai adegannya dibangun. */
-const COPY: Record<SceneId, { title: string; body: string }> = {
+function Title({ id }: { id: SceneId }) {
+  const { title, accent } = COPY[id]
+  if (!accent) return <>{title}</>
+  return (
+    <>
+      {title}
+      {accent === "." ? "" : " "}
+      <span className="text-pointer-display">{accent}</span>
+    </>
+  )
+}
+
+/** `accent`: bagian judul berwarna oranye (seperti referensi); untuk hero hanya titiknya. */
+const COPY: Record<SceneId, { title: string; accent?: string; body: string }> = {
   hero: {
-    title: "Temukan laptop yang tepat untukmu.",
+    title: "Temukan laptop yang tepat untukmu",
+    accent: ".",
     body: "Ceritakan kebutuhanmu. SPECO membantu menemukan rekomendasi laptop yang sesuai dengan aktivitas dan anggaranmu.",
   },
   kebutuhan: {
-    title: "Setiap aktivitas membutuhkan performa berbeda.",
+    title: "Setiap aktivitas membutuhkan",
+    accent: "performa berbeda.",
     body: "SPECO memahami bagaimana kamu menggunakan laptop, lalu menerjemahkannya menjadi kebutuhan spesifikasi yang relevan.",
   },
   rekomendasi: {
-    title: "Bukan semua laptop cocok untuk semua orang.",
+    title: "Bukan semua laptop cocok",
+    accent: "untuk semua orang.",
     body: "Rekomendasi disusun dari kebutuhan, aktivitas, dan anggaranmu.",
   },
   bandingkan: {
-    title: "Kenali perbedaannya sebelum memilih.",
+    title: "Kenali perbedaannya",
+    accent: "sebelum memilih.",
     body: "Bandingkan performa, spesifikasi, harga, dan keunggulan tiap laptop berdampingan.",
   },
   anggaran: {
-    title: "Setiap anggaran punya kemungkinan.",
+    title: "Setiap anggaran",
+    accent: "punya kemungkinan.",
     body: "Tentukan batas anggaranmu, SPECO mencari kombinasi spesifikasi terbaik di bawahnya.",
   },
   final: {
-    title: "Siap menemukan laptop idealmu?",
+    title: "Siap menemukan",
+    accent: "laptop idealmu?",
     body: "Sekarang waktunya menemukan laptop yang benar-benar cocok dengan kebutuhanmu.",
   },
 }
@@ -170,7 +189,7 @@ function HeroCopy() {
   return (
     <>
       <h1 className="max-w-[13ch] text-[11.5vw] leading-[1] font-bold tracking-[-0.035em] md:text-[min(5.4vw,88px)]">
-        {COPY.hero.title}
+        <Title id="hero" />
       </h1>
       <p className="mt-5 max-w-[40ch] text-base text-lab-soft md:text-lg">{COPY.hero.body}</p>
       <div className="pointer-events-auto mt-8 flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -519,7 +538,7 @@ function LiveStudio({
               ) : (
                 <div className="absolute inset-x-5 top-[12svh] md:inset-x-auto md:top-[12svh] md:left-[5.5vw] md:max-w-[30vw]">
                   <h2 className="max-w-[16ch] text-[8.6vw] leading-[1.04] font-bold tracking-[-0.03em] md:text-[min(3.4vw,52px)]">
-                    {COPY[s.id].title}
+                    <Title id={s.id} />
                   </h2>
                   <p className="mt-4 max-w-[38ch] text-base text-lab-soft">{COPY[s.id].body}</p>
                   {s.id === "kebutuhan" ? <ProfilePicker profileId={profileId} onProfile={setProfileId} /> : null}
@@ -592,7 +611,7 @@ function StaticStudio({ isMobile }: { isMobile: boolean }) {
             ) : (
               <>
                 <h2 className="max-w-[16ch] text-[8.6vw] leading-[1.04] font-bold tracking-[-0.03em] md:text-[min(3.4vw,52px)]">
-                  {COPY[s.id].title}
+                  <Title id={s.id} />
                 </h2>
                 <p className="mt-4 max-w-[38ch] text-base text-lab-soft">{COPY[s.id].body}</p>
                 {s.id === "kebutuhan" ? <ProfilePicker profileId={profileId} onProfile={setProfileId} /> : null}

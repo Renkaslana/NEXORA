@@ -1,9 +1,9 @@
 "use client"
 
 import { Environment, Lightformer } from "@react-three/drei"
-import { useMemo } from "react"
-import { BackSide, BufferGeometry, Float32BufferAttribute } from "three"
+import { BackSide } from "three"
 import type { StudioQuality } from "../quality"
+import { Architecture } from "./architecture"
 
 /**
  * Studio pantulan (lighting pass, BLUEPRINT_V3 §7): cubemap dirender sekali dari softbox buatan, bukan file HDR.
@@ -34,36 +34,7 @@ function StudioReflections() {
   )
 }
 
-const FLOOR_Y = 0 // pedestal berdiri langsung di lantai studio
-const COVE_RADIUS = 1.5
-const WALL_Z = -3
-
-/** Lantai → lengkung → dinding, satu permukaan tanpa sambungan (blueprint §2). */
-function coveGeometry() {
-  const profile: [number, number][] = [] // [z, y]
-  for (const z of [8, 3, 0, WALL_Z + COVE_RADIUS]) profile.push([z, FLOOR_Y])
-  for (let i = 1; i <= 20; i++) {
-    const a = (Math.PI / 2) * (i / 20)
-    profile.push([WALL_Z + COVE_RADIUS - Math.sin(a) * COVE_RADIUS, FLOOR_Y + COVE_RADIUS - Math.cos(a) * COVE_RADIUS])
-  }
-  for (const y of [3, 6]) profile.push([WALL_Z, y])
-
-  const positions: number[] = []
-  const index: number[] = []
-  profile.forEach(([z, y]) => positions.push(-12, y, z, 12, y, z))
-  for (let i = 0; i < profile.length - 1; i++) {
-    const a = i * 2
-    index.push(a, a + 2, a + 1, a + 1, a + 2, a + 3)
-  }
-  const geometry = new BufferGeometry()
-  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3))
-  geometry.setIndex(index)
-  geometry.computeVertexNormals()
-  return geometry
-}
-
 export function StudioEnvironment({ quality }: { quality: Exclude<StudioQuality, "static"> }) {
-  const cove = useMemo(() => coveGeometry(), [])
   const shadowSize = quality === "high" ? 2048 : 1024
   return (
     <>
@@ -84,12 +55,10 @@ export function StudioEnvironment({ quality }: { quality: Exclude<StudioQuality,
         shadow-camera-top={1.2}
         shadow-camera-bottom={-1.2}
         shadow-camera-near={0.5}
-        shadow-camera-far={8}
+        shadow-camera-far={12}
       />
       <directionalLight position={[3, 1.2, 2]} intensity={0.3} />
-      <mesh geometry={cove} receiveShadow>
-        <meshStandardMaterial color="#f1f0ec" roughness={0.9} />
-      </mesh>
+      <Architecture quality={quality} />
     </>
   )
 }

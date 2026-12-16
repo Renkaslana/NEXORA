@@ -207,6 +207,8 @@
   --color-pointer: #ff6a1a;
   --color-pointer-hover: #ff7d33;
   --color-pointer-text: #b33f00;
+  /* Aksen judul besar (≥24px tebal): kontras 3,48:1 di putih studio, 3,24:1 di lantai; lolos AA teks besar. */
+  --color-pointer-display: #e04f08;
 
   /* Radius PRD §22 */
   --radius-sm: calc(var(--radius) * 0.5);

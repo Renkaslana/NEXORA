@@ -8,9 +8,9 @@ import type { Timeline } from "./tracks"
  */
 export const desktopTimeline: Timeline = {
   camera: [
-    { p: 0.0, position: [0.4, 0.38, 1.66], target: [-0.23, 0.18, 0], fov: 22, note: "Hero: laptop di kanan, teks di kiri" },
-    { p: 0.1, position: [0.36, 0.37, 1.55], target: [-0.21, 0.18, 0], fov: 22, note: "Hero selesai, dolly kecil" },
-    { p: 0.13, position: [0.14, 0.34, 1.2], target: [-0.04, 0.22, 0], fov: 22, note: "Mendekat ke layar" },
+    { p: 0.0, position: [0.3, 0.4, 1.02], target: [-0.2, 0.19, 0], fov: 32, note: "Hero: laptop di kanan, teks di kiri" },
+    { p: 0.1, position: [0.27, 0.39, 0.96], target: [-0.18, 0.19, 0], fov: 32, note: "Hero selesai, dolly kecil" },
+    { p: 0.13, position: [0.12, 0.34, 0.92], target: [-0.04, 0.22, 0], fov: 28, note: "Mendekat ke layar" },
     { p: 0.18, position: [-0.1, 0.76, 1.6], target: [0.0, 0.26, 0], fov: 24, note: "Naik ke atas-depan, urai mulai" },
     { p: 0.3, position: [-0.1, 0.76, 1.6], target: [0.0, 0.26, 0], fov: 24, note: "Empat lapisan diam" },
     { p: 0.36, position: [0.0, 0.44, 1.3], target: [0.0, 0.16, 0], fov: 24, note: "Rakit kembali" },

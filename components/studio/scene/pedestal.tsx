@@ -116,6 +116,14 @@ export function Pedestal({
           envMapIntensity={1.25}
         />
       </mesh>
+      {/* Cincin oranye solid di alur samping (DECISIONS "Polish visual landing"): sedikit memancar agar terbaca
+          seperti garis lampu, tanpa bloom atau halo (aturan no-glow). Hanya pedestal utama. */}
+      {pointer ? (
+        <mesh position={[0, 0.0115, 0]} rotation-x={Math.PI / 2}>
+          <torusGeometry args={[0.2982, 0.0021, 10, 192]} />
+          <meshStandardMaterial color="#ff6a1a" emissive="#ff6a1a" emissiveIntensity={0.65} roughness={0.35} />
+        </mesh>
+      ) : null}
       <group ref={ticksRef}>
         <instancedMesh ref={ticks} args={[tickGeometry, undefined, TICKS]}>
           <meshStandardMaterial color="#6f767a" roughness={0.5} />

@@ -19,6 +19,8 @@ import { evalScalar, type Timeline } from "../timeline/tracks"
 
 export const LAPTOP_URL = "/models/speco-laptop.glb"
 const SCREEN_RAM_URL = "/studio/screen-ram.webp"
+/** Wallpaper abstrak gelap-oranye untuk hero dan penutup (DECISIONS "Polish visual landing"). */
+const SCREEN_WALLPAPER_URL = "/studio/screen-wallpaper.webp"
 const DEG = Math.PI / 180
 
 /**
@@ -89,7 +91,14 @@ function buildLayers(scene: Object3D): Layer[] {
  */
 export function TestLaptop({ timeline, onReady }: { timeline: Timeline; onReady?: () => void }) {
   const { scene } = useGLTF(LAPTOP_URL)
-  const ramSource = useTexture(SCREEN_RAM_URL)
+  const [ramSource, wallpaperSource] = useTexture([SCREEN_RAM_URL, SCREEN_WALLPAPER_URL])
+  const wallpaperTexture = useMemo(() => {
+    const t = wallpaperSource.clone()
+    t.flipY = false // UV glTF
+    t.colorSpace = SRGBColorSpace
+    t.needsUpdate = true
+    return t
+  }, [wallpaperSource])
   const ramTexture = useMemo(() => {
     const t = ramSource.clone()
     t.flipY = false // UV glTF
@@ -119,14 +128,14 @@ export function TestLaptop({ timeline, onReady }: { timeline: Timeline; onReady?
     // Lighting pass: softbox studio terpantul di kaca layar dan memudarkan isi UI. Layar matte-anti-silau.
     material.envMapIntensity = 0.15
     material.roughness = Math.max(material.roughness, 0.45)
-    return { lid, material, budget: material.emissiveMap as Texture | null, layers, inner }
+    return { lid, material, layers, inner }
   }, [scene])
 
   // useFrame menulis ke objek three lewat ref, bukan lewat nilai hook (aturan React Compiler).
-  const live = useRef<{ parts: typeof parts; ram: Texture } | null>(null)
+  const live = useRef<{ parts: typeof parts; ram: Texture; wallpaper: Texture } | null>(null)
   useLayoutEffect(() => {
-    live.current = { parts, ram: ramTexture }
-  }, [parts, ramTexture])
+    live.current = { parts, ram: ramTexture, wallpaper: wallpaperTexture }
+  }, [parts, ramTexture, wallpaperTexture])
 
   // frameloop "demand": minta satu frame begitu laptop terpasang, kalau tidak ia baru muncul saat scroll pertama.
   const invalidate = useThree((s) => s.invalidate)
@@ -153,7 +162,7 @@ export function TestLaptop({ timeline, onReady }: { timeline: Timeline; onReady?
     }
     setVisible(cur.parts.inner, e > 0.001)
 
-    const next = evalScalar(timeline.screenMix, p) >= 0.5 ? cur.ram : cur.parts.budget
+    const next = evalScalar(timeline.screenMix, p) >= 0.5 ? cur.ram : cur.wallpaper
     if (cur.parts.material.emissiveMap !== next) {
       cur.parts.material.emissiveMap = next
       cur.parts.material.needsUpdate = true

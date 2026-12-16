@@ -74,6 +74,11 @@ Urutan section: hero → "Satu budget. Banyak kemungkinan." → Cara Kerja → p
   bongkar di bangku). Tombol utama oranye `#FF6A1A` + teks grafit `#24272A` (putih di atas oranye gagal AA).
   Palet brief (putih studio `#F1F0EC`, aluminium `#D1D3D2`, grafit, abu baja `#A6ADB0`) + Geist / IBM Plex Mono.
   Gambar storyboard hanya referensi suasana: kaca, glow, dan angka karangan di gambar tidak dipakai.
+- **Polish visual landing, 17 Des 2026** (keputusan Fahren, mendekati gambar referensi): (1) aksen oranye di objek
+  3D berupa garis/cincin oranye **solid tanpa pendar** (tanpa bloom/halo; aturan no-glow tetap); (2) ruang menjadi
+  **interior arsitektur** ala referensi (langit-langit melengkung, lengkung, kolom, lantai mengilap), dibuat di
+  Blender dan dipakai sebagai panorama + lantai sungguhan di web; (3) layar laptop di hero dan penutup memakai
+  **wallpaper abstrak gelap-oranye** orisinal; layar UI SPECO tetap di section 02 dan seterusnya.
 - **Studio menggantikan landing `/`, 17 Des 2026** (keputusan Fahren: "studio saja, ganti total"): `/` hanya
   berisi landing sinematik (`components/studio/studio-landing.tsx`) + footer. Landing lama
   `components/landing/stitch-landing.tsx` (login/akun, pencarian ⌘K, riwayat, bookmark, mitra brand) tidak
