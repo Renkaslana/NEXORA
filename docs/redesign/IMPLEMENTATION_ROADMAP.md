@@ -30,6 +30,8 @@ Pekerjaan:
 
 **Selesai bila:** kamera berjalan mulus p 0 → 1 dengan placeholder, ≥ 55 fps desktop.
 
+**Status (16 Des 2026):** selesai di `/dev/studio` (`components/studio/*`). Diuji: 6 label snap, "Lewati ke budget" → p 1, mode high/low/static, HP 390 px. 63–72 fps saat bergerak di GPU terintegrasi (Edge headless, ANGLE D3D11), 0 fps saat diam (frameloop demand). Belum: cross-fade layar, putar idle & drag (M1C), bangku/rel final (M2), rail-fit (M6).
+
 ## M1C: Adegan 1–3 (± 3 hari)
 Hero (drag meja, readout), putar ke meja ukur, empat garis ukur + readout + tombol DOM setara, pil profil + skala (tik kebutuhan di garis ukur 3D, layar `CanvasTexture`).
 

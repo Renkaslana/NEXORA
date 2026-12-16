@@ -284,7 +284,7 @@ Ini satu-satunya transisi yang menyerahkan elemen 3D ke komponen UI yang berfung
 | 0,92 | (0, d, 0,31) | (0, 0, 0,31) | 90° | 24 | Tepat di atas rel (d dihitung) |
 | 1,00 | sama | sama | 90° | 24 | Ajakan |
 
-- Interpolasi posisi dan target memakai **Catmull-Rom** di antara keyframe, sehingga tidak ada belokan patah. Easing per segmen `sine.inOut`. fov di-lerp.
+- Interpolasi posisi, target, dan fov memakai **kurva kubik monoton** (Fritsch–Carlson) per sumbu (`components/studio/timeline/spline.ts`, keputusan M1B). Kecepatan kamera kontinu melewati kunci, tidak ada overshoot, dan dua kunci yang sama (adegan diam) benar-benar diam. Catmull-Rom + `sine.inOut` per segmen tidak dipakai karena membuat kamera berhenti di setiap kunci dan bergoyang di antara kunci yang sama.
 - Kamera tidak pernah berputar di sumbu pandang (roll = 0). Up vector tetap Y; pada elevasi 90° up vector dialihkan ke −Z agar tidak terjadi gimbal flip.
 - Keyframe HP adalah tabel terpisah (`landing-timeline.mobile.ts`), bukan skala dari desktop.
 
@@ -299,9 +299,9 @@ DOM  ██judul    ██judul2+readout ██pil+skala ██kartu       █�
 3D   putar idle  putar, garis ukur diam  mundur         truck  naik     angkat  serah
 ```
 
-- Satu `ScrollTrigger` dengan `pin: true` pada kontainer 1000 svh dan `scrub: 0.8`. Label: `hero`, `ukur`, `profil`, `showroom`, `bandingkan`, `ajakan`.
+- Satu `ScrollTrigger` dengan `scrub: 0.8` pada kontainer 1000 svh. Panggung di dalamnya `position: sticky` (setara `pin: true`, tanpa pin-spacer yang mengubah DOM React). Label: `hero` 0, `ukur` 0,31, `profil` 0,40, `showroom` 0,59, `bandingkan` 0,80, `ajakan` 1. Label berada di titik diam adegan (teks terlihat penuh), bukan di batas adegan.
 - Navigasi "Lewati ke budget" (tautan di header) melompat ke label `ajakan` dengan `scrollTo`. Pengguna tidak dipaksa menonton.
-- Snap lembut ke label adegan hanya bila pengguna berhenti > 400 ms (`snap: { snapTo: "labelsDirectional", delay: 0.4 }`), dan dimatikan saat reduced motion.
+- Snap lembut ke label adegan hanya bila pengguna berhenti > 400 ms (`snap: { snapTo: "labelsDirectional", delay: 0.4, inertia: false }`), dan dimatikan saat reduced motion. `inertia: false` wajib: tanpanya satu sentakan scroll bisa melompati satu adegan penuh (terlihat di uji M1B).
 
 ---
 

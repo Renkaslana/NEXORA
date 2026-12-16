@@ -1,0 +1,53 @@
+/**
+ * Data timeline studio: keyframe kamera dan objek sebagai data murni (PRODUCTION_BLUEPRINT §5).
+ * Koordinat three.js, meter, Y ke atas. Laptop uji berdiri di pusat meja putar P0 (0, 0, 0).
+ */
+
+export type Vec3 = readonly [number, number, number]
+
+export interface CameraKey {
+  p: number
+  position: Vec3
+  target: Vec3
+  /** fov vertikal, derajat. */
+  fov: number
+  /** Catatan untuk tabel QA. */
+  note: string
+}
+
+/** Kunci skalar: [p, nilai]. Antar-kunci memakai sine.inOut. */
+export type ScalarKeys = readonly (readonly [number, number])[]
+
+export interface Timeline {
+  camera: readonly CameraKey[]
+  /** Yaw meja putar P0, derajat (positif = berlawanan jarum jam dilihat dari atas). */
+  turntableYaw: ScalarKeys
+  /** Sudut tutup laptop, derajat (0 = tertutup). */
+  lidAngle: ScalarKeys
+  /** 0 = layar langkah budget, 1 = layar "Yang jalan bersamaan". */
+  screenMix: ScalarKeys
+  /** Ketinggian kamera di atas rel saat serah terima (dihitung rail-fit di M6; sementara tetap). */
+  railDistance: number
+}
+
+export const sineInOut = (t: number) => -(Math.cos(Math.PI * t) - 1) / 2
+
+/** Indeks segmen dan t lokal (sudah di-ease) untuk p di antara kunci yang terurut. */
+export function segmentAt(ps: readonly number[], p: number): { i: number; t: number } {
+  const last = ps.length - 1
+  if (p <= ps[0]) return { i: 0, t: 0 }
+  if (p >= ps[last]) return { i: last - 1, t: 1 }
+  let i = 0
+  while (i < last - 1 && p > ps[i + 1]) i++
+  const span = ps[i + 1] - ps[i]
+  const t = span <= 0 ? 1 : (p - ps[i]) / span
+  return { i, t: sineInOut(t) }
+}
+
+export function evalScalar(keys: ScalarKeys, p: number): number {
+  const { i, t } = segmentAt(
+    keys.map((k) => k[0]),
+    p,
+  )
+  return keys[i][1] + (keys[i + 1][1] - keys[i][1]) * t
+}
