@@ -22,7 +22,7 @@ Total baru: `@react-three/drei`, `gsap`. `lenis` tidak lagi diperlukan (scrub 0,
 
 ## 3. Aset 3D
 
-Kebutuhan lengkap ada di **`PRODUCTION_BLUEPRINT.md` §3**: hierarki node laptop, komponen internal untuk bongkar dengan ukuran nyata, material, opsi produksi A1/A2/A3, dan target berkas. Ringkasnya:
+Kebutuhan lengkap ada di **`PRODUCTION_BLUEPRINT.md` §3**: hierarki node laptop, komponen internal (diarsipkan, tidak tampil sejak 16 Des 2026), material, opsi produksi A1/A2/A3, dan target berkas. Ringkasnya:
 
 - **Satu laptop uji** generik tanpa merek, dengan node terpisah: `lid` (pivot engsel), `screen`, `bottom_cover`, `cooling`, `ram_0/1`, `ssd`, `battery`, `mainboard`. Model biasa yang hanya terdiri dari bodi dan tutup **tidak cukup**.
 - Komponen internal berupa geometri kode dengan proporsi asli (SO-DIMM 69,6 × 30 mm, M.2 2280) dan tekstur PBR. Hanya bodi luar yang perlu GLB.

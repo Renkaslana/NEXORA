@@ -24,10 +24,10 @@ Spesifikasi lengkap per adegan, yaitu aset, posisi objek, keyframe kamera, cahay
 | p | Adegan | Inti gerak |
 | --- | --- | --- |
 | 0,00–0,10 | Hero | Meja putar idle, drag ±40°, headline di lapis dinding |
-| 0,10–0,16 | Transisi | Tutup menutup, laptop dibalik dalam busur, kamera naik ke 48° |
-| 0,16–0,34 | Bongkar | Tutup bawah, pendingin, RAM, SSD, baterai lepas di sumbu aslinya membentuk tumpukan aksonometrik |
+| 0,10–0,16 | Transisi | Meja putar berputar ke +10°, layar berganti ke "Yang jalan bersamaan", kamera bergeser ke kiri |
+| 0,16–0,34 | Ukur | Laptop utuh. Empat garis ukur (RAM lewat layar, baterai, bobot & tebal, port) dengan readout berbahasa harian |
 | 0,34–0,44 | Profil | Pil profil menggerakkan jarum skala DOM; scroll tidak dikunci |
-| 0,44–0,52 | Transisi | Dirakit kembali, kamera mundur, ternyata satu meja di bangku panjang |
+| 0,44–0,52 | Transisi | Garis ukur memudar, kamera mundur, ternyata satu meja di bangku panjang |
 | 0,52–0,66 | Showroom | Truck sepanjang bangku; kartu produk DOM asli sejajar meja |
 | 0,66–0,74 | Transisi | Dua meja meluncur di rel, kamera naik 14° → 38° → 64° |
 | 0,74–0,86 | Bandingkan | Dua laptop parametris + tabel skala sejajar DOM |

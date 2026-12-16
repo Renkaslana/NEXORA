@@ -20,7 +20,7 @@ Pekerjaan:
 ## M1A: Aset & frame hero (titik keputusan visual · ± 2–3 hari)
 - Pilih dan periksa model bodi. Pisahkan `bottom_cover` dan pivot engsel (Blender). Jalankan pipeline `gltf-transform`.
 - Komponen internal kode + tekstur. Material §3.3. HDRI.
-- Render **frame hero diam** (kamera p 0) dan **frame tumpukan bongkar diam** (p 0,34) dengan kualitas final, di desktop dan HP.
+- Render **frame hero diam** (kamera p 0) dan **frame ukur diam** (p 0,34) dengan kualitas final, di desktop dan HP. Frame bongkar sempat dibuat lalu diganti (16 Des 2026).
 
 **Selesai bila:** Fahren menyetujui kedua frame. Tanpa itu, animasi tidak dibangun.
 
@@ -31,7 +31,7 @@ Pekerjaan:
 **Selesai bila:** kamera berjalan mulus p 0 → 1 dengan placeholder, ≥ 55 fps desktop.
 
 ## M1C: Adegan 1–3 (± 3 hari)
-Hero (drag meja, readout), balik dalam busur, urutan bongkar, readout komponen + tombol DOM setara, pil profil + skala.
+Hero (drag meja, readout), putar ke meja ukur, empat garis ukur + readout + tombol DOM setara, pil profil + skala (tik kebutuhan di garis ukur 3D, layar `CanvasTexture`).
 
 **Selesai bila:** adegan 1–3 sesuai blueprint, ≥ 40 fps di HP menengah nyata, reduced motion menampilkan semua konten.
 

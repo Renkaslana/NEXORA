@@ -88,7 +88,56 @@ def screen_budget(w: int = 2560, h: int = 1600) -> Image.Image:
     return img
 
 
+def screen_ram(w: int = 2560, h: int = 1600) -> Image.Image:
+    """Adegan 2: RAM dijelaskan lewat aplikasi harian, bukan lewat komponen. Angka contoh."""
+    img = Image.new("RGB", (w, h), ALU)
+    d = ImageDraw.Draw(img)
+    s = w / 1280
+
+    def S(v: float) -> int:
+        return round(v * s)
+
+    d.text((S(48), S(36)), "SPECO", font=geist(S(20), 700), fill=INK)
+    d.text((S(1232), S(38)), "Contoh hari Mahasiswa", font=geist(S(15), 500), fill=SOFT, anchor="ra")
+    d.text((S(48), S(110)), "Yang jalan bersamaan", font=geist(S(52), 700), fill=INK)
+    d.text((S(52), S(186)), "RAM 16 GB, terpakai 10,6 GB. Sisa cukup untuk tab tambahan.", font=geist(S(22), 400), fill=SOFT)
+    apps = [("Chrome · 30 tab", 4.6), ("Sistem", 3.2), ("Zoom", 1.8), ("Word", 0.6), ("Spotify", 0.4)]
+    x0, x1 = S(48), S(1232)
+    y = S(268)
+    total = 16.0
+    # bilah bertumpuk
+    d.rounded_rectangle((x0, y, x1, y + S(40)), radius=S(8), fill=DEEP)
+    cx = x0
+    shades = [INK, (64, 66, 70), (110, 113, 118), (150, 153, 158), (180, 183, 187)]
+    for (name, gb), col in zip(apps, shades):
+        wv = (x1 - x0) * gb / total
+        d.rectangle((cx, y, cx + wv - S(3), y + S(40)), fill=col)
+        cx += wv
+    used_x = cx
+    d.line((used_x, y - S(14), used_x, y + S(54)), fill=POINTER, width=S(4))
+    d.text((used_x + S(10), y - S(20)), "10,6 GB", font=mono(S(18), 500), fill=INK)
+    d.text((x1, y + S(56)), "16 GB", font=mono(S(18), 500), fill=SOFT, anchor="ra")
+    # daftar
+    ly = S(380)
+    for (name, gb), col in zip(apps, shades):
+        d.rounded_rectangle((x0, ly + S(8), x0 + S(22), ly + S(30)), radius=S(4), fill=col)
+        d.text((x0 + S(40), ly + S(19)), name, font=geist(S(26), 500), fill=INK, anchor="lm")
+        d.text((S(720), ly + S(19)), f"{gb:.1f} GB".replace(".", ","), font=mono(S(24), 500), fill=INK, anchor="rm")
+        d.line((x0, ly + S(54), S(720), ly + S(54)), fill=DEEP, width=S(2))
+        ly += S(70)
+    # panel kanan
+    d.rounded_rectangle((S(800), S(380), S(1232), S(720)), radius=S(16), fill=(255, 255, 255))
+    d.text((S(832), S(412)), "Kebutuhan minimum harimu", font=geist(S(20), 500), fill=SOFT)
+    d.text((S(832), S(448)), "16 GB", font=mono(S(64), 500), fill=INK)
+    d.text((S(832), S(548)), "8 GB akan penuh saat Zoom", font=geist(S(20), 400), fill=SOFT)
+    d.text((S(832), S(578)), "dan 30 tab berjalan bersama.", font=geist(S(20), 400), fill=SOFT)
+    d.rounded_rectangle((S(832), S(640), S(1000), S(688)), radius=S(24), fill=INK)
+    d.text((S(916), S(664)), "Cocok", font=geist(S(20), 600), fill=(255, 255, 255), anchor="mm")
+    return img
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     screen_budget().save(OUT / "screen-budget.png", optimize=True)
+    screen_ram().save(OUT / "screen-ram.png", optimize=True)
     print("ok", OUT / "screen-budget.png")

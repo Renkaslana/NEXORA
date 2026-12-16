@@ -542,6 +542,8 @@ def set_camera(cam, pos3, target3, fov_v):
 
 
 def pose_hero(laptop, lid, cover, internals):
+    if "screen" in bpy.data.materials:
+        set_screen("screen-budget.png")
     laptop.location = (0, 0, PLATE_H)
     laptop.rotation_euler = (0, 0, math.radians(-18))
     lid.rotation_euler = (math.radians(-104), 0, 0)
@@ -550,6 +552,19 @@ def pose_hero(laptop, lid, cover, internals):
         o["rest"] = tuple(o.location) if "rest" not in o else o["rest"]
         o.location = Vector(o["rest"])
         o.rotation_euler = (0, 0, 0)
+
+
+def pose_measure(laptop, lid, cover, internals):
+    """Adegan 2 (p 0,34): laptop utuh, meja putar memutar sisi kiri (port) ke kamera."""
+    pose_hero(laptop, lid, cover, internals)
+    laptop.rotation_euler = (0, 0, math.radians(10))
+    set_screen("screen-ram.png")
+
+
+def set_screen(name):
+    m = bpy.data.materials["screen"]
+    tex = next(n for n in m.node_tree.nodes if n.type == "TEX_IMAGE")
+    tex.image = bpy.data.images.load(str(TEX / name), check_existing=True)
 
 
 def pose_teardown(laptop, lid, cover, internals):
@@ -581,6 +596,8 @@ def pose_teardown(laptop, lid, cover, internals):
 CAMERAS = {
     ("hero", "desktop"): ((0.40, 0.32, 1.30), (-0.03, 0.17, 0), 20, (16, 9)),
     ("hero", "mobile"): ((0.10, 0.46, 1.60), (0.0, 0.17, 0), 30, (9, 19.5)),
+    ("measure", "desktop"): ((-0.52, 0.34, 1.00), (-0.12, 0.10, 0.0), 22, (16, 9)),
+    ("measure", "mobile"): ((-0.40, 0.48, 1.74), (0.0, 0.15, 0.0), 30, (9, 19.5)),
     ("teardown", "desktop"): ((-0.46, 1.02, 0.80), (-0.01, 0.07, -0.11), 22, (16, 9)),
     ("teardown", "mobile"): ((-0.10, 1.40, 0.70), (0.0, 0.07, -0.10), 30, (9, 19.5)),
 }
@@ -660,7 +677,7 @@ def main():
 
     pose_hero(laptop, lid, cover, internals)
     for frame in FRAMES:
-        (pose_hero if frame == "hero" else pose_teardown)(laptop, lid, cover, internals)
+        {"hero": pose_hero, "measure": pose_measure, "teardown": pose_teardown}[frame](laptop, lid, cover, internals)
         bpy.context.view_layer.update()
         for device in DEVICES:
             render(frame, device, cam)

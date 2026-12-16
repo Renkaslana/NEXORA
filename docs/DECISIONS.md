@@ -65,6 +65,10 @@ Urutan section: hero → "Satu budget. Banyak kemungkinan." → Cara Kerja → p
   foto, jadi paralaks/miring kursor diterapkan ke lapisan foto (`final-cta-scene.tsx`).
 - `Reveal` varian clip memberi masker `pb-4 -mb-4` agar ekor huruf judul tidak terpotong. Elemen yang diamati
   `useInView` harus di luar elemen ber-clip-path/scale nol (IntersectionObserver tidak mendeteksinya).
+- **Redesign "Bangku Uji" (branch `redesign/cinematic`), 16 Des 2026:** Adegan 2 landing memakai laptop **utuh**
+  yang diukur terhadap hari pengguna (RAM lewat layar, baterai, bobot & tebal, port), bukan bongkar komponen.
+  Alasan Fahren: versi bongkar terbaca seperti jasa servis, padahal SPECO adalah alat bantu keputusan untuk orang
+  awam. Readout selalu "spek → artinya untuk harimu". Spek lengkap di `docs/redesign/PRODUCTION_BLUEPRINT.md` §4.
 
 ## Wizard `/rekomendasi/[step]` (PRD §15)
 

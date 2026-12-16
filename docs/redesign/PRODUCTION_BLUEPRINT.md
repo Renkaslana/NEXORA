@@ -11,7 +11,7 @@ Turunan dari `CREATIVE_DIRECTION.md` v2. Dokumen ini adalah acuan produksi untuk
 | Bagian | v1 | v2 (blueprint ini) |
 | --- | --- | --- |
 | Hero | Headline di belakang laptop, tertutup sebagian | **Tiga lapis ruang**: dinding = tipografi, meja putar = objek, lantai = data. Tidak ada huruf yang tertutup. |
-| Exploded view | Komponen "keluar dari bodi" ke kolom kanan | **Bongkar dari bawah**, seperti teknisi sungguhan: laptop berbalik, tutup bawah diangkat, lalu komponen naik sepanjang arah lepas aslinya dan berhenti dalam tumpukan aksonometrik yang rapi |
+| Adegan 2 | Komponen "keluar dari bodi" ke kolom kanan | **Laptop tetap utuh dan diukur terhadap harimu** (keputusan 16 Des 2026, lihat §4 Adegan 2). Versi bongkar sempat dirender di M1A, lalu dibatalkan karena terbaca seperti jasa servis, bukan alat bantu keputusan |
 | Katalog | Laptop 3D di setiap meja | **Hibrida**: bangku dan meja 3D, produk berupa foto asli di kartu DOM yang menempel di tepi bangku. Hanya satu model 3D (laptop "uji") |
 | Bandingkan | Kamera langsung tampak atas 90°, laptop menjadi rata | Elevasi bertahap 14° → 38° → 64°. Dua laptop uji parametris (ukuran layar & bobot asli). Spek dibaca dari tabel DOM |
 | Ajakan | Bangku "menipis" jadi slider | **Rel ukur** di tepi bangku sejajar piksel demi piksel dengan slider DOM. Meja putar menyusut menjadi jempol slider di nilai budget aktif, lalu diserahkan ke komponen `Slider` asli yang menulis ke store |
@@ -67,6 +67,8 @@ Model laptop biasa **tidak cukup**. Model harus punya hierarki node berikut, dan
 | `hinge_L`, `hinge_R` | GLB | Ikut `lid` | Silinder bevel | 1k |
 | `bottom_cover` | GLB/Blender | **Ya**, angkat lalu geser | Kaki karet, ventilasi, sekrup | 3k |
 | `ports` | GLB | Tidak | USB-C, USB-A, HDMI, jack | 1k |
+
+> **Status 16 Des 2026:** komponen internal **tidak tampil** di scroll utama (Adegan 2 diganti menjadi "Diukur terhadap harimu"). Node-nya tetap ada di GLB karena murah (±0,2 MB) dan bisa dipakai nanti. Kalau tetap tidak dipakai sampai M7, node ini dibuang dari GLB. Tabel dan aturan di bawah disimpan sebagai arsip.
 
 **Komponen internal** (terlihat setelah tutup bawah diangkat). Semua dibuat sebagai geometri sederhana dengan proporsi asli dan tekstur PBR. Bentuk komponen asli memang pelat dan balok; realismenya datang dari tekstur dan ukuran yang benar, bukan dari jumlah poligon.
 
@@ -159,42 +161,47 @@ Panjang scroll desktop: **1000 svh** (HP 1100 svh). Label `p` menunjukkan progre
 | HP | Headline 2 baris (13vw) di atas. Laptop di tengah 84% lebar. Kalimat & tombol di zona jempol bawah. Readout disembunyikan, diganti satu baris spek di bawah judul. Kamera (0, 0,36, 1,45), fov 26° |
 | Performa | Canvas dimuat setelah konten pertama (`dynamic`, `ssr:false`). Sebelum siap, render statis WebP adegan ini (≤ 60 KB) di posisi yang sama, jadi tidak ada pergeseran |
 
-### Transisi 1 → 2 · p 0,10–0,16: "Dibalik di meja ukur"
+### Transisi 1 → 2 · p 0,10–0,16: "Diputar ke meja ukur"
 
-1. Tutup laptop menutup 104° → 0° (p 0,10–0,12).
-2. Laptop terangkat 0,05 m lalu berguling 180° di sumbu X (p 0,12–0,15), sehingga bagian bawahnya menghadap kamera. Gerak ini meniru tangan teknisi yang membalik laptop: busur, bukan putaran di tempat.
-3. Kamera naik ke elevasi 48° dan mendekat (p 0,10–0,16).
+Tidak ada potongan dan tidak ada objek baru. Laptop yang sama tetap di meja putar yang sama.
+
+1. Meja putar berputar dari yaw −18° ke +10° (p 0,10–0,16), sehingga sisi kiri (port) dan layar sama-sama menghadap kamera. Tutup tetap 104°.
+2. Kamera bergeser ke kiri dan sedikit mendekat, mengikuti jalur Catmull-Rom yang sama dengan seluruh landing.
+3. Layar berganti dari langkah budget ke "Yang jalan bersamaan" (cross-fade 400 ms antar dua tekstur di shader layar).
 4. DOM: headline hero keluar ke atas, judul adegan 2 masuk dari bawah dengan offset 30%.
 
-### Adegan 2: Bongkar & ukur · p 0,16–0,34
+### Adegan 2: Diukur terhadap harimu · p 0,16–0,34
+
+Inti adegan: laptop **tidak dibongkar**. Setiap spek dijelaskan dengan bahasa hari pengguna, menempel pada bagian laptop yang benar. Frame acuan: `docs/redesign/m1a/measure-desktop.jpg` dan `measure-mobile.jpg`.
 
 | Aspek | Spesifikasi |
 | --- | --- |
-| Aset | Laptop uji dengan semua node internal |
-| Kamera | Dari (0,30, 0,52, 0,46) → target (0, 0,02, 0). Bergeser perlahan ke (−0,22, 0,58, 0,40) selama bongkar. fov 22° |
-| Cahaya | Key light sama. Layar mati. Tambah lampu area kecil di atas (0, 1, 0) 0,6 agar bagian dalam terang tanpa bayangan pekat |
-| Urutan (p lokal 0–1) | 0,00–0,15 empat sekrup naik 0,01 m dan hilang (scale→0) · 0,10–0,30 `bottom_cover` terangkat 0,08 m dan bergeser −0,12 m di x · 0,30–0,45 `cooling` naik 0,06 m, kipas berputar · 0,45–0,62 `ram_0`, `ram_1` diungkit 25° lalu ditarik · 0,62–0,75 `ssd` diungkit lalu ditarik · 0,75–0,88 `battery` naik 0,03 m · 0,88–1,00 diam, tumpukan lengkap |
-| DOM | Judul "Setiap komponen diukur terhadap harimu." di kiri atas. Saat setiap komponen berhenti, muncul **satu** readout untuk komponen itu (titik oranye di komponen + label + angka mono, misalnya "RAM 16 GB · 2 slot, bisa ditambah"). Readout sebelumnya meredup ke 40% opacity. Maksimum 3 readout penuh pada satu waktu |
-| Interaksi | Ketuk/klik komponen (raycast) → readout itu ditonjolkan + penjelasan 1 kalimat di panel bawah. Keyboard: daftar komponen sebagai tombol DOM yang setara |
-| HP | Kamera lebih tinggi (elevasi 62°). Tumpukan dilihat hampir dari atas, readout berupa satu kartu bawah yang berganti per komponen |
-| Performa | Node internal dimuat bersama GLB (satu permintaan). Bayangan realtime hanya untuk key light, 1024 di mode low. Kipas berhenti saat p di luar adegan 2 |
+| Aset | Laptop uji utuh (tanpa node internal), meja putar, cove. Tekstur layar kedua `screen-ram` (atau `CanvasTexture` dari data profil, lihat Adegan 3) |
+| Kamera | Dari (−0,24, 0,34, 1,12) → target (−0,08, 0,10, 0) di p 0,16, bergeser perlahan ke (−0,52, 0,34, 1,00) → target (−0,12, 0,10, 0) di p 0,34. Elevasi ±13°. fov 22° |
+| Cahaya | Sama dengan hero. Layar tetap menyala |
+| Urutan (p lokal 0–1) | Empat ukuran muncul bergantian. Setiap ukuran = garis ukur tipis 3D (baja `#9a9ea5`, ujung bertik) + titik oranye + readout DOM. 0,00–0,25 **RAM lewat layar**: bilah pemakaian di layar terisi sampai 10,6 / 16 GB · 0,25–0,50 **Baterai**: garis ukur di tepi depan bodi terisi dari 0 ke jam baterai, dengan tik oranye di jam kebutuhan · 0,50–0,75 **Bobot & tebal**: jangka sorong di sisi bodi (17 mm) + angka bobot · 0,75–1,00 **Port**: titik oranye pada setiap port sisi kiri |
+| Bahasa readout | Selalu "spek → artinya untuk harimu". Contoh: "16 GB · Zoom + 30 tab + Word sekaligus" · "±9 jam · harimu 7 jam di kampus" · "1,24 kg · 17 mm, muat di tas kuliah" · "USB-C, 2 USB-A · proyektor kelas tanpa adaptor". Angka contoh ditandai sebagai contoh |
+| DOM | Judul "Setiap spek diukur terhadap harimu." di kiri atas. Readout aktif penuh, readout sebelumnya meredup ke 40%. Maksimum 3 readout penuh pada satu waktu |
+| Interaksi | Ketuk/klik bagian laptop (raycast) atau readout → readout itu ditonjolkan + penjelasan 1 kalimat di panel bawah. Keyboard: daftar ukuran sebagai tombol DOM yang setara |
+| HP | Kamera (−0,40, 0,48, 1,74) → target (0, 0,15, 0), fov 30°. Laptop di tengah, readout berupa satu kartu bawah yang berganti per ukuran |
+| Performa | Garis ukur = `Line` drei (beberapa ratus verteks). Tidak ada aset tambahan selain satu tekstur layar ≤ 150 KB |
 
 ### Adegan 3: Profil · p 0,34–0,44 (dipin, interaktif)
 
 | Aspek | Spesifikasi |
 | --- | --- |
 | Kamera | Diam di posisi akhir adegan 2 |
-| Objek | Tumpukan tetap. Skala ukur ditampilkan **di DOM** (crisp), sejajar dengan komponen |
+| Objek | Laptop utuh. Garis ukur adegan 2 tetap tampil. Ganti profil → tik kebutuhan (oranye) di setiap garis ukur bergeser, dan layar menampilkan aplikasi harian profil itu (`CanvasTexture` digambar dari `getLandingProfiles()`) |
 | DOM | 6 pil profil (Pelajar, Mahasiswa, Kantor, Kreator, Gamer, Keluarga) + 4 baris skala (RAM, GPU, Penyimpanan, Baterai). Setiap baris berisi jarum kebutuhan (oranye) dan nilai laptop uji (hitam) |
-| Gerak | Ganti profil → jarum pegas 500 ms. Komponen 3D yang relevan terangkat 0,01 m dan berkilau lewat perubahan roughness. Tidak ada glow |
+| Gerak | Ganti profil → jarum pegas 500 ms, tik oranye di garis ukur 3D ikut bergeser dengan pegas yang sama. Tidak ada glow |
 | Data | `getLandingProfiles()` (fungsi baru di `lib/api.ts`). Isinya kebutuhan minimum per profil, dengan sumber yang sama dengan Profil Kebutuhan. Bobot profil non-mahasiswa masih menunggu Affif; sementara dipakai nilai contoh yang ditandai |
 | Interaksi | Pil = `radiogroup` (←/→). Scroll tetap berjalan, tidak dikunci |
 | HP | Pil menjadi baris geser horizontal. Skala ditumpuk di bawah |
 
-### Transisi 3 → 4 · p 0,44–0,52: "Dirakit, lalu mundur"
+### Transisi 3 → 4 · p 0,44–0,52: "Mundur ke bangku"
 
-1. Komponen kembali ke tempatnya dengan urutan terbalik, 2× lebih cepat. Tutup bawah terpasang, laptop berguling kembali, tutup terbuka 104° (p 0,44–0,49).
-2. Kamera mundur dan naik sedikit: (0,42, 0,30, 1,18) → (1,6, 0,55, 2,9), target ke (0,6, 0, 0) (p 0,46–0,52).
+1. Garis ukur dan readout memudar (p 0,44–0,46). Meja putar kembali ke yaw −18°, layar kembali ke langkah budget (p 0,44–0,49). Tidak ada perakitan, jadi transisi ini lebih pendek dan lebih ringan dari versi bongkar.
+2. Kamera mundur dan naik sedikit: (−0,52, 0,34, 1,00) → (1,6, 0,55, 2,9), target ke (0,6, 0, 0) (p 0,46–0,52).
 3. Bangku dan meja P1…P4 **sudah ada sejak awal** di luar bingkai (bukan muncul tiba-tiba). Saat kamera mundur, P0 terlihat sebagai bagian dari bangku panjang. Bangku di-*lazy load* pada p 0,30 tanpa mengubah tampilan.
 
 ### Adegan 4: Showroom · p 0,52–0,66
@@ -264,11 +271,11 @@ Ini satu-satunya transisi yang menyerahkan elemen 3D ke komponen UI yang berfung
 
 | p | Posisi kamera | Target | Elevasi | fov | Catatan |
 | --- | --- | --- | --- | --- | --- |
-| 0,00 | (0,42, 0,30, 1,18) | (0,06, 0,11, 0) | 14° | 20 | Hero |
+| 0,00 | (0,40, 0,32, 1,30) | (−0,03, 0,17, 0) | 7° | 20 | Hero (nilai M1A) |
 | 0,10 | (0,38, 0,34, 1,05) | (0,05, 0,10, 0) | 17° | 20 | Hero selesai, dolly kecil |
-| 0,16 | (0,30, 0,52, 0,46) | (0, 0,02, 0) | 48° | 22 | Laptop terbalik |
-| 0,34 | (−0,22, 0,58, 0,40) | (0, 0,03, 0) | 55° | 22 | Tumpukan lengkap |
-| 0,44 | sama | sama | 55° | 22 | Profil (diam) |
+| 0,16 | (−0,24, 0,34, 1,12) | (−0,08, 0,10, 0) | 12° | 22 | Meja putar di +10° |
+| 0,34 | (−0,52, 0,34, 1,00) | (−0,12, 0,10, 0) | 13° | 22 | Empat ukuran lengkap |
+| 0,44 | sama | sama | 13° | 22 | Profil (diam) |
 | 0,52 | (1,6, 0,55, 2,9) | (0,6, 0, 0) | 11° | 24 | Showroom terbuka |
 | 0,66 | (3,4, 0,62, 2,9) | (2,4, 0, 0) | 12° | 24 | Ujung bangku |
 | 0,70 | (0, 1,10, 1,6) | (0, 0, 0,05) | 38° | 24 | Naik bertahap |
@@ -287,12 +294,12 @@ Ini satu-satunya transisi yang menyerahkan elemen 3D ke komponen UI yang berfung
 
 ```
 p    0     .10  .16          .34   .44   .52        .66   .74         .86      .95  1
-     │ Hero │1→2│  Bongkar    │Profil│3→4 │ Showroom  │4→5 │ Bandingkan │  5→6   │CTA│
+     │ Hero │1→2│  Ukur       │Profil│3→4 │ Showroom  │4→5 │ Bandingkan │  5→6   │CTA│
 DOM  ██judul    ██judul2+readout ██pil+skala ██kartu       ██tabel        ██slider
-3D   putar idle  balik, bongkar   diam   rakit, mundur  truck  naik     angkat  serah
+3D   putar idle  putar, garis ukur diam  mundur         truck  naik     angkat  serah
 ```
 
-- Satu `ScrollTrigger` dengan `pin: true` pada kontainer 1000 svh dan `scrub: 0.8`. Label: `hero`, `bongkar`, `profil`, `showroom`, `bandingkan`, `ajakan`.
+- Satu `ScrollTrigger` dengan `pin: true` pada kontainer 1000 svh dan `scrub: 0.8`. Label: `hero`, `ukur`, `profil`, `showroom`, `bandingkan`, `ajakan`.
 - Navigasi "Lewati ke budget" (tautan di header) melompat ke label `ajakan` dengan `scrollTo`. Pengguna tidak dipaksa menonton.
 - Snap lembut ke label adegan hanya bila pengguna berhenti > 400 ms (`snap: { snapTo: "labelsDirectional", delay: 0.4 }`), dan dimatikan saat reduced motion.
 
