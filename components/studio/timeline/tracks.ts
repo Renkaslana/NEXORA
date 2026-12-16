@@ -30,6 +30,8 @@ export interface Timeline {
   hover: ScalarKeys
   /** Urai vertikal section 02: 0 = utuh, 1 = keempat lapisan terpisah penuh. */
   explode: ScalarKeys
+  /** Section 03: 0 = satu pedestal, 1 = dua pedestal samping sudah meluncur keluar dan laptopnya mendarat. */
+  split: ScalarKeys
 }
 
 export const sineInOut = (t: number) => -(Math.cos(Math.PI * t) - 1) / 2

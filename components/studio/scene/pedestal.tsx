@@ -56,7 +56,16 @@ function brushedRoughness() {
   return t
 }
 
-export function Pedestal({ children }: { children?: React.ReactNode }) {
+export function Pedestal({
+  children,
+  groupRef,
+  pointer = true,
+}: {
+  children?: React.ReactNode
+  groupRef?: React.Ref<Object3D>
+  /** Tik oranye hanya di pedestal utama. */
+  pointer?: boolean
+}) {
   const ticks = useRef<InstancedMesh>(null)
   const geometry = useMemo(() => new LatheGeometry(PROFILE.map(([r, y]) => new Vector2(r, y)), 128), [])
   const roughness = useMemo(() => brushedRoughness(), [])
@@ -83,7 +92,7 @@ export function Pedestal({ children }: { children?: React.ReactNode }) {
   }, [])
 
   return (
-    <group>
+    <group ref={groupRef}>
       <mesh geometry={geometry} castShadow receiveShadow>
         <meshPhysicalMaterial
           color="#d1d3d2"
@@ -97,10 +106,12 @@ export function Pedestal({ children }: { children?: React.ReactNode }) {
         <meshStandardMaterial color="#6f767a" roughness={0.5} />
       </instancedMesh>
       {/* Satu tik oranye menghadap depan: penunjuk yang nanti menjadi jarum instrumen anggaran (section 05). */}
-      <mesh position={[0, PEDESTAL_TOP + 0.0003, PEDESTAL_TOP_RADIUS - 0.02]}>
-        <boxGeometry args={[0.0018, 0.0006, 0.02]} />
-        <meshStandardMaterial color="#ff6a1a" roughness={0.4} />
-      </mesh>
+      {pointer ? (
+        <mesh position={[0, PEDESTAL_TOP + 0.0003, PEDESTAL_TOP_RADIUS - 0.02]}>
+          <boxGeometry args={[0.0018, 0.0006, 0.02]} />
+          <meshStandardMaterial color="#ff6a1a" roughness={0.4} />
+        </mesh>
+      ) : null}
       {children}
     </group>
   )

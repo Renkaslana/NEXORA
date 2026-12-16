@@ -7,6 +7,7 @@ import { onClock, studioClock } from "./clock"
 import type { StudioQuality } from "./quality"
 import { StudioEnvironment } from "./scene/environment"
 import { Pedestal, PEDESTAL_TOP } from "./scene/pedestal"
+import { Showroom } from "./scene/showroom"
 import { TestLaptop } from "./scene/test-laptop"
 import { CameraRig } from "./timeline/camera-rig"
 import { evalScalar, type Timeline } from "./timeline/tracks"
@@ -99,12 +100,14 @@ export interface StudioCanvasProps {
   timeline: Timeline
   quality: Exclude<StudioQuality, "static">
   onReady?: () => void
+  /** Skala laptop samping section 03 (ukuran layar asli / 14″), kiri lalu kanan. */
+  sides?: readonly [number, number]
   /** Frame per detik yang benar-benar dirender; null saat diam. Untuk HUD QA. */
   onFps?: (fps: number | null) => void
 }
 
 /** Satu Canvas untuk seluruh landing (TECHNICAL_IMPLEMENTATION §4). Dimuat dinamis tanpa SSR. */
-export default function StudioCanvas({ timeline, quality, onReady, onFps }: StudioCanvasProps) {
+export default function StudioCanvas({ timeline, quality, sides = [1, 1], onReady, onFps }: StudioCanvasProps) {
   // Mode static tidak sampai ke sini (tanpa Canvas), jadi reduced motion sudah tersaring di detectQuality.
   const idle = quality === "high"
   return (
@@ -123,6 +126,7 @@ export default function StudioCanvas({ timeline, quality, onReady, onFps }: Stud
       <Pedestal />
       <Suspense fallback={null}>
         <FloatingLaptop timeline={timeline} idle={idle} onReady={onReady} />
+        <Showroom timeline={timeline} sides={[{ scale: sides[0] }, { scale: sides[1] }]} />
       </Suspense>
       <FrameProbe onFps={onFps} />
     </Canvas>

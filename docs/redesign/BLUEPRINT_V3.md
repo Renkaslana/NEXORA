@@ -163,4 +163,12 @@ Belum:
 - Garis penunjuk dari baris kebutuhan ke lapisannya (perlu proyeksi titik 3D ke layar).
 - Layar section 02 masih tekstur "Yang jalan bersamaan" tetap (16 GB), belum mengikuti profil.
 - Komponen internal masih sederhana; dari dekat papan terlihat polos.
-- Section 03–06: hanya teks dan kamera sementara.
+- Section 04–06: hanya teks dan kamera sementara.
+
+Section 03 (sudah): track `split` (p 0,37–0,45). Dua pedestal samping (skala 0,86, x ±0,6, z −0,18) meluncur
+keluar dari dalam pedestal utama; laptop pembanding (layar mati, skala = ukuran layar asli / 14″, dibatasi
+0,8–1,25) turun dari atas bingkai lalu mendarat, jadi tidak ada laptop yang menembus logam
+(`components/studio/scene/showroom.tsx`). Tiga kartu DOM di bawah, sejajar dengan pedestal: foto, nama,
+spek, harga katalog, dan "memenuhi n/4 kebutuhan" dari `getShowroomPicks(profil, 3)`; kartu tengah = paling
+banyak memenuhi kebutuhan, ditandai cincin oranye. Label "Contoh untuk profil … · dari katalog, belum dari
+jawabanmu". Profil mengikuti pilihan di section 02.

@@ -10,7 +10,9 @@ import { type StudioQuality, useStudioQuality } from "@/components/studio/qualit
 import { desktopTimeline } from "@/components/studio/timeline/keyframes.desktop"
 import { mobileTimeline } from "@/components/studio/timeline/keyframes.mobile"
 import { useMasterTimeline } from "@/components/studio/timeline/use-master-timeline"
-import { getLandingProfiles, type LandingProfile, type LandingProfileId } from "@/lib/api"
+import { LaptopRender } from "@/components/ui/laptop-render"
+import { getLandingProfiles, getShowroomPicks, type LandingProfile, type LandingProfileId, type ShowroomPick } from "@/lib/api"
+import { formatRupiah } from "@/lib/format"
 
 const StudioCanvas = dynamic(() => import("@/components/studio/studio-canvas"), { ssr: false })
 
@@ -170,6 +172,60 @@ function NeedsList({ profileId }: { profileId: LandingProfileId }) {
   )
 }
 
+/** Urutan di bangku: kiri, tengah (paling banyak memenuhi kebutuhan), kanan. */
+function benchOrder(profileId: LandingProfileId): ShowroomPick[] {
+  const [best, second, third] = getShowroomPicks(profileId, 3)
+  return [second, best, third].filter(Boolean)
+}
+
+/** Skala laptop uji samping dari ukuran layar asli (laptop uji = 14″). */
+function sideScales(picks: ShowroomPick[]): [number, number] {
+  const s = (p?: ShowroomPick) => Math.min(1.25, Math.max(0.8, (p?.screenInch ?? 14) / 14))
+  return [s(picks[0]), s(picks[2])]
+}
+
+function ShowroomCards({ profileId }: { profileId: LandingProfileId }) {
+  const profile = PROFILES.find((p) => p.id === profileId) ?? PROFILES[0]
+  const picks = benchOrder(profileId)
+  return (
+    <div className="pointer-events-auto absolute inset-x-5 bottom-[6svh] md:inset-x-[5.5vw] md:bottom-[7svh]">
+      <p className="mb-3 font-lab-mono text-xs text-lab-soft">
+        Contoh untuk profil {profile.label} · dari katalog, belum dari jawabanmu
+      </p>
+      <ul className="-mx-5 flex snap-x gap-3 overflow-x-auto px-5 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0">
+        {picks.map((pick, i) => {
+          const center = i === 1
+          return (
+            <li key={pick.slug} className="w-[78vw] shrink-0 snap-center md:w-auto">
+              <Link
+                href={`/laptop/${pick.slug}`}
+                className={`group flex items-center gap-4 rounded-2xl bg-plate p-3 pr-4 transition-transform duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pointer motion-reduce:transition-none ${center ? "ring-2 ring-pointer" : "ring-1 ring-lab-ink/10"}`}
+              >
+                <LaptopRender
+                  image={pick.image}
+                  customSrc={pick.imageUrl?.startsWith("http") ? pick.imageUrl : undefined}
+                  sizes="96px"
+                  className="h-16 w-24 shrink-0 overflow-hidden rounded-lg"
+                />
+                <div className="min-w-0">
+                  <p className="truncate text-[15px] font-semibold group-hover:underline">{pick.name}</p>
+                  <p className="truncate text-xs text-lab-soft">{pick.specs.join(" · ")}</p>
+                  <p className="mt-1 flex items-baseline gap-2">
+                    <span className="font-lab-mono text-sm tabular-nums">{formatRupiah(pick.priceIdr)}</span>
+                    <span className="text-xs text-lab-soft">
+                      memenuhi {pick.needsMet}/{pick.needsTotal} kebutuhan
+                    </span>
+                  </p>
+                </div>
+              </Link>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
 function LiveStudio({ quality, isMobile }: { quality: Exclude<StudioQuality, "static">; isMobile: boolean }) {
   const container = useRef<HTMLDivElement>(null)
   const fps = useRef<HTMLSpanElement>(null)
@@ -179,6 +235,7 @@ function LiveStudio({ quality, isMobile }: { quality: Exclude<StudioQuality, "st
   const [profileId, setProfileId] = useState<LandingProfileId>("mahasiswa")
   const { scrollToScene } = useMasterTimeline(container, { enabled: true })
   const timeline = isMobile ? mobileTimeline : desktopTimeline
+  const sides = sideScales(benchOrder(profileId))
 
   useEffect(
     () =>
@@ -245,7 +302,7 @@ function LiveStudio({ quality, isMobile }: { quality: Exclude<StudioQuality, "st
             className="object-cover"
           />
           <div className={`absolute inset-0 transition-opacity duration-700 ${ready ? "opacity-100" : "opacity-0"}`}>
-            <StudioCanvas timeline={timeline} quality={quality} onReady={onReady} onFps={onFps} />
+            <StudioCanvas timeline={timeline} quality={quality} sides={sides} onReady={onReady} onFps={onFps} />
           </div>
 
           {SCENES.map((s, i) => (
@@ -270,6 +327,7 @@ function LiveStudio({ quality, isMobile }: { quality: Exclude<StudioQuality, "st
                 </div>
               )}
               {s.id === "kebutuhan" ? <NeedsList profileId={profileId} /> : null}
+              {s.id === "rekomendasi" ? <ShowroomCards profileId={profileId} /> : null}
             </section>
           ))}
 
@@ -334,6 +392,7 @@ function StaticStudio({ isMobile }: { isMobile: boolean }) {
             )}
           </div>
           {s.id === "kebutuhan" ? <NeedsList profileId={profileId} /> : null}
+          {s.id === "rekomendasi" ? <ShowroomCards profileId={profileId} /> : null}
         </section>
       ))}
     </>
