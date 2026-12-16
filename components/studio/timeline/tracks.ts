@@ -38,6 +38,9 @@ export interface Timeline {
   dial: ScalarKeys
   /** Section 06: 0 = lantai, 1 = pedestal naik satu tingkat di atas alas baru (pedestal final). */
   rise: ScalarKeys
+  /** Rasio layar tempat keyframe kamera disetel. Layar lebih sempit: fov vertikal diperlebar agar lebar bingkai
+   * horizontal sama (laptop tidak terpotong dan tidak menabrak teks). */
+  designAspect: number
 }
 
 export const sineInOut = (t: number) => -(Math.cos(Math.PI * t) - 1) / 2

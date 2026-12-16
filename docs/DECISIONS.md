@@ -77,7 +77,9 @@ Urutan section: hero → "Satu budget. Banyak kemungkinan." → Cara Kerja → p
 - **Polish visual landing, 17 Des 2026** (keputusan Fahren, mendekati gambar referensi): (1) aksen oranye di objek
   3D berupa garis/cincin oranye **solid tanpa pendar** (tanpa bloom/halo; aturan no-glow tetap); (2) ruang menjadi
   **interior arsitektur** ala referensi (langit-langit melengkung, lengkung, kolom, lantai mengilap), dibuat di
-  Blender dan dipakai sebagai panorama + lantai sungguhan di web; (3) layar laptop di hero dan penutup memakai
+  geometri three.js sungguhan (bukan panorama, supaya paralaks benar) dan disalin persis ke skrip Blender untuk
+  render diam (`v3c-*.webp`, tahap 2); kabut atmosfer memudarkan ruang jauh; lis cahaya putih di gerbang dan
+  cincin langit-langit adalah lampu arsitektural, bukan glow; (3) layar laptop di hero dan penutup memakai
   **wallpaper abstrak gelap-oranye** orisinal; layar UI SPECO tetap di section 02 dan seterusnya.
 - **Studio menggantikan landing `/`, 17 Des 2026** (keputusan Fahren: "studio saja, ganti total"): `/` hanya
   berisi landing sinematik (`components/studio/studio-landing.tsx`) + footer. Landing lama

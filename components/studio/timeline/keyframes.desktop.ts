@@ -7,9 +7,10 @@ import type { Timeline } from "./tracks"
  * Pedestal dua tingkat setinggi PEDESTAL_TOP, laptop melayang `hover` meter di atasnya.
  */
 export const desktopTimeline: Timeline = {
+  designAspect: 1440 / 900,
   camera: [
-    { p: 0.0, position: [0.3, 0.4, 1.02], target: [-0.2, 0.19, 0], fov: 32, note: "Hero: laptop di kanan, teks di kiri" },
-    { p: 0.1, position: [0.27, 0.39, 0.96], target: [-0.18, 0.19, 0], fov: 32, note: "Hero selesai, dolly kecil" },
+    { p: 0.0, position: [0.32, 0.27, 1.04], target: [-0.2, 0.23, 0], fov: 34, note: "Hero: laptop di kanan, teks di kiri" },
+    { p: 0.1, position: [0.29, 0.28, 0.98], target: [-0.18, 0.23, 0], fov: 34, note: "Hero selesai, dolly kecil" },
     { p: 0.13, position: [0.12, 0.34, 0.92], target: [-0.04, 0.22, 0], fov: 28, note: "Mendekat ke layar" },
     { p: 0.18, position: [-0.1, 0.76, 1.6], target: [0.0, 0.26, 0], fov: 24, note: "Naik ke atas-depan, urai mulai" },
     { p: 0.3, position: [-0.1, 0.76, 1.6], target: [0.0, 0.26, 0], fov: 24, note: "Empat lapisan diam" },

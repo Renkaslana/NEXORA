@@ -219,3 +219,10 @@ lengkung studio tidak terlihat oleh sinar pantul (di web cubemap juga tanpa leng
 anti-silau. File baru `public/studio/v3b-*.webp` (nama baru supaya cache gambar Next tidak menyajikan versi lama);
 `v3-*.webp` lama, juga `hero-*.webp` dan `ukur-*.webp` dari M1A, sudah dihapus (17 Des 2026). Catatan: lapisan mainboard dan baterai di render tampak perak, berbeda dari
 web yang hijau gelap; sudah begitu sejak render v3 pertama.
+
+**Polish tahap 2 (17 Des 2026):** cincin langit-langit + lis cahaya, rusuk melengkung, lis cahaya di gerbang;
+kamera hero lebih rendah (fov 34) sehingga ruang terlihat; fov menyesuaikan layar yang lebih sempit dari rasio
+desain (`designAspect`) agar lebar bingkai tetap; instrumen anggaran mekanis (enam klem berbaut, rumah belakang,
+dua cincin oranye solid, jari-jari bubut). Skrip Blender kini membangun ruang yang sama (`build_architecture`),
+layar hero memakai wallpaper, render baru `public/studio/v3c-*.webp`. Model laptop tidak diubah: dimensinya
+sudah realistis (bodi 17 mm, tutup 6 mm).

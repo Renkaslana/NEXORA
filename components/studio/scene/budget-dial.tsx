@@ -9,6 +9,9 @@ import { DIAL_SCALE, DIAL_SWEEP, DIAL_Y, DIAL_Z } from "./dial-constants"
 import { PEDESTAL_TOP, PEDESTAL_TOP_RADIUS } from "./pedestal"
 
 const TICKS = 72
+const CLAMPS = 6
+const SPOKES = 36
+const ORANGE = "#ff6a1a"
 const smooth = (t: number) => t * t * (3 - 2 * t)
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 /** Fungsi modul: React Compiler melarang menulis ke ref milik prop langsung di dalam useFrame. */
@@ -37,6 +40,7 @@ export function BudgetDial({
   const tickRing = useRef<Object3D>(null)
   const midRing = useRef<Object3D>(null)
   const ticks = useRef<InstancedMesh>(null)
+  const spokes = useRef<InstancedMesh>(null)
   const tickGeometry = useMemo(() => new BoxGeometry(1, 1, 1), [])
   const target = useRef(value)
   const current = useRef(value)
@@ -60,6 +64,20 @@ export function BudgetDial({
       mesh.setMatrixAt(i, helper.matrix)
     }
     mesh.instanceMatrix.needsUpdate = true
+
+    // Jari-jari tipis di bidang terang: kesan permukaan bubut, kontras rendah.
+    const sp = spokes.current
+    if (sp) {
+      for (let i = 0; i < SPOKES; i++) {
+        const a = (i / SPOKES) * Math.PI * 2
+        helper.position.set(Math.cos(a) * 0.228, Math.sin(a) * 0.228, -0.0035)
+        helper.rotation.set(0, 0, a)
+        helper.scale.set(0.07, 0.0012, 0.0004)
+        helper.updateMatrix()
+        sp.setMatrixAt(i, helper.matrix)
+      }
+      sp.instanceMatrix.needsUpdate = true
+    }
   }, [])
 
   useFrame((state, delta) => {
@@ -112,6 +130,39 @@ export function BudgetDial({
           <torusGeometry args={[0.285, 0.011, 20, 160]} />
           <meshPhysicalMaterial color="#d1d3d2" metalness={1} roughness={0.28} />
         </mesh>
+        <instancedMesh ref={spokes} args={[tickGeometry, undefined, SPOKES]}>
+          <meshStandardMaterial color="#cfcfca" roughness={0.6} />
+        </instancedMesh>
+        {/* Rumah belakang: cincin tebal lebih gelap di belakang bingkai, memberi kedalaman mekanis. */}
+        <mesh position={[0, 0, -0.03]} castShadow>
+          <torusGeometry args={[0.288, 0.022, 20, 160]} />
+          <meshPhysicalMaterial color="#9ea4a7" metalness={1} roughness={0.35} />
+        </mesh>
+        {/* Dua cincin oranye solid (tanpa pendar): tepi piringan grafit dan tepi dalam bingkai. */}
+        <mesh position={[0, 0, -0.0015]}>
+          <torusGeometry args={[0.178, 0.0028, 12, 160]} />
+          <meshStandardMaterial color={ORANGE} emissive={ORANGE} emissiveIntensity={0.65} roughness={0.35} />
+        </mesh>
+        <mesh position={[0, 0, -0.001]}>
+          <torusGeometry args={[0.27, 0.0022, 12, 192]} />
+          <meshStandardMaterial color={ORANGE} emissive={ORANGE} emissiveIntensity={0.65} roughness={0.35} />
+        </mesh>
+        {/* Klem bingkai: enam blok satin berbaut yang menjepit cincin luar (diam, bukan bagian skala). */}
+        {Array.from({ length: CLAMPS }, (_, i) => {
+          const a = (i / CLAMPS) * Math.PI * 2 + Math.PI / 6
+          return (
+            <group key={i} position={[Math.cos(a) * 0.288, Math.sin(a) * 0.288, -0.006]} rotation-z={a}>
+              <mesh castShadow>
+                <boxGeometry args={[0.05, 0.042, 0.05]} />
+                <meshPhysicalMaterial color="#c9cccd" metalness={1} roughness={0.3} />
+              </mesh>
+              <mesh position={[0.006, 0, 0.026]} rotation-x={Math.PI / 2}>
+                <cylinderGeometry args={[0.0065, 0.0065, 0.004, 20]} />
+                <meshPhysicalMaterial color="#7d8487" metalness={1} roughness={0.4} />
+              </mesh>
+            </group>
+          )
+        })}
         <group ref={midRing}>
           <mesh>
             <torusGeometry args={[0.192, 0.006, 16, 128]} />

@@ -60,8 +60,14 @@ export function CameraRig({ timeline }: { timeline: Timeline }) {
     camera.lookAt(rig.tgt)
 
     rig.fov.at(p, rig.fovBuf)
-    if (Math.abs(camera.fov - rig.fovBuf[0]) > 1e-4) {
-      camera.fov = rig.fovBuf[0]
+    let fov = rig.fovBuf[0]
+    if (camera.aspect < timeline.designAspect) {
+      // Pertahankan fov horizontal keyframe: tan(h/2) = tan(v/2) × aspek.
+      const t = (Math.tan((fov * Math.PI) / 360) * timeline.designAspect) / camera.aspect
+      fov = (Math.atan(t) * 360) / Math.PI
+    }
+    if (Math.abs(camera.fov - fov) > 1e-4) {
+      camera.fov = fov
       camera.updateProjectionMatrix()
     }
   })

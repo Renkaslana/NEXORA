@@ -8,6 +8,7 @@ import type { Timeline } from "./tracks"
  */
 export const mobileTimeline: Timeline = {
   ...desktopTimeline,
+  designAspect: 390 / 844,
   camera: [
     { p: 0.0, position: [0.14, 0.7, 2.3], target: [0.0, 0.4, 0], fov: 30, note: "Hero" },
     { p: 0.1, position: [0.12, 0.68, 2.2], target: [0.0, 0.39, 0], fov: 30, note: "Hero selesai" },

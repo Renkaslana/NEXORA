@@ -2,7 +2,7 @@
 
 import { MeshReflectorMaterial } from "@react-three/drei"
 import { useMemo } from "react"
-import { BackSide, CylinderGeometry, ExtrudeGeometry, Shape } from "three"
+import { BackSide, CylinderGeometry, ExtrudeGeometry, Shape, TorusGeometry } from "three"
 import type { StudioQuality } from "../quality"
 
 /**
@@ -12,7 +12,7 @@ import type { StudioQuality } from "../quality"
  * gerbang satin, supaya ruang terasa dalam tetapi tidak berebut perhatian dengan laptop.
  */
 
-const WALL = "#b9bab8"
+const WALL = "#d3d3d0"
 const SATIN = "#c3c6c6"
 const FOG = "#e9e8e4"
 
@@ -59,10 +59,15 @@ function Arch({
 }) {
   const frame = useMemo(() => archGeometry(outer, inner, legs, 0.42), [outer, inner, legs])
   const fill = useMemo(() => portalFillGeometry(inner, legs), [inner, legs])
+  // Lis cahaya putih di tepi dalam bingkai: lampu arsitektural (putih, tanpa bloom), seperti tepi terang di referensi.
+  const strip = useMemo(() => archGeometry(inner + 0.022, inner, legs, 0.05), [inner, legs])
   return (
     <group position={position} rotation-y={rotationY}>
       <mesh geometry={frame} castShadow receiveShadow>
         <meshPhysicalMaterial color={SATIN} metalness={0.55} roughness={0.32} envMapIntensity={0.9} />
+      </mesh>
+      <mesh geometry={strip} position={[0, 0, 0.2]}>
+        <meshStandardMaterial color="#ffffff" emissive="#fffaf2" emissiveIntensity={1.1} roughness={0.6} />
       </mesh>
       <mesh geometry={fill} position={[0, 0, -0.6]}>
         <meshStandardMaterial color="#f4f3ef" emissive="#fff7ee" emissiveIntensity={0.55} roughness={0.95} />
@@ -71,21 +76,42 @@ function Arch({
   )
 }
 
-/** Sirip vertikal tipis berderet melengkung (kanan belakang), memberi ritme seperti kolom di referensi. */
-function Fins() {
-  const fins = [0, 1, 2, 3, 4]
+/**
+ * Rusuk melengkung di kanan belakang: seperempat lingkaran yang naik tegak dari lantai lalu membungkuk ke arah
+ * tengah, penampang pipih (torus yang dipipihkan). Memberi ritme dan kedalaman seperti kolom lengkung referensi.
+ */
+function Ribs() {
+  const geometry = useMemo(() => new TorusGeometry(3.4, 0.09, 12, 64, Math.PI / 2), [])
+  const ribs = [
+    { x: 4.4, z: -1.6 },
+    { x: 4.0, z: -2.6 },
+    { x: 3.6, z: -3.6 },
+    { x: 3.2, z: -4.6 },
+  ]
   return (
     <group>
-      {fins.map((i) => {
-        const a = (-0.2 + i * 0.16) * Math.PI
-        const r = 4.6
-        return (
-          <mesh key={i} position={[Math.sin(-a) * r + 1.6, 2.2, -Math.cos(a) * r + 0.2]} rotation-y={a} castShadow receiveShadow>
-            <boxGeometry args={[0.14, 4.4, 0.9]} />
-            <meshPhysicalMaterial color={SATIN} metalness={0.5} roughness={0.38} envMapIntensity={0.8} />
-          </mesh>
-        )
-      })}
+      {ribs.map((r, i) => (
+        // Torus di bidang XY: seperempat pertama berawal di (R, 0) dan naik ke (0, R). Digeser supaya kaki di lantai.
+        <mesh key={i} geometry={geometry} position={[r.x - 3.4, 0, r.z]} scale={[1, 1, 3.2]} castShadow receiveShadow>
+          <meshPhysicalMaterial color={SATIN} metalness={0.5} roughness={0.34} envMapIntensity={0.85} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
+/** Cincin langit-langit besar: melintas di tepi atas bingkai, dengan lis cahaya putih di sisi bawahnya. */
+function CeilingRing() {
+  const ring = useMemo(() => new TorusGeometry(3, 0.14, 16, 160), [])
+  const light = useMemo(() => new TorusGeometry(3, 0.03, 8, 160), [])
+  return (
+    <group position={[0.4, 1.95, -3.7]} rotation-x={Math.PI / 2}>
+      <mesh geometry={ring} scale={[1, 1, 1.6]}>
+        <meshPhysicalMaterial color={SATIN} metalness={0.55} roughness={0.3} envMapIntensity={0.9} />
+      </mesh>
+      <mesh geometry={light} position={[0, 0, 0.2]}>
+        <meshStandardMaterial color="#ffffff" emissive="#fffaf2" emissiveIntensity={1.2} />
+      </mesh>
     </group>
   )
 }
@@ -110,11 +136,12 @@ export function Architecture({ quality }: { quality: Exclude<StudioQuality, "sta
     <>
       <BackWall />
       {/* Kabut atmosfer: benda jauh memudar ke warna udara studio, pengganti depth of field yang murah. */}
-      <fog attach="fog" args={[FOG, 2.2, 9]} />
+      <fog attach="fog" args={[FOG, 2.5, 14]} />
       {/* Gerbang utama membingkai laptop (kanan), gerbang kedua jauh di kiri agar area judul tetap tenang. */}
       <Arch position={[0.9, 0, -4.2]} outer={2.3} inner={1.95} legs={0.5} />
       <Arch position={[-5.2, 0, -5.6]} rotationY={0.55} outer={1.8} inner={1.5} legs={0.6} />
-      <Fins />
+      <Ribs />
+      <CeilingRing />
       {/* Lantai mengilap: mode high memantulkan buram; mode low cukup satin. Satu bidang, tanpa sambungan. */}
       <mesh rotation-x={-Math.PI / 2} receiveShadow>
         <planeGeometry args={[40, 40]} />

@@ -236,6 +236,14 @@ def build_materials():
         bsdf.inputs["Anisotropic"].default_value = 0.6
     M["ped_tick"] = mat("pedestal_tick", "#6f767a", rough=0.5)
     M["signal"] = mat("signal_orange", "#ff6a1a", rough=0.4)
+    # Ruang arsitektur kini terlihat oleh sinar pantul; kaca dan layar dibuat anti-silau seperti di web
+    # (envMapIntensity 0,15), kalau tidak dinding terang memudarkan wallpaper.
+    for key, level in (("glass", 0.12), ("screen", 0.05)):
+        b = next(n for n in M[key].node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+        if "Specular IOR Level" in b.inputs:
+            b.inputs["Specular IOR Level"].default_value = level
+        if "Coat Weight" in b.inputs:
+            b.inputs["Coat Weight"].default_value = 0.0
     return M
 
 
@@ -500,6 +508,136 @@ def build_studio(M):
     return cove, build_pedestal(M)
 
 
+# ------------------------------------------------------------------ arsitektur (polish 17 Des 2026)
+# Salinan components/studio/scene/architecture.tsx. Geometri dibangun di koordinat three, lalu dikonversi.
+
+def obj_from_three(name, verts3, faces, material, smooth=True):
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata([tuple(three_to_blender(v)) for v in verts3], [], faces)
+    mesh.validate()
+    for p_ in mesh.polygons:
+        p_.use_smooth = smooth
+    mesh.materials.append(material)
+    o = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(o)
+    return o
+
+
+def xform3(verts, pos=(0, 0, 0), rot_y=0.0, scale=(1, 1, 1)):
+    c, s_ = math.cos(rot_y), math.sin(rot_y)
+    out = []
+    for x, y, z in verts:
+        x, y, z = x * scale[0], y * scale[1], z * scale[2]
+        x, z = x * c + z * s_, -x * s_ + z * c
+        out.append((x + pos[0], y + pos[1], z + pos[2]))
+    return out
+
+
+def extrude_outline(outline, depth):
+    """Poligon XY (berlawanan jarum jam) diekstrusi simetris di sumbu Z."""
+    n = len(outline)
+    verts = [(x, y, depth / 2) for x, y in outline] + [(x, y, -depth / 2) for x, y in outline]
+    faces = [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))]
+    for i in range(n):
+        j = (i + 1) % n
+        faces.append((i, n + i, n + j, j))
+    return verts, faces
+
+
+def arch_outline(outer, inner, legs, seg=64):
+    pts = [(outer, 0.0), (outer, legs)]
+    pts += [(math.cos(math.pi * i / seg) * outer, legs + math.sin(math.pi * i / seg) * outer) for i in range(1, seg)]
+    pts += [(-outer, legs), (-outer, 0.0), (-inner, 0.0), (-inner, legs)]
+    pts += [(math.cos(math.pi * (1 - i / seg)) * inner, legs + math.sin(math.pi * (1 - i / seg)) * inner) for i in range(1, seg)]
+    pts += [(inner, legs), (inner, 0.0)]
+    return pts
+
+
+def portal_outline(radius, legs, seg=64):
+    pts = [(radius, 0.0), (radius, legs)]
+    pts += [(math.cos(math.pi * i / seg) * radius, legs + math.sin(math.pi * i / seg) * radius) for i in range(1, seg)]
+    pts += [(-radius, legs), (-radius, 0.0)]
+    return pts
+
+
+def torus3(R, r, arc=math.tau, seg=128, tube=12):
+    """TorusGeometry three: lingkaran besar di bidang XY, sumbu Z."""
+    closed = abs(arc - math.tau) < 1e-6
+    n = seg if closed else seg + 1
+    verts, faces = [], []
+    for i in range(n):
+        u = arc * i / seg
+        for j in range(tube):
+            v = math.tau * j / tube
+            verts.append(((R + r * math.cos(v)) * math.cos(u), (R + r * math.cos(v)) * math.sin(u), r * math.sin(v)))
+    for i in range(seg):
+        i2 = (i + 1) % n
+        for j in range(tube):
+            j2 = (j + 1) % tube
+            faces.append((i * tube + j, i2 * tube + j, i2 * tube + j2, i * tube + j2))
+    return verts, faces
+
+
+def rot_x3(verts, a):
+    c, s_ = math.cos(a), math.sin(a)
+    return [(x, y * c - z * s_, y * s_ + z * c) for x, y, z in verts]
+
+
+def build_architecture(M):
+    satin = mat("arch_satin", "#c3c6c6", rough=0.34, metal=0.5)
+    wall = mat("arch_wall", "#d3d3d0", rough=0.92)
+    strip = mat("arch_strip", "#ffffff", rough=0.6, emit="#fffaf2", emit_strength=3.0)
+    portal = mat("arch_portal", "#f4f3ef", rough=0.95, emit="#fff7ee", emit_strength=0.9)
+    floor = mat("arch_floor", "#e6e5e1", rough=0.22, metal=0.05)
+
+    # lantai mengilap, satu bidang
+    bpy.ops.mesh.primitive_plane_add(size=40)
+    bpy.context.active_object.name = "arch_floor"
+    bpy.context.active_object.data.materials.append(floor)
+
+    # dinding belakang: potongan silinder r 7,5, tinggi 7, θ 0,55π..1,45π, digeser (0, 3,5, 0,6)
+    verts, faces, seg = [], [], 96
+    for i in range(seg + 1):
+        th = math.pi * 0.55 + math.pi * 0.9 * i / seg
+        for y in (0.0, 7.0):
+            verts.append((7.5 * math.sin(th), y, 7.5 * math.cos(th) + 0.6))
+    for i in range(seg):
+        a = i * 2
+        faces.append((a, a + 2, a + 3, a + 1))
+    obj_from_three("arch_backwall", verts, faces, wall)
+
+    for k, (pos, rot, outer, inner, legs) in enumerate([
+        ((0.9, 0, -4.2), 0.0, 2.3, 1.95, 0.5),
+        ((-5.2, 0, -5.6), 0.55, 1.8, 1.5, 0.6),
+    ]):
+        v, f = extrude_outline(arch_outline(outer, inner, legs), 0.42)
+        obj_from_three(f"arch_frame_{k}", xform3(v, pos, rot), f, satin)
+        v, f = extrude_outline(arch_outline(inner + 0.022, inner, legs), 0.05)
+        v = [(x, y, z + 0.2) for x, y, z in v]
+        obj_from_three(f"arch_strip_{k}", xform3(v, pos, rot), f, strip)
+        v, f = extrude_outline(portal_outline(inner, legs), 0.01)
+        v = [(x, y, z - 0.6) for x, y, z in v]
+        obj_from_three(f"arch_portal_{k}", xform3(v, pos, rot), f, portal, smooth=False)
+
+    # rusuk melengkung
+    v0, f0 = torus3(3.4, 0.09, math.pi / 2, 64, 12)
+    for k, (x, z) in enumerate([(4.4, -1.6), (4.0, -2.6), (3.6, -3.6), (3.2, -4.6)]):
+        obj_from_three(f"arch_rib_{k}", xform3(v0, (x - 3.4, 0, z), 0, (1, 1, 3.2)), f0, satin)
+
+    # cincin langit-langit + lis cahaya di bawahnya
+    v, f = torus3(3.0, 0.14, math.tau, 160, 16)
+    v = [(x, y, z * 1.6) for x, y, z in v]
+    obj_from_three("arch_ceiling", xform3(rot_x3(v, math.pi / 2), (0.4, 1.95, -3.7)), f, satin)
+    v, f = torus3(3.0, 0.03, math.tau, 160, 8)
+    v = [(x, y, z + 0.2) for x, y, z in v]
+    obj_from_three("arch_ceiling_light", xform3(rot_x3(v, math.pi / 2), (0.4, 1.95, -3.7)), f, strip)
+
+    # cincin oranye solid di alur pedestal (pedestal.tsx): torus r 0,2982, tabung 0,0021, tinggi 0,0115
+    orange = mat("pedestal_orange", "#ff6a1a", rough=0.35, emit="#ff6a1a", emit_strength=1.2)
+    v, f = torus3(0.2982, 0.0021, math.tau, 192, 10)
+    obj_from_three("pedestal_orange", [(x, z + 0.0115, -y) for x, y, z in v], f, orange)
+
+
 def build_pedestal(M):
     """Pedestal logam dua tingkat v3 (BLUEPRINT_V3 §2): profil lathe + cincin skala + satu tik oranye di depan."""
     bm = bmesh.new()
@@ -585,7 +723,8 @@ def reflection_studio(cove):
     menerangi permukaan, tidak tampak di kamera). Posisi dalam koordinat three, dikonversi ke Blender.
     """
     K = 0.85  # environmentIntensity web
-    cove.visible_glossy = False
+    if cove is not None:
+        cove.visible_glossy = False
 
     def emission_mat(name, color, strength):
         m = bpy.data.materials.new(name)
@@ -763,7 +902,7 @@ def pose_v3(laptop, lid, cover, internals, hover, yaw, explode, screen):
 
 def pose_hero3(laptop, lid, cover, internals):
     """Section 01, p 0 (keyframes.desktop.ts): melayang 6 cm, yaw −22°, tutup 108°."""
-    pose_v3(laptop, lid, cover, internals, hover=0.06, yaw=-22, explode=0, screen="screen-budget.png")
+    pose_v3(laptop, lid, cover, internals, hover=0.06, yaw=-22, explode=0, screen="screen-wallpaper.png")
 
 
 def pose_kebutuhan3(laptop, lid, cover, internals):
@@ -773,7 +912,7 @@ def pose_kebutuhan3(laptop, lid, cover, internals):
 
 CAMERAS = {
     # v3: sama dengan components/studio/timeline/keyframes.desktop.ts / keyframes.mobile.ts
-    ("hero3", "desktop"): ((0.4, 0.38, 1.66), (-0.23, 0.18, 0), 22, (16, 10)),
+    ("hero3", "desktop"): ((0.32, 0.27, 1.04), (-0.2, 0.23, 0), 34, (16, 10)),
     ("hero3", "mobile"): ((0.14, 0.7, 2.3), (0.0, 0.4, 0), 30, (9, 19.5)),
     ("kebutuhan3", "desktop"): ((-0.1, 0.76, 1.6), (0.0, 0.26, 0), 24, (16, 10)),
     ("kebutuhan3", "mobile"): ((0.0, 1.02, 2.3), (0.0, 0.52, 0), 30, (9, 19.5)),
@@ -850,9 +989,10 @@ def main():
     BLEND_PATH.parent.mkdir(parents=True, exist_ok=True)
     M = build_materials()
     laptop, lid, cover, internals = build_laptop(M)
-    cove, _ = build_studio(M)
+    build_pedestal(M)
+    build_architecture(M)
     lights()
-    reflection_studio(cove)
+    reflection_studio(None)
     cam_data = bpy.data.cameras.new("camera")
     cam = bpy.data.objects.new("camera", cam_data)
     bpy.context.scene.collection.objects.link(cam)
