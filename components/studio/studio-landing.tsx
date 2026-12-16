@@ -9,6 +9,8 @@ import { onClock, SCENES, type SceneId } from "@/components/studio/clock"
 import { type StudioQuality, useStudioQuality } from "@/components/studio/quality"
 import { desktopTimeline } from "@/components/studio/timeline/keyframes.desktop"
 import { mobileTimeline } from "@/components/studio/timeline/keyframes.mobile"
+import { SequencePlayer } from "./sequence/sequence-player"
+import { useSmoothScroll } from "./sequence/smooth-scroll"
 import { useMasterTimeline } from "@/components/studio/timeline/use-master-timeline"
 import { LaptopRender } from "@/components/ui/laptop-render"
 import { getBudgetInsight, getLandingProfiles, getShowroomCompare, getShowroomPicks, getWizardOptions, type LandingProfile, type LandingProfileId, type ShowroomPick } from "@/lib/api"
@@ -437,7 +439,12 @@ function LiveStudio({
   const [scene, setScene] = useState<SceneId>("hero")
   const [ready, setReady] = useState(false)
   const [profileId, setProfileId] = useState<LandingProfileId>("mahasiswa")
-  const { scrollToScene } = useMasterTimeline(container, { enabled: true })
+  // Mesin visual: sekuens render Blender (bawaan) atau adegan three.js lama (?mesin=3d, untuk perbandingan QA).
+  const [engine] = useState<"seq" | "3d">(() =>
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("mesin") === "3d" ? "3d" : "seq",
+  )
+  useSmoothScroll(engine === "seq")
+  const { scrollToScene } = useMasterTimeline(container, { enabled: true, snap: engine !== "seq" })
   const timeline = isMobile ? mobileTimeline : desktopTimeline
   const sides = sideScales(benchOrder(profileId))
   const budget = useProfileStore((st) => st.profile.budget.max)
@@ -520,7 +527,11 @@ function LiveStudio({
             />
           )}
           <div className={`absolute inset-0 transition-opacity duration-700 ${ready ? "opacity-100" : "opacity-0"}`}>
-            <StudioCanvas timeline={timeline} quality={quality} sides={sides} budget={budgetFraction(budget)} onReady={onReady} onFps={onFps} />
+            {engine === "seq" ? (
+              <SequencePlayer device={isMobile ? "mobile" : "desktop"} budget={budgetFraction(budget)} onReady={onReady} />
+            ) : (
+              <StudioCanvas timeline={timeline} quality={quality} sides={sides} budget={budgetFraction(budget)} onReady={onReady} onFps={onFps} />
+            )}
           </div>
 
           {SCENES.map((s, i) => (

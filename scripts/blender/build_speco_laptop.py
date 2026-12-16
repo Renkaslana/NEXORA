@@ -59,6 +59,14 @@ EXPORT = "--no-export" not in argv
 # lalu viewport menampilkan hasil rendered supaya Fahren bisa memantau.
 LIVE = "--live" in argv
 LIVE_VIEW = arg("--view", "hero3:desktop")
+# --sequence: render sekuens scroll. --range a:b (frame), --step n (tiap n frame, untuk uji cepat).
+SEQUENCE = "--sequence" in argv
+SEQ_RANGE = arg("--range", "")
+SEQ_STEP = int(arg("--step", "1"))
+SEQ_RES = {"desktop": (1600, 1000), "mobile": (720, 1558)}
+# --dial: sekuens instrumen anggaran (kamera diam section 05), satu frame per nilai slider.
+DIAL = "--dial" in argv
+DIAL_FRAMES, DIAL_P = 28, 0.81
 # Frame v3 (hero3, kebutuhan3) ke docs/redesign/v3, frame lama ke docs/redesign/m1a.
 RENDER_DIR = ROOT / "docs" / "redesign" / arg("--out", "v3")
 
@@ -664,6 +672,7 @@ def build_architecture(M):
     win.location = three_to_blender((4.6, 1.7, -4.2))
     win.rotation_euler = (math.radians(90), 0, math.radians(-58))
     win.data.materials.append(mat("arch_window", "#ffffff", rough=1.0, emit="#fff8ef", emit_strength=6.0))
+    win.visible_camera = False  # hanya cahaya dan pantulannya, bidangnya sendiri tidak tampak
 
     # Lampu lantai kecil hangat di kaki gerbang kanan: titik cahaya yang terpantul di lantai poles.
     lamp = mat("arch_lamp", "#ffd9b0", rough=0.4, emit="#ffb46b", emit_strength=18.0)
@@ -967,6 +976,342 @@ CAMERAS = {
 }
 
 
+# ------------------------------------------------------------------ sekuens scroll (17 Des 2026)
+# Landing = sekuens frame render. Gerak dibaca dari scripts/blender/out/timeline-{perangkat}.json, hasil
+# scripts/studio/export-timeline.mjs atas kode timeline web, jadi gerak render = gerak web.
+
+STAGGER = 0.12
+SIDE_X, SIDE_Z, SIDE_SCALE, SIDE_HOVER, DROP_FROM = 0.6, -0.18, 0.86, 0.06, 0.9
+EXIT_X, EXIT_Z = 1.3, 0.5
+RAIL_FROM, RAIL_TO, RAIL_Z = -0.95, 0.35, 0.42
+RISE_HEIGHT = 0.05
+DIAL_Y, DIAL_Z, DIAL_SCALE, DIAL_SWEEP = 0.5, -0.08, 1.25, math.pi * 1.5
+BUDGET_DEFAULT = (8_000_000 - 3_000_000) / (30_000_000 - 3_000_000)
+
+
+def clamp01(t):
+    return min(1.0, max(0.0, t))
+
+
+def ease_out3(t):
+    return 1 - (1 - t) ** 3
+
+
+def ease_out2(t):
+    return 1 - (1 - t) ** 2
+
+
+def smooth(t):
+    return t * t * (3 - 2 * t)
+
+
+def lerp(a, b, t):
+    return a + (b - a) * t
+
+
+def converter(name, parent=None):
+    """Empty yang memetakan koordinat three (Y atas) ke Blender (Z atas): rotasi +90° di X."""
+    e = empty(name, parent)
+    e.rotation_euler = (math.radians(90), 0, 0)
+    return e
+
+
+def screen_crossfade():
+    """Layar utama: wallpaper ↔ layar RAM dicampur halus (web menukar seketika; sekuens memudar)."""
+    m = bpy.data.materials["screen"]
+    nt = m.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    a = next(n for n in nt.nodes if n.type == "TEX_IMAGE")
+    a.image = bpy.data.images.load(str(TEX / "screen-wallpaper.png"), check_existing=True)
+    b = nt.nodes.new("ShaderNodeTexImage")
+    b.image = bpy.data.images.load(str(TEX / "screen-ram.png"), check_existing=True)
+    b.interpolation = "Cubic"
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    mix.name = "screen_mix"
+    nt.links.new(a.outputs["Color"], mix.inputs["A"])
+    nt.links.new(b.outputs["Color"], mix.inputs["B"])
+    nt.links.new(mix.outputs["Result"], bsdf.inputs["Emission Color"])
+    return mix
+
+
+def build_dial(M, parent):
+    """Instrumen anggaran (components/studio/scene/budget-dial.tsx), dibangun di bidang XY three."""
+    root = empty("dial_root", parent)
+    tick_ring = empty("dial_ticks", root)
+    gray = M["ped_tick"]
+    sat = mat("dial_satin", "#c9cccd", rough=0.3, metal=1.0)
+    alu = mat("dial_alu", "#d1d3d2", rough=0.28, metal=1.0)
+    housing = mat("dial_housing", "#9ea4a7", rough=0.35, metal=1.0)
+    bolt = mat("dial_bolt", "#7d8487", rough=0.4, metal=1.0)
+    fill = mat("dial_fill", "#e4e3de", rough=0.55)
+    disc = mat("dial_disc", "#24272a", rough=0.7)
+    spoke = mat("dial_spoke", "#cfcfca", rough=0.6)
+    orange = bpy.data.materials.get("pedestal_orange") or mat(
+        "pedestal_orange", "#ff6a1a", rough=0.35, emit="#ff6a1a", emit_strength=1.2)
+
+    def box_verts(size, pos=(0, 0, 0), rot_z=0.0):
+        sx, sy, sz = (v / 2 for v in size)
+        c, s_ = math.cos(rot_z), math.sin(rot_z)
+        out = []
+        for x, y, z in [(-sx, -sy, -sz), (sx, -sy, -sz), (sx, sy, -sz), (-sx, sy, -sz),
+                        (-sx, -sy, sz), (sx, -sy, sz), (sx, sy, sz), (-sx, sy, sz)]:
+            out.append((x * c - y * s_ + pos[0], x * s_ + y * c + pos[1], z + pos[2]))
+        return out
+
+    BOX_F = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+
+    def child(name, verts, faces, material, par, smooth_=True):
+        mesh = bpy.data.meshes.new(name)
+        mesh.from_pydata(verts, [], faces)
+        for p_ in mesh.polygons:
+            p_.use_smooth = smooth_
+        mesh.materials.append(material)
+        o = bpy.data.objects.new(name, mesh)
+        bpy.context.scene.collection.objects.link(o)
+        o.parent = par
+        return o
+
+    def boxes(name, specs, material, par):
+        verts, faces = [], []
+        for size, pos, rz in specs:
+            base = len(verts)
+            verts += box_verts(size, pos, rz)
+            faces += [tuple(base + i for i in f) for f in BOX_F]
+        return child(name, verts, faces, material, par, smooth_=False)
+
+    def disc_mesh(name, r, z, material, par, seg=128):
+        verts = [(0, 0, z)] + [(math.cos(math.tau * i / seg) * r, math.sin(math.tau * i / seg) * r, z) for i in range(seg)]
+        faces = [(0, 1 + i, 1 + (i + 1) % seg) for i in range(seg)]
+        return child(name, verts, faces, material, par)
+
+    def torus_child(name, R, r, z, material, par, seg=160, tube=16):
+        v, f = torus3(R, r, math.tau, seg, tube)
+        return child(name, [(x, y, zz + z) for x, y, zz in v], f, material, par)
+
+    specs = []
+    for i in range(72):
+        a = math.tau * i / 72
+        length = 0.012 if i % 6 == 0 else 0.006
+        rr = PEDESTAL_TOP_R - 0.01 - length / 2
+        specs.append(((length, 0.0009, 0.0004), (math.cos(a) * rr, math.sin(a) * rr, 0.0002), a))
+    boxes("dial_tick_marks", specs, gray, tick_ring)
+    boxes("dial_needle", [((0.0018, 0.02, 0.0012), (0, -(PEDESTAL_TOP_R - 0.02), 0.0012), 0)], M["signal"], root)
+
+    parts = empty("dial_parts", root)
+    disc_mesh("dial_fill", 0.272, -0.004, fill, parts)
+    disc_mesh("dial_disc", 0.175, -0.002, disc, parts)
+    torus_child("dial_outer", 0.285, 0.011, -0.002, alu, parts)
+    boxes("dial_spokes", [((0.07, 0.0012, 0.0004), (math.cos(a) * 0.228, math.sin(a) * 0.228, -0.0035), a)
+                          for a in (math.tau * i / 36 for i in range(36))], spoke, parts)
+    torus_child("dial_housing", 0.288, 0.022, -0.03, housing, parts)
+    torus_child("dial_orange_in", 0.178, 0.0028, -0.0015, orange, parts, tube=12)
+    torus_child("dial_orange_out", 0.27, 0.0022, -0.001, orange, parts, seg=192, tube=12)
+    clamps, bolts = [], []
+    for i in range(6):
+        a = math.tau * i / 6 + math.pi / 6
+        cx, cy = math.cos(a) * 0.288, math.sin(a) * 0.288
+        clamps.append(((0.05, 0.042, 0.05), (cx, cy, -0.006), a))
+        bx, by = cx + math.cos(a) * 0.006, cy + math.sin(a) * 0.006
+        bolts.append(((0.013, 0.013, 0.004), (bx, by, 0.02), a + math.pi / 4))
+    boxes("dial_clamps", clamps, sat, parts)
+    boxes("dial_clamp_bolts", bolts, bolt, parts)
+    mid = empty("dial_mid", parts)
+    torus_child("dial_mid_ring", 0.192, 0.006, 0, mat("dial_mid", "#c4c7c8", rough=0.32, metal=1.0), mid, seg=128)
+    boxes("dial_mid_bolts", [((0.012, 0.012, 0.004), (math.cos(a) * 0.192, math.sin(a) * 0.192, 0.006), 0)
+                             for a in (math.tau * i / 3 + math.pi / 2 for i in range(3))], bolt, mid)
+    return root, tick_ring, parts, mid
+
+
+def build_rail(M, parent):
+    """Rel ukur section 04 (showroom.tsx MeasuringRail). Pivot di ujung kiri, diskala dari kiri ke kanan."""
+    pivot = empty("rail_pivot", parent)
+    pivot.location = (RAIL_FROM, 0, RAIL_Z)
+    length = RAIL_TO - RAIL_FROM
+    body = Part("rail", [mat("rail_alu", "#d1d3d2", rough=0.3, metal=1.0), mat("rail_tick", "#24272a", rough=0.6)])
+    body.box((length, 0.012, 0.05), (length / 2, 0.006, 0), "rail_alu")
+    n = round(length * 100) + 1
+    for i in range(n):
+        depth = 0.03 if i % 10 == 0 else 0.018 if i % 5 == 0 else 0.01
+        body.box((0.0012, 0.0004, depth), (i * 0.01, 0.0121, -0.02 + depth / 2), "rail_tick")
+    o = body.finish()
+    o.parent = pivot
+    return pivot
+
+
+def build_plinth(parent):
+    r = PEDESTAL_PROFILE[1][0] + 0.004 + 0.07
+    h = RISE_HEIGHT
+    prof = [(0, 0), (r, 0), (r, h - 0.012), (r - 0.003, h - 0.01), (r, h - 0.008), (r, h - 0.002), (r - 0.002, h), (0, h)]
+    verts, faces, seg = [], [], 128
+    for rr, y in prof:
+        for i in range(seg):
+            a = math.tau * i / seg
+            verts.append((math.cos(a) * rr, y, math.sin(a) * rr))
+    for k in range(len(prof) - 1):
+        for i in range(seg):
+            j = (i + 1) % seg
+            faces.append((k * seg + i, k * seg + j, (k + 1) * seg + j, (k + 1) * seg + i))
+    mesh = bpy.data.meshes.new("plinth")
+    mesh.from_pydata(verts, [], faces)
+    mesh.validate()
+    for p_ in mesh.polygons:
+        p_.use_smooth = True
+    mesh.materials.append(mat("plinth", "#c9cccc", rough=0.34, metal=1.0))
+    o = bpy.data.objects.new("plinth", mesh)
+    bpy.context.scene.collection.objects.link(o)
+    o.parent = parent
+    return o
+
+
+class Sequence:
+    """Semua objek bergerak landing + cara menerapkan satu frame timeline."""
+
+    def __init__(self, M, laptop, lid, cover, internals):
+        self.M = M
+        self.laptop, self.lid, self.internals = laptop, lid, internals
+        # pose_hero membuka tutup; basis istirahat untuk urai harus tutup tertutup (sudut diterapkan per frame).
+        lid.rotation_euler = (0, 0, 0)
+        for o in bpy.data.objects:
+            if "rest_basis" in o:
+                del o["rest_basis"]
+        self.mix = screen_crossfade()
+        three = converter("three_root")
+        self.three = three
+        self.lift = empty("rise_lift", three)  # semua yang diangkat alas final, koordinat three
+        self.plinth = build_plinth(three)
+        self.dial_conv = empty("dial_holder", self.lift)
+        self.dial, self.dial_ticks, self.dial_parts, self.dial_mid = build_dial(M, self.dial_conv)
+        self.rail = build_rail(M, three)
+        # Objek asli Blender (pedestal utama, tik, cincin oranye) ikut naik: anak dari pengangkat dengan
+        # konversi balik (−90° X) supaya koordinat lokalnya tetap Blender.
+        back = empty("rise_back", self.lift)
+        back.rotation_euler = (math.radians(-90), 0, 0)
+        for name in ("pedestal", "pedestal_ticks", "pedestal_orange"):
+            bpy.data.objects[name].parent = back
+        self.ped_ticks = bpy.data.objects["pedestal_ticks"]
+        self.main_holder = empty("main_holder", self.lift)
+        main_back = empty("main_back", self.main_holder)
+        main_back.rotation_euler = (math.radians(-90), 0, 0)
+        laptop.parent = main_back
+        laptop.location = (0, 0, 0)
+        # Dua pedestal samping + laptop pembanding (layar mati).
+        off = mat("screen_off", "#0b0c0d", rough=0.08, coat=1.0)
+        self.sides = []
+        for k in range(2):
+            ped_holder = empty(f"side_{k}", three)
+            ped_back = empty(f"side_{k}_back", ped_holder)
+            ped_back.rotation_euler = (math.radians(-90), 0, 0)
+            ped_back.scale = (SIDE_SCALE,) * 3
+            ped = build_pedestal(M)
+            ped.parent = ped_back
+            ticks = bpy.data.objects[[o.name for o in bpy.data.objects if o.name.startswith("pedestal_ticks")][-1]]
+            ticks.parent = ped_back
+            lap, slid, _, sint = build_laptop(M)
+            for o in lap.children_recursive:
+                if o.name.startswith("screen"):
+                    o.data.materials.clear()
+                    o.data.materials.append(off)
+            sint.hide_render = True
+            for ch in sint.children_recursive:
+                ch.hide_render = True
+            slid.rotation_euler = (math.radians(-108), 0, 0)
+            lap_holder = empty(f"side_{k}_laptop", ped_holder)
+            lap_back = empty(f"side_{k}_laptop_back", lap_holder)
+            lap_back.rotation_euler = (math.radians(-90), 0, 0)
+            lap.parent = lap_back
+            self.sides.append((ped_holder, lap_holder))
+
+    def apply(self, f, budget=BUDGET_DEFAULT):
+        laptop, lid, internals = self.laptop, self.lid, self.internals
+        # Lapisan urai: stagger + easeOut kuadrat seperti test-laptop.tsx.
+        for o in [*internals.children, *laptop.children]:
+            if "rest_basis" in o:
+                o.matrix_basis = Matrix(o["rest_basis"])
+        main_parent = laptop.parent
+        laptop.parent = None
+        laptop.location = (0, 0, 0)
+        laptop.rotation_euler = (0, 0, 0)
+        bpy.context.view_layer.update()
+        e = f["explode"]
+        span = 1 - STAGGER * (len(LAYERS_V3) - 1)
+        for idx, (names, lift, flip) in enumerate(LAYERS_V3):
+            t = ease_out2(clamp01((e - idx * STAGGER) / span))
+            c = layer_center(names)
+            lb = three_to_blender(lift) * t
+            for n in names:
+                o = bpy.data.objects[n]
+                if "rest_basis" not in o:
+                    o["rest_basis"] = [list(r) for r in o.matrix_basis]
+                base = Matrix(o["rest_basis"])
+                if n == "lid":
+                    base = base @ Matrix.Rotation(math.radians(-f["lidAngle"]), 4, "X")
+                if flip and e > 0.001:
+                    o.matrix_basis = Matrix.Translation(c + lb) @ Matrix.Rotation(math.pi, 4, "Y") @ Matrix.Translation(-c) @ base
+                else:
+                    o.matrix_basis = Matrix.Translation(lb) @ base
+        hidden = e <= 0.001
+        internals.hide_render = hidden
+        for ch in internals.children_recursive:
+            ch.hide_render = hidden
+        laptop.parent = main_parent
+        laptop.location = (0, 0, 0)
+        # Laptop utama melayang + yaw; pengangkat final.
+        rise = smooth(f["rise"])
+        self.lift.location = (0, RISE_HEIGHT * rise, 0)
+        self.plinth.hide_render = rise <= 0.001
+        self.plinth.location = (0, RISE_HEIGHT * rise - RISE_HEIGHT, 0)
+        self.main_holder.location = (0, PEDESTAL_TOP + f["hover"], 0)
+        self.main_holder.rotation_euler = (0, math.radians(f["yaw"]), 0)
+        self.mix.inputs["Factor"].default_value = smooth(clamp01(f["screenMix"]))
+        # Showroom + perbandingan (showroom.tsx).
+        s, c = f["split"], f["compare"]
+        for k, (ped, lap) in enumerate(self.sides):
+            d = -1 if k == 0 else 1
+            slide = ease_out3(clamp01(s / 0.7))
+            drop = ease_out3(clamp01((s - 0.45) / 0.55))
+            if k == 0:
+                ped.location = (-SIDE_X * slide, 0, SIDE_Z * slide * (1 - c))
+            else:
+                ped.location = (SIDE_X * slide + c * EXIT_X, 0, SIDE_Z * slide - c * EXIT_Z)
+            vis = s > 0.001 and (k == 0 or c < 0.98)
+            for o in [ped, *ped.children_recursive]:
+                o.hide_render = not vis
+            lap.location = (0, PEDESTAL_TOP * SIDE_SCALE + SIDE_HOVER + (1 - drop) * DROP_FROM, 0)
+            lap.rotation_euler = (0, -d * math.radians(18) * (1 - c), 0)
+        self.rail.scale = (max(0.001, ease_out3(c)), 1, 1)
+        for o in [self.rail, *self.rail.children_recursive]:
+            o.hide_render = c <= 0.001
+        # Instrumen anggaran (budget-dial.tsx).
+        dv = f["dial"]
+        t = smooth(dv)
+        show = dv > 0.001
+        for o in [self.dial, *self.dial.children_recursive]:
+            o.hide_render = not show
+        self.dial.location = (0, lerp(PEDESTAL_TOP + 0.0002, DIAL_Y, t), lerp(0, DIAL_Z, t))
+        self.dial.rotation_euler = (lerp(-math.pi / 2, 0, t), 0, 0)
+        self.dial.scale = (lerp(1, DIAL_SCALE, t),) * 3
+        self.ped_ticks.hide_render = show
+        grow = smooth(clamp01((dv - 0.25) / 0.75))
+        self.dial_parts.scale = (max(0.001, grow),) * 3
+        for o in [self.dial_parts, *self.dial_parts.children_recursive]:
+            o.hide_render = o.hide_render or grow <= 0.001
+        angle = budget * DIAL_SWEEP
+        self.dial_ticks.rotation_euler = (0, 0, angle)
+        self.dial_mid.rotation_euler = (0, 0, -angle * 0.5)
+        # Kamera.
+        cam = bpy.context.scene.camera
+        set_camera(cam, f["position"], f["target"], f["fov"])
+        for o in bpy.data.objects:
+            o.hide_viewport = o.hide_render
+        bpy.context.view_layer.update()
+
+
+def load_timeline(device):
+    import json
+    return json.loads((ROOT / "scripts" / "blender" / "out" / f"timeline-{device}.json").read_text())
+
+
 POSES = {
     "hero": pose_hero, "measure": pose_measure, "teardown": pose_teardown,
     "hero3": pose_hero3, "kebutuhan3": pose_kebutuhan3,
@@ -1031,6 +1376,47 @@ def export_glb(laptop):
     print("EXPORTED", GLB_PATH)
 
 
+def run_sequence(laptop, lid, cover, internals):
+    seq = Sequence(MATS, laptop, lid, cover, internals)
+    sc = bpy.context.scene
+    if LIVE:
+        _, device, idx = LIVE_VIEW.split(":")
+        data = load_timeline(device)
+        sc.render.resolution_x, sc.render.resolution_y = SEQ_RES[device]
+        sc.cycles.preview_samples = 48
+        sc.cycles.use_preview_denoising = True
+        seq.apply(data["frames"][int(idx)])
+        print("LIVE READY", LIVE_VIEW)
+        return
+    if DIAL:
+        for device in DEVICES:
+            frames = load_timeline(device)["frames"]
+            f = frames[round(DIAL_P * (len(frames) - 1))]
+            out_dir = ROOT / "scripts" / "blender" / "out" / f"seq-{device}-dial"
+            out_dir.mkdir(parents=True, exist_ok=True)
+            sc.render.resolution_x, sc.render.resolution_y = SEQ_RES[device]
+            sc.render.resolution_percentage = SCALE
+            for i in range(DIAL_FRAMES):
+                seq.apply(f, budget=i / (DIAL_FRAMES - 1))
+                sc.render.filepath = str(out_dir / f"{i:02d}.png")
+                bpy.ops.render.render(write_still=True)
+                print("DIAL", device, i, flush=True)
+        return
+    for device in DEVICES:
+        data = load_timeline(device)
+        frames = data["frames"]
+        a, b = (int(x) for x in SEQ_RANGE.split(":")) if SEQ_RANGE else (0, len(frames) - 1)
+        out_dir = ROOT / "scripts" / "blender" / "out" / f"seq-{device}"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        sc.render.resolution_x, sc.render.resolution_y = SEQ_RES[device]
+        sc.render.resolution_percentage = SCALE
+        for i in range(a, b + 1, SEQ_STEP):
+            seq.apply(frames[i])
+            sc.render.filepath = str(out_dir / f"{i:04d}.png")
+            bpy.ops.render.render(write_still=True)
+            print("FRAME", device, i, flush=True)
+
+
 def main():
     reset()
     RENDER_DIR.mkdir(parents=True, exist_ok=True)
@@ -1048,6 +1434,9 @@ def main():
     setup_render()
 
     pose_hero(laptop, lid, cover, internals)
+    if SEQUENCE or LIVE_VIEW.startswith("seq:"):
+        run_sequence(laptop, lid, cover, internals)
+        return
     if LIVE:
         frame, device = LIVE_VIEW.split(":")
         POSES[frame](laptop, lid, cover, internals)

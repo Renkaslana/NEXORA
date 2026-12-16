@@ -4,6 +4,7 @@ import gsap from "gsap"
 import { ScrollTrigger } from "gsap/ScrollTrigger"
 import { type RefObject, useCallback, useLayoutEffect, useRef } from "react"
 import { SCENE_LABELS, SCENES, type SceneId, setClock } from "../clock"
+import { getLenis } from "../sequence/smooth-scroll"
 
 const FADE = 0.025
 
@@ -14,7 +15,10 @@ const FADE = 0.025
  * Kontainer setinggi 1000 svh dengan panggung `position: sticky` di dalamnya. Ini setara `pin: true`,
  * tetapi tanpa pin-spacer yang mengubah DOM milik React.
  */
-export function useMasterTimeline(container: RefObject<HTMLElement | null>, { enabled }: { enabled: boolean }) {
+export function useMasterTimeline(
+  container: RefObject<HTMLElement | null>,
+  { enabled, snap = true }: { enabled: boolean; /** Mati saat Lenis aktif: snap GSAP dan inersia Lenis saling tarik. */ snap?: boolean },
+) {
   const triggerRef = useRef<ScrollTrigger | null>(null)
 
   useLayoutEffect(() => {
@@ -33,7 +37,7 @@ export function useMasterTimeline(container: RefObject<HTMLElement | null>, { en
           end: "bottom bottom",
           scrub: 0.8,
           invalidateOnRefresh: true,
-          snap: reduced
+          snap: reduced || !snap
             ? undefined
             : { snapTo: "labelsDirectional", delay: 0.4, inertia: false, duration: { min: 0.3, max: 1.2 }, ease: "power1.inOut" },
         },
@@ -61,12 +65,17 @@ export function useMasterTimeline(container: RefObject<HTMLElement | null>, { en
       triggerRef.current = null
       ctx.revert()
     }
-  }, [container, enabled])
+  }, [container, enabled, snap])
 
   /** "Lewati ke budget" dan navigasi adegan: lompat ke label tanpa memaksa pengguna menonton. */
   const scrollToScene = useCallback((id: SceneId) => {
     const st = triggerRef.current
     if (!st) return
+    const lenis = getLenis()
+    if (lenis) {
+      lenis.scrollTo(st.labelToScroll(id), { duration: 1.6 })
+      return
+    }
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
     window.scrollTo({ top: st.labelToScroll(id), behavior: reduced ? "auto" : "smooth" })
   }, [])
