@@ -154,9 +154,12 @@ Sudah:
   diklik, "Lewati ke anggaran".
 - Kamera desktop & HP untuk 01 → 02.
 
+- Render diam Blender v3 (`--frames hero3,kebutuhan3`, Cycles 160 sampel): `public/studio/v3-{hero,kebutuhan}-
+  {desktop,mobile}.webp` (±30 KB), salinan tinjau di `docs/redesign/v3/`. Dipakai sebagai gambar pemuatan
+  (sudut kamera = keyframe p 0) dan di mode static. Nama berawalan `v3-` supaya cache gambar Next tidak
+  menyajikan render lama. `hero-*.webp` dan `ukur-*.webp` (M1A) tidak dipakai lagi.
+
 Belum:
-- Render diam baru dari Blender (pedestal v3) untuk mode static dan sebagai gambar pemuatan. Sementara Canvas
-  memudar masuk di atas latar polos; mode static masih memakai render M1A.
 - Garis penunjuk dari baris kebutuhan ke lapisannya (perlu proyeksi titik 3D ke layar).
 - Layar section 02 masih tekstur "Yang jalan bersamaan" tetap (16 GB), belum mengikuti profil.
 - Komponen internal masih sederhana; dari dekat papan terlihat polos.

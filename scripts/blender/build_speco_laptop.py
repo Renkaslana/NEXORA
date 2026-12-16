@@ -36,7 +36,6 @@ from mathutils import Matrix, Vector
 
 ROOT = Path(__file__).resolve().parents[2]
 TEX = ROOT / "scripts" / "blender" / "textures"
-RENDER_DIR = ROOT / "docs" / "redesign" / "m1a"
 GLB_PATH = ROOT / "public" / "models" / "speco-laptop.glb"
 BLEND_PATH = ROOT / "scripts" / "blender" / "out" / "speco-laptop.blend"
 
@@ -51,11 +50,13 @@ def arg(name, default):
     return default
 
 
-FRAMES = arg("--frames", "hero,teardown").split(",")
+FRAMES = arg("--frames", "hero3,kebutuhan3").split(",")
 DEVICES = arg("--devices", "desktop,mobile").split(",")
 SAMPLES = int(arg("--samples", "128"))
 SCALE = int(arg("--scale", "100"))
 EXPORT = "--no-export" not in argv
+# Frame v3 (hero3, kebutuhan3) ke docs/redesign/v3, frame lama ke docs/redesign/m1a.
+RENDER_DIR = ROOT / "docs" / "redesign" / arg("--out", "v3")
 
 # ------------------------------------------------------------------ dimensi (blueprint §2)
 
@@ -66,6 +67,12 @@ COVER_T = 0.0015
 SHELL_T = 0.0015
 HINGE_Y = D / 2 - 0.006
 PLATE_R, PLATE_H = 0.26, 0.028
+# Pedestal v3: sama persis dengan components/studio/scene/pedestal.tsx (PROFILE, [jari-jari, tinggi])
+PEDESTAL_PROFILE = [
+    (0, 0), (0.296, 0), (0.3, 0.004), (0.3, 0.01), (0.297, 0.0108), (0.297, 0.0122), (0.3, 0.013),
+    (0.3, 0.018), (0.296, 0.022), (0.26, 0.022), (0.26, 0.04), (0.256, 0.044), (0, 0.044),
+]
+PEDESTAL_TOP, PEDESTAL_TOP_R = 0.044, 0.26
 
 # ------------------------------------------------------------------ util
 
@@ -221,7 +228,13 @@ def build_materials():
     M["steel"] = mat("steel", "#9a9ea5", rough=0.3, metal=1.0)
     M["plate"] = mat("turntable", "#fafafa", rough=0.45)
     M["tick"] = mat("turntable_tick", "#9a9ea5", rough=0.5)
-    M["cove"] = mat("studio_cove", "#e9eaec", rough=0.9)
+    M["cove"] = mat("studio_cove", "#f1f0ec", rough=0.9)
+    M["pedestal"] = mat("pedestal", "#d1d3d2", rough=0.3, metal=1.0)
+    bsdf = next(n for n in M["pedestal"].node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    if "Anisotropic" in bsdf.inputs:  # serat melingkar (tangen bawaan radial di sumbu Z)
+        bsdf.inputs["Anisotropic"].default_value = 0.6
+    M["ped_tick"] = mat("pedestal_tick", "#6f767a", rough=0.5)
+    M["signal"] = mat("signal_orange", "#ff6a1a", rough=0.4)
     return M
 
 
@@ -483,16 +496,54 @@ def build_studio(M):
     cove = bpy.data.objects.new("studio_cove", mesh)
     bpy.context.scene.collection.objects.link(cove)
 
-    tt = Part("turntable", [M["plate"], M["tick"]])
-    tt.cyl(PLATE_R, PLATE_H, (0, 0, PLATE_H / 2), "plate", seg=128, bevel=0.004)
+    return cove, build_pedestal(M)
+
+
+def build_pedestal(M):
+    """Pedestal logam dua tingkat v3 (BLUEPRINT_V3 §2): profil lathe + cincin skala + satu tik oranye di depan."""
+    bm = bmesh.new()
+    seg = 128
+    rings = []
+    for r, z in PEDESTAL_PROFILE:
+        ring = []
+        for i in range(seg):
+            a = math.tau * i / seg
+            ring.append(bm.verts.new((math.cos(a) * r, math.sin(a) * r, z)))
+        rings.append(ring)
+    for k in range(len(rings) - 1):
+        for i in range(seg):
+            j = (i + 1) % seg
+            try:
+                bm.faces.new((rings[k][i], rings[k][j], rings[k + 1][j], rings[k + 1][i]))
+            except ValueError:
+                pass
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new("pedestal")
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.materials.append(M["pedestal"])
+    for p_ in mesh.polygons:
+        p_.use_smooth = True
+    ped = bpy.data.objects.new("pedestal", mesh)
+    bpy.context.scene.collection.objects.link(ped)
+    try:
+        ped.modifiers.new("halus", "WEIGHTED_NORMAL")
+    except Exception:
+        pass
+
+    ticks = Part("pedestal_ticks", [M["ped_tick"], M["signal"]])
     for i in range(72):
         a = math.tau * i / 72
         long_ = i % 6 == 0
+        length = 0.012 if long_ else 0.006
+        rr = PEDESTAL_TOP_R - 0.01 - length / 2
         rot = Matrix.Rotation(a, 3, "Z")
-        rr = PLATE_R - 0.016
-        tt.box((0.0009, 0.011 if long_ else 0.006, 0.0003), (math.cos(a) * rr, math.sin(a) * rr, PLATE_H + 0.0001), "tick", rot=rot @ Matrix.Rotation(math.radians(90), 3, "Z"))
-    tt_obj = tt.finish(smooth=True)
-    return cove, tt_obj
+        ticks.box((length, 0.0009, 0.0004), (math.cos(a) * rr, math.sin(a) * rr, PEDESTAL_TOP + 0.0002), "ped_tick", rot=rot)
+    # depan web (+z three) = −y Blender
+    ticks.box((0.0018, 0.02, 0.0006), (0, -(PEDESTAL_TOP_R - 0.02), PEDESTAL_TOP + 0.0003), "signal")
+    ticks.finish()
+    return ped
 
 
 def lights():
@@ -521,7 +572,7 @@ def lights():
         pass
     bg = w.node_tree.nodes.get("Background")
     if bg:
-        bg.inputs["Color"].default_value = srgb("#e9eaec")
+        bg.inputs["Color"].default_value = srgb("#f1f0ec")
         bg.inputs["Strength"].default_value = 0.18
 
 
@@ -593,7 +644,77 @@ def pose_teardown(laptop, lid, cover, internals):
     ssd.location = Vector(ssd["rest"]) + Vector((-0.05, 0, up * 0.022))
 
 
+# Urai vertikal v3 = components/studio/scene/test-laptop.tsx (LAYERS). lift dalam koordinat three (x, y, z).
+LAYERS_V3 = [
+    (["chassis_top", "keyboard_plate", "keyboard", "trackpad", "ports", "hinge_L", "hinge_R", "lid"], (0, 0.2, -0.13), False),
+    (["cooling", "fan_L_blades", "fan_R_blades"], (0, 0.135, -0.075), True),
+    (["mainboard", "cpu_die", "gpu_die", "ram_0", "ram_1", "ssd", "wifi"], (0, 0.075, -0.03), True),
+    (["battery", "speaker_L", "speaker_R"], (0, 0.03, 0.01), False),
+]
+
+
+def layer_center(names):
+    pts = []
+    for n in names:
+        o = bpy.data.objects[n]
+        objs = [o, *o.children_recursive]
+        for ob in objs:
+            if ob.type == "MESH":
+                pts += [ob.matrix_world @ Vector(c) for c in ob.bound_box]
+    lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
+    hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
+    return (lo + hi) / 2
+
+
+def pose_v3(laptop, lid, cover, internals, hover, yaw, explode, screen):
+    pose_hero(laptop, lid, cover, internals)
+    for o in [*internals.children, *laptop.children]:
+        if "rest_basis" in o:
+            o.matrix_basis = Matrix(o["rest_basis"])
+    lid.rotation_euler = (0, 0, 0)
+    laptop.location = (0, 0, 0)
+    laptop.rotation_euler = (0, 0, 0)
+    bpy.context.view_layer.update()
+    for names, lift, flip in LAYERS_V3:
+        c = layer_center(names)  # laptop di titik asal: dunia = lokal laptop
+        lb = three_to_blender(lift) * explode
+        for n in names:
+            o = bpy.data.objects[n]
+            if "rest_basis" not in o:
+                o["rest_basis"] = [list(r) for r in o.matrix_basis]
+            base = Matrix(o["rest_basis"])
+            if n == "lid":
+                base = base @ Matrix.Rotation(math.radians(-108), 4, "X")
+            if flip and explode > 0:
+                # parent (internals) di identitas, jadi basis = lokal laptop. Balik π di sumbu depan-belakang.
+                m = Matrix.Translation(c + lb) @ Matrix.Rotation(math.pi, 4, "Y") @ Matrix.Translation(-c) @ base
+            else:
+                m = Matrix.Translation(lb) @ base
+            o.matrix_basis = m
+    internals.hide_render = explode <= 0
+    for ch in internals.children:
+        ch.hide_render = explode <= 0
+    laptop.location = (0, 0, PEDESTAL_TOP + hover)
+    laptop.rotation_euler = (0, 0, math.radians(yaw))
+    set_screen(screen)
+
+
+def pose_hero3(laptop, lid, cover, internals):
+    """Section 01, p 0 (keyframes.desktop.ts): melayang 6 cm, yaw −22°, tutup 108°."""
+    pose_v3(laptop, lid, cover, internals, hover=0.06, yaw=-22, explode=0, screen="screen-budget.png")
+
+
+def pose_kebutuhan3(laptop, lid, cover, internals):
+    """Section 02, label p 0,27: empat lapisan terpisah penuh, layar RAM."""
+    pose_v3(laptop, lid, cover, internals, hover=0.07, yaw=0, explode=1, screen="screen-ram.png")
+
+
 CAMERAS = {
+    # v3: sama dengan components/studio/timeline/keyframes.desktop.ts / keyframes.mobile.ts
+    ("hero3", "desktop"): ((0.4, 0.38, 1.66), (-0.23, 0.18, 0), 22, (16, 10)),
+    ("hero3", "mobile"): ((0.14, 0.7, 2.3), (0.0, 0.4, 0), 30, (9, 19.5)),
+    ("kebutuhan3", "desktop"): ((-0.1, 0.76, 1.6), (0.0, 0.26, 0), 24, (16, 10)),
+    ("kebutuhan3", "mobile"): ((0.0, 1.02, 2.3), (0.0, 0.52, 0), 30, (9, 19.5)),
     ("hero", "desktop"): ((0.40, 0.32, 1.30), (-0.03, 0.17, 0), 20, (16, 9)),
     ("hero", "mobile"): ((0.10, 0.46, 1.60), (0.0, 0.17, 0), 30, (9, 19.5)),
     ("measure", "desktop"): ((-0.52, 0.34, 1.00), (-0.12, 0.10, 0.0), 22, (16, 9)),
@@ -677,12 +798,20 @@ def main():
 
     pose_hero(laptop, lid, cover, internals)
     for frame in FRAMES:
-        {"hero": pose_hero, "measure": pose_measure, "teardown": pose_teardown}[frame](laptop, lid, cover, internals)
+        {
+            "hero": pose_hero, "measure": pose_measure, "teardown": pose_teardown,
+            "hero3": pose_hero3, "kebutuhan3": pose_kebutuhan3,
+        }[frame](laptop, lid, cover, internals)
         bpy.context.view_layer.update()
         for device in DEVICES:
             render(frame, device, cam)
 
     # Ekspor dalam pose istirahat: di titik asal, tutup tertutup (web yang mengatur sudut).
+    for o in [*internals.children, *laptop.children]:
+        if "rest_basis" in o:
+            o.matrix_basis = Matrix(o["rest_basis"])
+        o.hide_render = False
+    internals.hide_render = False
     pose_hero(laptop, lid, cover, internals)
     laptop.location = (0, 0, 0)
     laptop.rotation_euler = (0, 0, 0)

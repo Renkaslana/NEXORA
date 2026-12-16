@@ -96,14 +96,25 @@ const secondaryLink =
 export function StudioDemo() {
   const quality = useStudioQuality()
   const isMobile = useIsMobile()
-  if (quality === null) return <StaticHero />
+  if (quality === null) return <StaticHero isMobile={isMobile} />
   if (quality === "static") return <StaticStudio isMobile={isMobile} />
   return <LiveStudio quality={quality} isMobile={isMobile} />
 }
 
-/** Sebelum mode kualitas diketahui (hidrasi): latar studio saja, tanpa gambar render lama. */
-function StaticHero() {
-  return <div className="h-svh" />
+/** Sebelum mode kualitas diketahui (hidrasi): render diam hero, posisi sama dengan Canvas nanti. */
+function StaticHero({ isMobile }: { isMobile: boolean }) {
+  return (
+    <div className="relative h-svh overflow-hidden">
+      <Image
+        src={isMobile ? "/studio/v3-hero-mobile.webp" : "/studio/v3-hero-desktop.webp"}
+        alt=""
+        fill
+        priority
+        sizes="100vw"
+        className="object-cover"
+      />
+    </div>
+  )
 }
 
 function HeroCopy() {
@@ -223,8 +234,16 @@ function LiveStudio({ quality, isMobile }: { quality: Exclude<StudioQuality, "st
 
       <div ref={container} className="relative" style={{ height: "1000svh" }}>
         <div className="sticky top-0 h-svh overflow-hidden">
-          {/* Render diam lama (M1A) tidak lagi cocok dengan pedestal v3, jadi sampai render baru ada, Canvas
-              cukup memudar masuk di atas latar studio. Teks dan tombol sudah terbaca sejak awal. */}
+          {/* Render diam Blender di sudut kamera yang sama (p 0) sampai Canvas + GLB siap, lalu Canvas memudar
+              masuk di atasnya. Teks dan tombol sudah terbaca sejak awal. */}
+          <Image
+            src={isMobile ? "/studio/v3-hero-mobile.webp" : "/studio/v3-hero-desktop.webp"}
+            alt=""
+            fill
+            priority
+            sizes="100vw"
+            className="object-cover"
+          />
           <div className={`absolute inset-0 transition-opacity duration-700 ${ready ? "opacity-100" : "opacity-0"}`}>
             <StudioCanvas timeline={timeline} quality={quality} onReady={onReady} onFps={onFps} />
           </div>
@@ -289,8 +308,10 @@ function LiveStudio({ quality, isMobile }: { quality: Exclude<StudioQuality, "st
 
 /** Mode static (reduced motion, Save-Data, tanpa WebGL2): tanpa Canvas, tanpa pin, teks sama. */
 function StaticStudio({ isMobile }: { isMobile: boolean }) {
+  const [profileId, setProfileId] = useState<LandingProfileId>("mahasiswa")
   const frames: Partial<Record<SceneId, string>> = {
-    hero: isMobile ? "/studio/hero-mobile.webp" : "/studio/hero-desktop.webp",
+    hero: isMobile ? "/studio/v3-hero-mobile.webp" : "/studio/v3-hero-desktop.webp",
+    kebutuhan: isMobile ? "/studio/v3-kebutuhan-mobile.webp" : "/studio/v3-kebutuhan-desktop.webp",
   }
   return (
     <>
@@ -308,9 +329,11 @@ function StaticStudio({ isMobile }: { isMobile: boolean }) {
                   {COPY[s.id].title}
                 </h2>
                 <p className="mt-4 max-w-[38ch] text-base text-lab-soft">{COPY[s.id].body}</p>
+                {s.id === "kebutuhan" ? <ProfilePicker profileId={profileId} onProfile={setProfileId} /> : null}
               </>
             )}
           </div>
+          {s.id === "kebutuhan" ? <NeedsList profileId={profileId} /> : null}
         </section>
       ))}
     </>
