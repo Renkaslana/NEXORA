@@ -1,3 +1,4 @@
+import { DIAL_Y } from "../scene/dial-constants"
 import type { Timeline } from "./tracks"
 
 /**
@@ -20,21 +21,35 @@ export const desktopTimeline: Timeline = {
     { p: 0.56, position: [-0.02, 0.95, 2.6], target: [0.0, 0.27, 0.05], fov: 24, note: "Naik 14°" },
     { p: 0.61, position: [0.02, 1.95, 2.3], target: [0.05, 0.3, 0.1], fov: 24, note: "Bandingkan: 40° dari atas" },
     { p: 0.66, position: [0.0, 1.95, 2.25], target: [0.04, 0.3, 0.1], fov: 24, note: "Bandingkan diam" },
-    { p: 0.72, position: [0.0, 1.0, 2.0], target: [0.0, 0.12, 0], fov: 24, note: "Sementara: menuju anggaran" },
-    { p: 0.86, position: [0.0, 0.5, 1.6], target: [0.0, 0.14, 0], fov: 24, note: "Sementara: anggaran" },
+    { p: 0.72, position: [0.12, 0.7, 2.7], target: [0.0, 0.26, 0], fov: 24, note: "Turun, pedestal kembali satu" },
+    { p: 0.76, position: [0.0, 0.58, 2.95], target: [0.0, DIAL_Y, 0], fov: 24, note: "Instrumen berdiri" },
+    { p: 0.86, position: [0.0, 0.58, 2.9], target: [0.0, DIAL_Y, 0], fov: 24, note: "Anggaran diam" },
     { p: 1.0, position: [0.6, 0.42, 1.5], target: [0.0, 0.15, 0], fov: 24, note: "Sementara: final" },
   ],
   yaw: [
     [0, -22],
     [0.1, -22],
     [0.16, 0],
-    [0.68, 0],
-    [0.76, -22],
+    [0.86, 0],
+    [0.94, -22],
     [1, -22],
   ],
+  // Section 05: laptop menutup dan turun ke pedestal supaya instrumen jadi pusat; dibuka lagi di section 06.
   lidAngle: [
     [0, 108],
+    [0.68, 108],
+    [0.74, 0],
+    [0.86, 0],
+    [0.94, 108],
     [1, 108],
+  ],
+  dial: [
+    [0, 0],
+    [0.7, 0],
+    [0.76, 1],
+    [0.86, 1],
+    [0.91, 0],
+    [1, 0],
   ],
   screenMix: [
     [0, 0],
@@ -49,6 +64,10 @@ export const desktopTimeline: Timeline = {
     [0.1, 0.06],
     [0.16, 0.08],
     [0.36, 0.06],
+    [0.68, 0.06],
+    [0.74, 0.004],
+    [0.86, 0.004],
+    [0.94, 0.06],
     [1, 0.06],
   ],
   split: [
@@ -59,12 +78,13 @@ export const desktopTimeline: Timeline = {
     [0.72, 0],
     [1, 0],
   ],
+  // Tetap 1 sampai pedestal samping kembali masuk (split → 0), supaya pedestal kanan tidak terbang balik.
   compare: [
     [0, 0],
     [0.52, 0],
     [0.58, 1],
-    [0.66, 1],
-    [0.72, 0],
+    [0.74, 1],
+    [0.745, 0],
     [1, 0],
   ],
   explode: [

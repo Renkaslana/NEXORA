@@ -5,6 +5,7 @@ import { Suspense, useEffect, useRef } from "react"
 import type { Object3D } from "three"
 import { onClock, studioClock } from "./clock"
 import type { StudioQuality } from "./quality"
+import { BudgetDial } from "./scene/budget-dial"
 import { StudioEnvironment } from "./scene/environment"
 import { Pedestal, PEDESTAL_TOP } from "./scene/pedestal"
 import { Showroom } from "./scene/showroom"
@@ -102,14 +103,17 @@ export interface StudioCanvasProps {
   onReady?: () => void
   /** Skala laptop samping section 03 (ukuran layar asli / 14″), kiri lalu kanan. */
   sides?: readonly [number, number]
+  /** Section 05: posisi anggaran di rentang slider, 0–1. */
+  budget?: number
   /** Frame per detik yang benar-benar dirender; null saat diam. Untuk HUD QA. */
   onFps?: (fps: number | null) => void
 }
 
 /** Satu Canvas untuk seluruh landing (TECHNICAL_IMPLEMENTATION §4). Dimuat dinamis tanpa SSR. */
-export default function StudioCanvas({ timeline, quality, sides = [1, 1], onReady, onFps }: StudioCanvasProps) {
+export default function StudioCanvas({ timeline, quality, sides = [1, 1], budget = 0.3, onReady, onFps }: StudioCanvasProps) {
   // Mode static tidak sampai ke sini (tanpa Canvas), jadi reduced motion sudah tersaring di detectQuality.
   const idle = quality === "high"
+  const pedestalTicks = useRef<Object3D>(null)
   return (
     <Canvas
       aria-hidden
@@ -124,7 +128,8 @@ export default function StudioCanvas({ timeline, quality, sides = [1, 1], onRead
       <CameraRig timeline={timeline} />
       <StudioEnvironment quality={quality} />
       <IdleDriver idle={idle} />
-      <Pedestal />
+      <Pedestal ticksRef={pedestalTicks} />
+      <BudgetDial timeline={timeline} value={budget} pedestalTicks={pedestalTicks} />
       <Suspense fallback={null}>
         <FloatingLaptop timeline={timeline} idle={idle} onReady={onReady} />
         <Showroom timeline={timeline} sides={[{ scale: sides[0] }, { scale: sides[1] }]} />

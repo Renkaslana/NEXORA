@@ -163,7 +163,7 @@ Belum:
 - Garis penunjuk dari baris kebutuhan ke lapisannya (perlu proyeksi titik 3D ke layar).
 - Layar section 02 masih tekstur "Yang jalan bersamaan" tetap (16 GB), belum mengikuti profil.
 - Komponen internal masih sederhana; dari dekat papan terlihat polos.
-- Section 05–06: hanya teks dan kamera sementara.
+- Section 06: hanya teks dan kamera sementara.
 
 Section 03 (sudah): track `split` (p 0,37–0,45). Dua pedestal samping (skala 0,86, x ±0,6, z −0,18) meluncur
 keluar dari dalam pedestal utama; laptop pembanding (layar mati, skala = ukuran layar asli / 14″, dibatasi
@@ -183,3 +183,12 @@ Di HP tabel ringkas 4 baris (harga, prosesor, RAM, bobot).
 Catatan teknis: Canvas `alpha: false`, dan render diam pemuatan dilepas dari DOM 800 ms setelah Canvas siap.
 Di panel browser yang tersembunyi transisi CSS bisa tertahan, sehingga tangkapan layar tampak pudar; itu bukan
 bug halaman.
+
+Section 05 (sudah): track `dial` (p 0,70–0,76 naik, 0,86–0,91 kembali). Laptop menutup dan turun ke pedestal,
+pedestal samping masuk kembali; cincin skala pedestal terangkat, berdiri, dan membesar jadi instrumen
+(`scene/budget-dial.tsx`, konstanta di `scene/dial-constants.ts`): cincin luar aluminium, cincin tengah dengan
+tiga baut, piringan grafit. Jarum oranye diam di bawah, cincin tik berputar mengikuti anggaran (redaman
+eksponensial, `invalidate` selama bergerak). Slider Radix asli menulis `profile.budget.max` di store, jadi nilai
+terbawa ke wizard; angka di piringan adalah DOM (tajam, terbaca pembaca layar lewat label slider). Panel:
+jumlah laptop di bawah batas (`getBudgetInsight`, data katalog) dan spek umum per rentang; di HP spek umum
+disembunyikan. CTA "Temukan Laptop" → `/rekomendasi/budget`.

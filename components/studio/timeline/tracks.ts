@@ -34,6 +34,8 @@ export interface Timeline {
   split: ScalarKeys
   /** Section 04: 0 = tiga pedestal, 1 = pedestal kiri sejajar pedestal utama di depan rel ukur, kanan keluar. */
   compare: ScalarKeys
+  /** Section 05: 0 = cincin skala rata di pedestal, 1 = berdiri dan membesar jadi instrumen anggaran. */
+  dial: ScalarKeys
 }
 
 export const sineInOut = (t: number) => -(Math.cos(Math.PI * t) - 1) / 2

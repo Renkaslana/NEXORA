@@ -11,8 +11,10 @@ import { desktopTimeline } from "@/components/studio/timeline/keyframes.desktop"
 import { mobileTimeline } from "@/components/studio/timeline/keyframes.mobile"
 import { useMasterTimeline } from "@/components/studio/timeline/use-master-timeline"
 import { LaptopRender } from "@/components/ui/laptop-render"
-import { getLandingProfiles, getShowroomCompare, getShowroomPicks, type LandingProfile, type LandingProfileId, type ShowroomPick } from "@/lib/api"
-import { formatRupiah } from "@/lib/format"
+import { getBudgetInsight, getLandingProfiles, getShowroomCompare, getShowroomPicks, getWizardOptions, type LandingProfile, type LandingProfileId, type ShowroomPick } from "@/lib/api"
+import { formatRupiah, formatRupiahShort, rupiahToWords } from "@/lib/format"
+import { Slider } from "@/components/ui/slider"
+import { useProfileStore } from "@/store/profile"
 
 const StudioCanvas = dynamic(() => import("@/components/studio/studio-canvas"), { ssr: false })
 
@@ -284,6 +286,64 @@ function CompareTable({ profileId }: { profileId: LandingProfileId }) {
   )
 }
 
+const BUDGET_RANGE = getWizardOptions().budgetRange
+
+/** Posisi anggaran di rentang slider (0–1), untuk memutar cincin instrumen. */
+function budgetFraction(value: number) {
+  return (value - BUDGET_RANGE.min) / (BUDGET_RANGE.max - BUDGET_RANGE.min)
+}
+
+/** Angka di piringan grafit instrumen. Kamera membidik pusat instrumen, jadi pusat layar = pusat piringan. */
+function DialReadout({ budget, mobileOffset }: { budget: number; mobileOffset?: boolean }) {
+  return (
+    <div
+      aria-hidden
+      className={`absolute left-1/2 -translate-x-1/2 -translate-y-1/2 text-center text-white ${mobileOffset ? "top-[45.3%] md:top-1/2" : "top-1/2"}`}
+    >
+      <p className="font-lab-mono text-[11px] text-white/70">maks.</p>
+      <p className="text-[9vw] leading-none font-bold tracking-[-0.03em] tabular-nums md:text-[min(3.2vw,48px)]">
+        {formatRupiahShort(budget)}
+      </p>
+    </div>
+  )
+}
+
+/** Kontrol asli section 05: slider Radix menulis store profil (dibawa ke wizard) dan memutar instrumen. */
+function BudgetPanel({ budget, onBudget }: { budget: number; onBudget: (v: number) => void }) {
+  const insight = getBudgetInsight(budget)
+  return (
+    <div className="pointer-events-auto absolute inset-x-5 bottom-[5svh] rounded-2xl bg-plate p-4 md:inset-x-auto md:top-[34svh] md:right-[5.5vw] md:bottom-auto md:w-[min(26vw,360px)] md:p-5">
+      <label htmlFor="anggaran-maks" className="text-[15px] font-semibold">
+        Batas anggaranmu
+      </label>
+      <p className="mt-1 font-lab-mono text-2xl tabular-nums">{formatRupiah(budget)}</p>
+      <Slider
+        id="anggaran-maks"
+        className="mt-4 [&_[data-slot=slider-range]]:bg-pointer [&_[data-slot=slider-thumb]]:border-lab-ink [&_[data-slot=slider-thumb]]:bg-white [&_[data-slot=slider-track]]:bg-lab-ink/15"
+        min={BUDGET_RANGE.min}
+        max={BUDGET_RANGE.max}
+        step={BUDGET_RANGE.step}
+        value={[budget]}
+        onValueChange={([v]) => onBudget(v)}
+        thumbLabel="Batas anggaran maksimum"
+        getValueText={rupiahToWords}
+      />
+      <div className="mt-2 flex justify-between font-lab-mono text-[11px] text-lab-soft">
+        <span>{formatRupiahShort(BUDGET_RANGE.min)}</span>
+        <span>{formatRupiahShort(BUDGET_RANGE.max)}</span>
+      </div>
+      <p className="mt-4 text-sm" aria-live="polite">
+        <span className="font-semibold">{insight.laptopCount}</span> dari {insight.catalogSize} laptop di katalog
+        ada di bawah batas ini.
+      </p>
+      <p className="mt-1 hidden text-sm text-lab-soft md:block">Umumnya: {insight.typicalSpec}</p>
+      <Link href="/rekomendasi/budget" className={`${primaryButton} mt-5 w-full justify-center`}>
+        Temukan Laptop <span aria-hidden>→</span>
+      </Link>
+    </div>
+  )
+}
+
 function LiveStudio({ quality, isMobile }: { quality: Exclude<StudioQuality, "static">; isMobile: boolean }) {
   const container = useRef<HTMLDivElement>(null)
   const fps = useRef<HTMLSpanElement>(null)
@@ -294,6 +354,8 @@ function LiveStudio({ quality, isMobile }: { quality: Exclude<StudioQuality, "st
   const { scrollToScene } = useMasterTimeline(container, { enabled: true })
   const timeline = isMobile ? mobileTimeline : desktopTimeline
   const sides = sideScales(benchOrder(profileId))
+  const budget = useProfileStore((st) => st.profile.budget.max)
+  const setBudget = useProfileStore((st) => st.setBudget)
 
   useEffect(
     () =>
@@ -367,7 +429,7 @@ function LiveStudio({ quality, isMobile }: { quality: Exclude<StudioQuality, "st
             />
           )}
           <div className={`absolute inset-0 transition-opacity duration-700 ${ready ? "opacity-100" : "opacity-0"}`}>
-            <StudioCanvas timeline={timeline} quality={quality} sides={sides} onReady={onReady} onFps={onFps} />
+            <StudioCanvas timeline={timeline} quality={quality} sides={sides} budget={budgetFraction(budget)} onReady={onReady} onFps={onFps} />
           </div>
 
           {SCENES.map((s, i) => (
@@ -394,6 +456,12 @@ function LiveStudio({ quality, isMobile }: { quality: Exclude<StudioQuality, "st
               {s.id === "kebutuhan" ? <NeedsList profileId={profileId} /> : null}
               {s.id === "rekomendasi" ? <ShowroomCards profileId={profileId} /> : null}
               {s.id === "bandingkan" ? <CompareTable profileId={profileId} /> : null}
+              {s.id === "anggaran" ? (
+                <>
+                  <DialReadout budget={budget} mobileOffset />
+                  <BudgetPanel budget={budget} onBudget={setBudget} />
+                </>
+              ) : null}
             </section>
           ))}
 
@@ -433,6 +501,8 @@ function LiveStudio({ quality, isMobile }: { quality: Exclude<StudioQuality, "st
 /** Mode static (reduced motion, Save-Data, tanpa WebGL2): tanpa Canvas, tanpa pin, teks sama. */
 function StaticStudio({ isMobile }: { isMobile: boolean }) {
   const [profileId, setProfileId] = useState<LandingProfileId>("mahasiswa")
+  const budget = useProfileStore((st) => st.profile.budget.max)
+  const setBudget = useProfileStore((st) => st.setBudget)
   const frames: Partial<Record<SceneId, string>> = {
     hero: isMobile ? "/studio/v3-hero-mobile.webp" : "/studio/v3-hero-desktop.webp",
     kebutuhan: isMobile ? "/studio/v3-kebutuhan-mobile.webp" : "/studio/v3-kebutuhan-desktop.webp",
@@ -460,6 +530,7 @@ function StaticStudio({ isMobile }: { isMobile: boolean }) {
           {s.id === "kebutuhan" ? <NeedsList profileId={profileId} /> : null}
           {s.id === "rekomendasi" ? <ShowroomCards profileId={profileId} /> : null}
           {s.id === "bandingkan" ? <CompareTable profileId={profileId} /> : null}
+          {s.id === "anggaran" ? <BudgetPanel budget={budget} onBudget={setBudget} /> : null}
         </section>
       ))}
     </>
