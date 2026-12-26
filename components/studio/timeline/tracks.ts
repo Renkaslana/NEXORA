@@ -30,11 +30,11 @@ export interface Timeline {
   hover: ScalarKeys
   /** Urai vertikal section 02: 0 = utuh, 1 = keempat lapisan terpisah penuh. */
   explode: ScalarKeys
-  /** Section 03: 0 = satu pedestal, 1 = dua pedestal samping sudah meluncur keluar dan laptopnya mendarat. */
+  /** Section 03: 0 = pedestal samping di luar bingkai, 1 = keduanya sudah masuk bersama laptopnya. */
   split: ScalarKeys
   /** Section 04: 0 = tiga pedestal, 1 = pedestal kiri sejajar pedestal utama di depan rel ukur, kanan keluar. */
   compare: ScalarKeys
-  /** Section 05: 0 = cincin skala rata di pedestal, 1 = berdiri dan membesar jadi instrumen anggaran. */
+  /** Section 05: 0 = instrumen di bawah lantai, 1 = berdiri di belakang pedestal. */
   dial: ScalarKeys
   /** Section 06: 0 = lantai, 1 = pedestal naik satu tingkat di atas alas baru (pedestal final). */
   rise: ScalarKeys

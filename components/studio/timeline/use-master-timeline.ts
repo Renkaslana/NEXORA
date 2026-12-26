@@ -35,7 +35,8 @@ export function useMasterTimeline(
           trigger: el,
           start: "top top",
           end: "bottom bottom",
-          scrub: 0.8,
+          // Lenis sudah memberi inersia; scrub panjang di atasnya membuat gerak terasa tertinggal.
+          scrub: snap ? 0.8 : 0.2,
           invalidateOnRefresh: true,
           snap: reduced || !snap
             ? undefined

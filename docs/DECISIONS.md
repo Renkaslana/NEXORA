@@ -81,6 +81,15 @@ Urutan section: hero → "Satu budget. Banyak kemungkinan." → Cara Kerja → p
   10–15 MB per perangkat). Detail adegan dikerjakan di Blender GUI yang dipantau Fahren
   (`scripts/blender/live.py`, muat ulang otomatis). **Lenis** ditambahkan untuk scroll berinersia (disetujui
   Fahren). Adegan three.js tetap ada sampai pemutar sekuens siap.
+- **Perbaikan gerak & cahaya, 26 Des 2026** (draf, disetujui Fahren untuk dikerjakan; render akhir menunggu
+  penilaiannya): (1) kunci kamera dikurangi, tiap transisi satu busur; (2) jarak p antar-frame tidak lagi seragam:
+  `export-timeline.mjs` mengukur gerak di layar dan merapatkan frame di bagian cepat, petanya di
+  `components/studio/sequence/seq-manifest.ts` (dibuat otomatis, harus cocok dengan frame yang dirender);
+  (3) pedestal samping masuk/keluar bingkai bersama laptopnya; instrumen anggaran naik dari lantai di belakang
+  pedestal, bukan lagi berubah dari cincin pedestal; (4) panel pantulan dan lampu area tidak tampak di lantai
+  (dulu jadi kotak putih); dinding dan lis cahaya menerus, logam lebih gelap, oranye tidak lagi pucat; (5) `scrub`
+  0,2 saat Lenis aktif; (6) teks panggung lebih pekat (`STAGE_INK`) supaya lolos AA di atas render. Draf 50% ada di `public/studio/seq-draft`; `public/studio/seq` lama belum diganti dan
+  tidak cocok dengan timeline baru. Setelah render akhir: isi `seq`, ubah `SEQ.base`, hapus `seq-draft`.
 - **Polish visual landing, 17 Des 2026** (keputusan Fahren, mendekati gambar referensi): (1) aksen oranye di objek
   3D berupa garis/cincin oranye **solid tanpa pendar** (tanpa bloom/halo; aturan no-glow tetap); (2) ruang menjadi
   **interior arsitektur** ala referensi (langit-langit melengkung, lengkung, kolom, lantai mengilap), dibuat di

@@ -63,6 +63,8 @@ LIVE_VIEW = arg("--view", "hero3:desktop")
 SEQUENCE = "--sequence" in argv
 SEQ_RANGE = arg("--range", "")
 SEQ_STEP = int(arg("--step", "1"))
+SEQ_AT = arg("--at", "")  # indeks frame tertentu, dipisah koma (uji tampilan)
+SEQ_PREFIX = arg("--prefix", "seq")  # nama folder keluaran di scripts/blender/out
 SEQ_RES = {"desktop": (1600, 1000), "mobile": (720, 1558)}
 # --dial: sekuens instrumen anggaran (kamera diam section 05), satu frame per nilai slider.
 DIAL = "--dial" in argv
@@ -250,7 +252,7 @@ def build_materials():
     M["plate"] = mat("turntable", "#fafafa", rough=0.45)
     M["tick"] = mat("turntable_tick", "#9a9ea5", rough=0.5)
     M["cove"] = mat("studio_cove", "#f1f0ec", rough=0.9)
-    M["pedestal"] = mat("pedestal", "#d1d3d2", rough=0.2, metal=1.0)  # dipoles, sama dengan web (lighting pass)
+    M["pedestal"] = mat("pedestal", "#a4a8aa", rough=0.2, metal=1.0)  # dipoles, sama dengan web (lighting pass)
     bsdf = next(n for n in M["pedestal"].node_tree.nodes if n.type == "BSDF_PRINCIPLED")
     if "Anisotropic" in bsdf.inputs:  # serat melingkar (tangen bawaan radial di sumbu Z)
         bsdf.inputs["Anisotropic"].default_value = 0.6
@@ -290,6 +292,12 @@ def build_keyboard(M, parent):
     plate = Part("keyboard_plate", [M["kb_plate"]])
     kb_w, kb_d, kb_y = 0.272, 0.104, 0.036
     plate.box((kb_w + 0.006, kb_d + 0.006, 0.0004), (0, kb_y, top + 0.0002), "kb_plate", bevel=0.0015)
+    # Kisi speaker di kiri-kanan keyboard + celah udara di depan engsel.
+    for sx in (-1, 1):
+        for cx in range(4):
+            for cy in range(44):
+                plate.cyl(0.00062, 0.0003, (sx * (0.1435 + cx * 0.0021), kb_y - 0.048 + cy * 0.0022, top + 0.0001), "kb_plate", seg=8)
+    plate.box((0.12, 0.0022, 0.0004), (0, HINGE_Y - 0.007, top + 0.0001), "kb_plate", bevel=0.0002)
     plate_obj = plate.finish(parent)
 
     keys = Part("keyboard", [M["key"]])
@@ -604,12 +612,12 @@ def rot_x3(verts, a):
 
 
 def build_architecture(M):
-    satin = mat("arch_satin", "#c3c6c6", rough=0.34, metal=0.5)
-    wall = mat("arch_wall", "#d3d3d0", rough=0.92)
+    satin = mat("arch_satin", "#a9acad", rough=0.3, metal=0.85)
+    wall = mat("arch_wall", "#dcdbd8", rough=0.92)
     strip = mat("arch_strip", "#ffffff", rough=0.6, emit="#fffaf2", emit_strength=3.0)
-    portal = mat("arch_portal", "#f4f3ef", rough=0.95, emit="#fff7ee", emit_strength=0.9)
+    portal = mat("arch_portal", "#f4f3ef", rough=0.95, emit="#fff3e6", emit_strength=0.22)
     # Lantai poles seperti referensi: pantulan pedestal dan gerbang terbaca jelas tapi sedikit buram.
-    floor = mat("arch_floor", "#a7a8a6", rough=0.07, metal=0.0, coat=0.6)
+    floor = mat("arch_floor", "#8b8d8d", rough=0.12, metal=0.0, coat=0.5)
 
     # lantai mengilap, satu bidang
     bpy.ops.mesh.primitive_plane_add(size=40)
@@ -647,6 +655,8 @@ def build_architecture(M):
         v, f = extrude_outline(arch_outline(inner + 0.022, inner, legs), 0.05)
         v = [(x, y, z + 0.2) for x, y, z in v]
         obj_from_three(f"arch_strip_{k}", xform3(v, pos, rot), f, strip)
+        if k == 0:
+            continue  # gerbang utama terbuka: dinding, lis cahaya, dan gradasinya terlihat di baliknya
         v, f = extrude_outline(portal_outline(inner, legs), 0.01)
         v = [(x, y, z - 0.6) for x, y, z in v]
         obj_from_three(f"arch_portal_{k}", xform3(v, pos, rot), f, portal, smooth=False)
@@ -672,7 +682,8 @@ def build_architecture(M):
     win.location = three_to_blender((4.6, 1.7, -4.2))
     win.rotation_euler = (math.radians(90), 0, math.radians(-58))
     win.data.materials.append(mat("arch_window", "#ffffff", rough=1.0, emit="#fff8ef", emit_strength=6.0))
-    win.visible_camera = False  # hanya cahaya dan pantulannya, bidangnya sendiri tidak tampak
+    win.visible_camera = False  # hanya cahaya baurnya; bidang dan pantulannya di lantai tidak tampak
+    win.visible_glossy = False
 
     # Lampu lantai kecil hangat di kaki gerbang kanan: titik cahaya yang terpantul di lantai poles.
     lamp = mat("arch_lamp", "#ffd9b0", rough=0.4, emit="#ffb46b", emit_strength=18.0)
@@ -684,8 +695,8 @@ def build_architecture(M):
         o.data.materials.append(lamp)
 
     # cincin oranye solid di alur pedestal (pedestal.tsx): torus r 0,2982, tabung 0,0021, tinggi 0,0115
-    orange = mat("pedestal_orange", "#ff6a1a", rough=0.35, emit="#ff6a1a", emit_strength=1.2)
-    v, f = torus3(0.2982, 0.0021, math.tau, 192, 10)
+    orange = mat("pedestal_orange", "#2a0c00", rough=0.6, emit="#ff7a00", emit_strength=1.5)
+    v, f = torus3(0.2985, 0.0032, math.tau, 192, 10)
     obj_from_three("pedestal_orange", [(x, z + 0.0115, -y) for x, y, z in v], f, orange)
 
 
@@ -748,12 +759,16 @@ def lights():
         o.location = loc
         d = Vector(target) - Vector(loc)
         o.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
+        # Pantulan bentuk lampu di lantai poles = persegi putih; pantulan logam sudah diisi reflection_studio.
+        o.visible_glossy = False
         return o
 
-    area("key", (-1.8, -1.6, 2.4), (1.6, 1.6), 230, "#fff6ec")
-    area("top", (0.2, 0.2, 2.2), (2.2, 1.4), 110)
-    area("fill", (2.4, -1.2, 0.9), (2.0, 2.0), 45)
-    area("rim", (0.6, 1.6, 0.9), (1.4, 0.6), 120)
+    area("key", (-1.8, -1.6, 2.4), (1.6, 1.6), 230, "#fffaf4")
+    area("top", (0.2, 0.2, 2.2), (2.2, 1.4), 60)
+    area("fill", (2.4, -1.2, 0.9), (2.0, 2.0), 18)
+    # Mencuci dinding belakang supaya teks gelap di atasnya terbaca, tanpa menerangi pedestal.
+    area("wall_wash", (-1.5, -0.5, 4.2), (6.0, 1.0), 720, "#f4f6ff", target=(-2.0, 6.5, 1.2))
+    area("rim", (0.6, 1.6, 0.9), (1.4, 0.6), 150, "#ffe9d2")
     w = bpy.data.worlds.new("world")
     bpy.context.scene.world = w
     try:
@@ -763,7 +778,7 @@ def lights():
     bg = w.node_tree.nodes.get("Background")
     if bg:
         bg.inputs["Color"].default_value = srgb("#f1f0ec")
-        bg.inputs["Strength"].default_value = 0.18
+        bg.inputs["Strength"].default_value = 0.08
 
 
 def reflection_studio(cove):
@@ -785,8 +800,30 @@ def reflection_studio(cove):
         em = nt.nodes.new("ShaderNodeEmission")
         em.inputs["Color"].default_value = srgb(color)
         em.inputs["Strength"].default_value = strength * K
+        # Lantai poles tidak boleh memantulkan panel studio (jadi persegi terang mengambang): asal sinar pantul =
+        # posisi + arah balik × panjang sinar; kalau asalnya di lantai (z ≈ 0), panel tembus pandang.
+        geo = nt.nodes.new("ShaderNodeNewGeometry")
+        path = nt.nodes.new("ShaderNodeLightPath")
+        back = nt.nodes.new("ShaderNodeVectorMath")
+        back.operation = "SCALE"
+        nt.links.new(geo.outputs["Incoming"], back.inputs[0])
+        nt.links.new(path.outputs["Ray Length"], back.inputs["Scale"])
+        origin = nt.nodes.new("ShaderNodeVectorMath")
+        nt.links.new(geo.outputs["Position"], origin.inputs[0])
+        nt.links.new(back.outputs[0], origin.inputs[1])
+        xyz = nt.nodes.new("ShaderNodeSeparateXYZ")
+        nt.links.new(origin.outputs[0], xyz.inputs[0])
+        above = nt.nodes.new("ShaderNodeMath")
+        above.operation = "GREATER_THAN"
+        above.inputs[1].default_value = 0.0015
+        nt.links.new(xyz.outputs["Z"], above.inputs[0])
+        clear = nt.nodes.new("ShaderNodeBsdfTransparent")
+        mix = nt.nodes.new("ShaderNodeMixShader")
+        nt.links.new(above.outputs[0], mix.inputs[0])
+        nt.links.new(clear.outputs[0], mix.inputs[1])
+        nt.links.new(em.outputs[0], mix.inputs[2])
         out = nt.nodes.new("ShaderNodeOutputMaterial")
-        nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
+        nt.links.new(mix.outputs[0], out.inputs["Surface"])
         return m
 
     def glossy_only(o):
@@ -981,11 +1018,14 @@ CAMERAS = {
 # scripts/studio/export-timeline.mjs atas kode timeline web, jadi gerak render = gerak web.
 
 STAGGER = 0.12
-SIDE_X, SIDE_Z, SIDE_SCALE, SIDE_HOVER, DROP_FROM = 0.6, -0.18, 0.86, 0.06, 0.9
+SIDE_X, SIDE_Z, SIDE_SCALE, SIDE_HOVER, ENTER_X = 0.6, -0.18, 0.86, 0.06, 1.5
 EXIT_X, EXIT_Z = 1.3, 0.5
 RAIL_FROM, RAIL_TO, RAIL_Z = -0.95, 0.35, 0.42
 RISE_HEIGHT = 0.05
-DIAL_Y, DIAL_Z, DIAL_SCALE, DIAL_SWEEP = 0.5, -0.08, 1.25, math.pi * 1.5
+DIAL_Y, DIAL_Z, DIAL_SCALE, DIAL_SWEEP = 0.37, -0.4, 1.25, math.pi * 1.5
+# Geser gerbang utama per perangkat: di desktop tiangnya harus lewat di antara teks kiri dan objek tengah.
+GATE_SHIFT = {"desktop": 0.55, "mobile": -0.8}
+DIAL_HIDDEN_Y = -0.45  # instrumen naik dari lantai di belakang pedestal
 BUDGET_DEFAULT = (8_000_000 - 3_000_000) / (30_000_000 - 3_000_000)
 
 
@@ -1044,9 +1084,8 @@ def build_dial(M, parent):
     alu = mat("dial_alu", "#d1d3d2", rough=0.28, metal=1.0)
     housing = mat("dial_housing", "#9ea4a7", rough=0.35, metal=1.0)
     bolt = mat("dial_bolt", "#7d8487", rough=0.4, metal=1.0)
-    fill = mat("dial_fill", "#e4e3de", rough=0.55)
+    fill = mat("dial_fill", "#3a3d40", rough=0.55)
     disc = mat("dial_disc", "#24272a", rough=0.7)
-    spoke = mat("dial_spoke", "#cfcfca", rough=0.6)
     orange = bpy.data.materials.get("pedestal_orange") or mat(
         "pedestal_orange", "#ff6a1a", rough=0.35, emit="#ff6a1a", emit_strength=1.2)
 
@@ -1099,11 +1138,28 @@ def build_dial(M, parent):
     boxes("dial_needle", [((0.0018, 0.02, 0.0012), (0, -(PEDESTAL_TOP_R - 0.02), 0.0012), 0)], M["signal"], root)
 
     parts = empty("dial_parts", root)
-    disc_mesh("dial_fill", 0.272, -0.004, fill, parts)
+    disc_mesh("dial_fill", 0.272, -0.008, fill, parts)
+    # Dua belas pelat logam melingkar dengan celah oranye di antaranya, dan cincin bergerigi di tepi luar.
+    verts, faces, half, n = [], [], math.tau / 24 - 0.012, 12
+    for k in range(12):
+        a0 = math.tau * k / 12
+        base = len(verts)
+        for i in range(n + 1):
+            a = a0 - half + 2 * half * i / n
+            for r, z in ((0.203, -0.008), (0.203, -0.0022), (0.2045, -0.0008), (0.2575, -0.0008), (0.259, -0.0022), (0.259, -0.008)):
+                verts.append((math.cos(a) * r, math.sin(a) * r, z))
+        for i in range(n):
+            for j in range(5):
+                p0 = base + i * 6 + j
+                faces.append((p0, p0 + 6, p0 + 7, p0 + 1))
+        faces += [tuple(base + j for j in range(6)), tuple(base + n * 6 + j for j in reversed(range(6)))]
+    child("dial_plates", verts, faces, sat, parts, smooth_=False)
+    boxes("dial_knurl", [((0.007, 0.0045, 0.02), (math.cos(a) * 0.307, math.sin(a) * 0.307, -0.03), a)
+                         for a in (math.tau * i / 144 for i in range(144))], housing, parts)
     disc_mesh("dial_disc", 0.175, -0.002, disc, parts)
     torus_child("dial_outer", 0.285, 0.011, -0.002, alu, parts)
-    boxes("dial_spokes", [((0.07, 0.0012, 0.0004), (math.cos(a) * 0.228, math.sin(a) * 0.228, -0.0035), a)
-                          for a in (math.tau * i / 36 for i in range(36))], spoke, parts)
+    boxes("dial_spokes", [((0.055, 0.006, 0.0004), (math.cos(a) * 0.231, math.sin(a) * 0.231, -0.0045), a)
+                          for a in (math.tau * (i + 0.5) / 12 for i in range(12))], orange, parts)
     torus_child("dial_housing", 0.288, 0.022, -0.03, housing, parts)
     torus_child("dial_orange_in", 0.178, 0.0028, -0.0015, orange, parts, tube=12)
     torus_child("dial_orange_out", 0.27, 0.0022, -0.001, orange, parts, seg=192, tube=12)
@@ -1111,9 +1167,9 @@ def build_dial(M, parent):
     for i in range(6):
         a = math.tau * i / 6 + math.pi / 6
         cx, cy = math.cos(a) * 0.288, math.sin(a) * 0.288
-        clamps.append(((0.05, 0.042, 0.05), (cx, cy, -0.006), a))
+        clamps.append(((0.062, 0.066, 0.056), (cx + math.cos(a) * 0.004, cy + math.sin(a) * 0.004, -0.006), a))
         bx, by = cx + math.cos(a) * 0.006, cy + math.sin(a) * 0.006
-        bolts.append(((0.013, 0.013, 0.004), (bx, by, 0.02), a + math.pi / 4))
+        bolts.append(((0.017, 0.017, 0.006), (bx, by, 0.023), a + math.pi / 4))
     boxes("dial_clamps", clamps, sat, parts)
     boxes("dial_clamp_bolts", bolts, bolt, parts)
     mid = empty("dial_mid", parts)
@@ -1268,34 +1324,26 @@ class Sequence:
         s, c = f["split"], f["compare"]
         for k, (ped, lap) in enumerate(self.sides):
             d = -1 if k == 0 else 1
-            slide = ease_out3(clamp01(s / 0.7))
-            drop = ease_out3(clamp01((s - 0.45) / 0.55))
+            outside = (1 - s) * ENTER_X  # masuk/keluar bingkai bersama laptopnya
             if k == 0:
-                ped.location = (-SIDE_X * slide, 0, SIDE_Z * slide * (1 - c))
+                ped.location = (-SIDE_X - outside, 0, SIDE_Z * (1 - c))
             else:
-                ped.location = (SIDE_X * slide + c * EXIT_X, 0, SIDE_Z * slide - c * EXIT_Z)
+                ped.location = (SIDE_X + outside + c * EXIT_X, 0, SIDE_Z - c * EXIT_Z)
             vis = s > 0.001 and (k == 0 or c < 0.98)
             for o in [ped, *ped.children_recursive]:
                 o.hide_render = not vis
-            lap.location = (0, PEDESTAL_TOP * SIDE_SCALE + SIDE_HOVER + (1 - drop) * DROP_FROM, 0)
+            lap.location = (0, PEDESTAL_TOP * SIDE_SCALE + SIDE_HOVER, 0)
             lap.rotation_euler = (0, -d * math.radians(18) * (1 - c), 0)
-        self.rail.scale = (max(0.001, ease_out3(c)), 1, 1)
+        self.rail.scale = (max(0.001, c * s), 1, 1)
         for o in [self.rail, *self.rail.children_recursive]:
-            o.hide_render = c <= 0.001
+            o.hide_render = c * s <= 0.001
         # Instrumen anggaran (budget-dial.tsx).
         dv = f["dial"]
-        t = smooth(dv)
         show = dv > 0.001
         for o in [self.dial, *self.dial.children_recursive]:
             o.hide_render = not show
-        self.dial.location = (0, lerp(PEDESTAL_TOP + 0.0002, DIAL_Y, t), lerp(0, DIAL_Z, t))
-        self.dial.rotation_euler = (lerp(-math.pi / 2, 0, t), 0, 0)
-        self.dial.scale = (lerp(1, DIAL_SCALE, t),) * 3
-        self.ped_ticks.hide_render = show
-        grow = smooth(clamp01((dv - 0.25) / 0.75))
-        self.dial_parts.scale = (max(0.001, grow),) * 3
-        for o in [self.dial_parts, *self.dial_parts.children_recursive]:
-            o.hide_render = o.hide_render or grow <= 0.001
+        self.dial.location = (0, lerp(DIAL_HIDDEN_Y, DIAL_Y, dv), DIAL_Z)
+        self.dial.scale = (DIAL_SCALE,) * 3
         angle = budget * DIAL_SWEEP
         self.dial_ticks.rotation_euler = (0, 0, angle)
         self.dial_mid.rotation_euler = (0, 0, -angle * 0.5)
@@ -1305,6 +1353,11 @@ class Sequence:
         for o in bpy.data.objects:
             o.hide_viewport = o.hide_render
         bpy.context.view_layer.update()
+
+
+def place_gate(device):
+    for name in ("arch_frame_0", "arch_strip_0"):
+        bpy.data.objects[name].location.x = GATE_SHIFT[device]
 
 
 def load_timeline(device):
@@ -1334,11 +1387,12 @@ def setup_render():
     sc.cycles.use_denoising = True
     sc.view_settings.view_transform = "AgX"
     try:
-        sc.view_settings.look = "AgX - Base Contrast"
+        sc.view_settings.look = "AgX - Medium High Contrast"
     except Exception:
         pass
-    sc.view_settings.exposure = -0.2
+    sc.view_settings.exposure = 0.3
     sc.render.film_transparent = False
+    sc.render.use_persistent_data = True  # adegan tidak dibangun ulang tiap frame sekuens
     sc.render.image_settings.file_format = "PNG"
 
 
@@ -1385,14 +1439,16 @@ def run_sequence(laptop, lid, cover, internals):
         sc.render.resolution_x, sc.render.resolution_y = SEQ_RES[device]
         sc.cycles.preview_samples = 48
         sc.cycles.use_preview_denoising = True
+        place_gate(device)
         seq.apply(data["frames"][int(idx)])
         print("LIVE READY", LIVE_VIEW)
         return
     if DIAL:
         for device in DEVICES:
+            place_gate(device)
             frames = load_timeline(device)["frames"]
-            f = frames[round(DIAL_P * (len(frames) - 1))]
-            out_dir = ROOT / "scripts" / "blender" / "out" / f"seq-{device}-dial"
+            f = min(frames, key=lambda fr: abs(fr["p"] - DIAL_P))
+            out_dir = ROOT / "scripts" / "blender" / "out" / f"{SEQ_PREFIX}-{device}-dial"
             out_dir.mkdir(parents=True, exist_ok=True)
             sc.render.resolution_x, sc.render.resolution_y = SEQ_RES[device]
             sc.render.resolution_percentage = SCALE
@@ -1403,14 +1459,16 @@ def run_sequence(laptop, lid, cover, internals):
                 print("DIAL", device, i, flush=True)
         return
     for device in DEVICES:
+        place_gate(device)
         data = load_timeline(device)
         frames = data["frames"]
         a, b = (int(x) for x in SEQ_RANGE.split(":")) if SEQ_RANGE else (0, len(frames) - 1)
-        out_dir = ROOT / "scripts" / "blender" / "out" / f"seq-{device}"
+        out_dir = ROOT / "scripts" / "blender" / "out" / f"{SEQ_PREFIX}-{device}"
         out_dir.mkdir(parents=True, exist_ok=True)
         sc.render.resolution_x, sc.render.resolution_y = SEQ_RES[device]
         sc.render.resolution_percentage = SCALE
-        for i in range(a, b + 1, SEQ_STEP):
+        picks = [int(x) for x in SEQ_AT.split(",")] if SEQ_AT else range(a, b + 1, SEQ_STEP)
+        for i in picks:
             seq.apply(frames[i])
             sc.render.filepath = str(out_dir / f"{i:04d}.png")
             bpy.ops.render.render(write_still=True)

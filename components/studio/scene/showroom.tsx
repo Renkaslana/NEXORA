@@ -22,8 +22,8 @@ const SIDE_X = 0.6;
 const SIDE_Z = -0.18;
 const SIDE_SCALE = 0.86;
 const HOVER = 0.06;
-/** Laptop samping turun dari atas bingkai, bukan menembus logam pedestal. */
-const DROP_FROM = 0.9;
+/** Pedestal samping meluncur masuk dari luar bingkai bersama laptopnya, dan keluar dengan cara yang sama. */
+const ENTER_X = 1.5;
 
 const EXIT_X = 1.3;
 const EXIT_Z = 0.5;
@@ -66,9 +66,6 @@ function MeasuringRail({ railRef }: { railRef: React.Ref<Object3D> }) {
     </group>
   );
 }
-
-const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
-const easeOut = (t: number) => 1 - (1 - t) ** 3;
 
 /** Layar mati (kaca gelap) untuk laptop pembanding: yang menyala hanya laptop uji di tengah. */
 const offScreen = new MeshPhysicalMaterial({
@@ -132,28 +129,26 @@ export function Showroom({
     if (group.current) group.current.visible = s > 0.001;
     refs.current.forEach((r, i) => {
       const dir = i === 0 ? -1 : 1;
-      const slide = easeOut(clamp01(s / 0.7));
-      const drop = easeOut(clamp01((s - 0.45) / 0.55));
+      const outside = (1 - s) * ENTER_X;
       if (r.pedestal) {
         if (i === 0)
-          r.pedestal.position.set(-SIDE_X * slide, 0, SIDE_Z * slide * (1 - c));
+          r.pedestal.position.set(-SIDE_X - outside, 0, SIDE_Z * (1 - c));
         else
           r.pedestal.position.set(
-            SIDE_X * slide + c * EXIT_X,
+            SIDE_X + outside + c * EXIT_X,
             0,
-            SIDE_Z * slide - c * EXIT_Z,
+            SIDE_Z - c * EXIT_Z,
           );
         r.pedestal.visible = i === 0 || c < 0.98;
       }
       if (r.laptop) {
-        r.laptop.position.y =
-          PEDESTAL_TOP * SIDE_SCALE + HOVER + (1 - drop) * DROP_FROM;
+        r.laptop.position.y = PEDESTAL_TOP * SIDE_SCALE + HOVER;
         r.laptop.rotation.y = -dir * 18 * DEG * (1 - c); // menghadap sedikit ke tengah, lurus saat dibandingkan
       }
     });
     if (rail.current) {
-      rail.current.visible = c > 0.001;
-      rail.current.scale.x = Math.max(0.001, easeOut(c));
+      rail.current.visible = c * s > 0.001;
+      rail.current.scale.x = Math.max(0.001, c * s);
     }
   });
 

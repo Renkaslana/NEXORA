@@ -1,6 +1,6 @@
 """PNG sekuens Blender (scripts/blender/out/seq-*) → WebP di public/studio/seq/<nama>/.
 
-  python scripts/studio/convert-sequence.py [kualitas=72]
+  python scripts/studio/convert-sequence.py [kualitas=72] [folder tujuan=seq] [awalan sumber=seq]
 """
 import sys
 from pathlib import Path
@@ -9,10 +9,12 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 Q = int(sys.argv[1]) if len(sys.argv) > 1 else 72
+DEST = sys.argv[2] if len(sys.argv) > 2 else "seq"
+PREFIX = sys.argv[3] if len(sys.argv) > 3 else "seq"
 total = 0
-for src in sorted((ROOT / "scripts" / "blender" / "out").glob("seq-*")):
-    name = src.name[4:]  # seq-desktop → desktop, seq-desktop-dial → desktop-dial
-    dst = ROOT / "public" / "studio" / "seq" / name
+for src in sorted((ROOT / "scripts" / "blender" / "out").glob(f"{PREFIX}-*")):
+    name = src.name[len(PREFIX) + 1 :]  # seq-desktop → desktop, seq-desktop-dial → desktop-dial
+    dst = ROOT / "public" / "studio" / DEST / name
     dst.mkdir(parents=True, exist_ok=True)
     for png in sorted(src.glob("*.png")):
         out = dst / (png.stem + ".webp")

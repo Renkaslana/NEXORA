@@ -9,7 +9,7 @@ import { onClock, SCENES, type SceneId } from "@/components/studio/clock"
 import { type StudioQuality, useStudioQuality } from "@/components/studio/quality"
 import { desktopTimeline } from "@/components/studio/timeline/keyframes.desktop"
 import { mobileTimeline } from "@/components/studio/timeline/keyframes.mobile"
-import { SequencePlayer } from "./sequence/sequence-player"
+import { seqFrameSrc, SequencePlayer } from "./sequence/sequence-player"
 import { useSmoothScroll } from "./sequence/smooth-scroll"
 import { useMasterTimeline } from "@/components/studio/timeline/use-master-timeline"
 import { LaptopRender } from "@/components/ui/laptop-render"
@@ -115,6 +115,9 @@ function needRows(profile: LandingProfile) {
   ]
 }
 
+/** Teks di atas render abu-abu terang: lebih pekat dari token halaman putih supaya lolos AA (4,5:1; judul 3:1). */
+const STAGE_INK = "[&_.text-lab-soft]:text-[#3f4347] [&_.text-pointer-display]:text-[#c03f00]"
+
 const primaryButton =
   "inline-flex h-12 items-center gap-2 rounded-full bg-pointer px-6 text-[15px] font-semibold text-lab-ink transition-[background-color,transform] duration-150 hover:bg-pointer-hover active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lab-ink motion-reduce:transition-none"
 const secondaryLink =
@@ -176,10 +179,11 @@ function StaticHero({ isMobile }: { isMobile: boolean }) {
   return (
     <div className="relative h-svh overflow-hidden">
       <Image
-        src={isMobile ? "/studio/v3c-hero-mobile.webp" : "/studio/v3c-hero-desktop.webp"}
+        src={seqFrameSrc(isMobile ? "mobile" : "desktop", 0)}
         alt=""
         fill
         priority
+        unoptimized
         sizes="100vw"
         className="object-cover"
       />
@@ -209,10 +213,10 @@ function HeroCopy() {
 function ProfilePicker({ profileId, onProfile }: { profileId: LandingProfileId; onProfile: (id: LandingProfileId) => void }) {
   const profile = PROFILES.find((p) => p.id === profileId) ?? PROFILES[0]
   return (
-    <div className="pointer-events-auto mt-7">
-      <p className="mb-3 font-lab-mono text-xs text-lab-soft">Kamu lebih sering memakai laptop untuk</p>
+    <div className="pointer-events-auto mt-4 md:mt-7">
+      <p className="mb-2 md:mb-3 font-lab-mono text-xs text-lab-soft">Kamu lebih sering memakai laptop untuk</p>
       <PillGroup label="Aktivitas utama" options={PROFILES} value={profile.id} onValueChange={onProfile} />
-      <p className="mt-3 max-w-[44ch] text-sm text-lab-soft" aria-live="polite">
+      <p className="mt-2 max-w-[44ch] text-sm md:mt-3 text-lab-soft" aria-live="polite">
         {profile.line}
       </p>
     </div>
@@ -513,15 +517,16 @@ function LiveStudio({
       </nav>
 
       <div ref={container} className="relative" style={{ height: "1000svh" }}>
-        <div className="sticky top-0 h-svh overflow-hidden">
+        <div className={`sticky top-0 h-svh overflow-hidden ${STAGE_INK}`}>
           {/* Render diam Blender di sudut kamera yang sama (p 0) sampai Canvas + GLB siap, lalu Canvas memudar
               masuk di atasnya. Teks dan tombol sudah terbaca sejak awal. */}
           {fallbackGone ? null : (
             <Image
-              src={isMobile ? "/studio/v3c-hero-mobile.webp" : "/studio/v3c-hero-desktop.webp"}
+              src={seqFrameSrc(isMobile ? "mobile" : "desktop", 0)}
               alt=""
               fill
               priority
+              unoptimized
               sizes="100vw"
               className="object-cover"
             />
@@ -547,11 +552,11 @@ function LiveStudio({
                   <HeroCopy />
                 </div>
               ) : (
-                <div className="absolute inset-x-5 top-[12svh] md:inset-x-auto md:top-[12svh] md:left-[5.5vw] md:max-w-[30vw]">
+                <div className="absolute inset-x-5 top-[10svh] md:inset-x-auto md:top-[12svh] md:left-[5.5vw] md:max-w-[30vw]">
                   <h2 className="max-w-[16ch] text-[8.6vw] leading-[1.04] font-bold tracking-[-0.03em] md:text-[min(3.4vw,52px)]">
                     <Title id={s.id} />
                   </h2>
-                  <p className="mt-4 max-w-[38ch] text-base text-lab-soft">{COPY[s.id].body}</p>
+                  <p className="mt-3 max-w-[38ch] text-base text-lab-soft md:mt-4 md:max-w-[min(38ch,24vw)]">{COPY[s.id].body}</p>
                   {s.id === "kebutuhan" ? <ProfilePicker profileId={profileId} onProfile={setProfileId} /> : null}
                   {s.id === "final" ? <FinalActions /> : null}
                 </div>
@@ -605,16 +610,16 @@ function StaticStudio({ isMobile }: { isMobile: boolean }) {
   const budget = useProfileStore((st) => st.profile.budget.max)
   const setBudget = useProfileStore((st) => st.setBudget)
   const frames: Partial<Record<SceneId, string>> = {
-    hero: isMobile ? "/studio/v3c-hero-mobile.webp" : "/studio/v3c-hero-desktop.webp",
-    kebutuhan: isMobile ? "/studio/v3c-kebutuhan-mobile.webp" : "/studio/v3c-kebutuhan-desktop.webp",
+    hero: seqFrameSrc(isMobile ? "mobile" : "desktop", 0),
+    kebutuhan: seqFrameSrc(isMobile ? "mobile" : "desktop", 0.27),
   }
   return (
     <>
       <SiteHeader fixed={false} />
       {SCENES.map((s) => (
-        <section key={s.id} aria-label={s.label} className="relative flex min-h-svh flex-col overflow-hidden">
+        <section key={s.id} aria-label={s.label} className={`relative flex min-h-svh flex-col overflow-hidden ${STAGE_INK}`}>
           {frames[s.id] ? (
-            <Image src={frames[s.id]!} alt="" fill sizes="100vw" className="object-cover" priority={s.id === "hero"} />
+            <Image src={frames[s.id]!} alt="" fill unoptimized sizes="100vw" className="object-cover" priority={s.id === "hero"} />
           ) : null}
           <div className="relative px-5 pt-[12svh] md:px-[5.5vw] md:pt-[25svh]">
             {s.id === "hero" ? (

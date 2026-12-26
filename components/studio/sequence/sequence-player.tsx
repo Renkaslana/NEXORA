@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef } from "react"
 import { onClock, studioClock } from "../clock"
+import { SEQ_P } from "./seq-manifest"
 
 /**
  * Pemutar sekuens render Blender (DECISIONS "Landing jadi sekuens render Blender"). Scroll → `studioClock.p` →
@@ -17,11 +18,29 @@ export const SEQ = {
   dialFrames: 28,
   /** Rentang p saat instrumen berdiri dan kamera diam (keyframes: dial = 1 antara 0,76 dan 0,86). */
   dialHold: [0.76, 0.86] as const,
-  base: "/studio/seq",
+  /** Draf gerak & cahaya baru (resolusi rendah). Kembali ke "/studio/seq" setelah render akhir. */
+  base: "/studio/seq-draft",
+}
+
+/** Berkas frame terdekat dengan p: gambar awal sebelum pemutar siap, dan mode static. */
+export function seqFrameSrc(device: "desktop" | "mobile", p: number) {
+  return `${SEQ.base}/${device}/${pad(Math.round(frameAt(SEQ_P[device], p)), 4)}.webp`
 }
 
 const STRIDES = [16, 8, 4, 2, 1]
 const pad = (n: number, w: number) => String(n).padStart(w, "0")
+
+/** p → posisi frame pecahan; jarak p antar-frame tidak seragam (lihat seq-manifest). */
+function frameAt(ps: readonly number[], p: number) {
+  let lo = 0
+  let hi = ps.length - 1
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1
+    if (ps[mid] <= p) lo = mid
+    else hi = mid
+  }
+  return lo + Math.min(1, Math.max(0, (p - ps[lo]) / (ps[hi] - ps[lo])))
+}
 
 type Frames = (HTMLImageElement | null)[]
 
@@ -91,7 +110,7 @@ export function SequencePlayer({
           return
         }
       }
-      const x = p * (SEQ.frames - 1)
+      const x = frameAt(SEQ_P[device], p)
       const lo = nearest(frames.current, Math.floor(x), -1)
       const hi = nearest(frames.current, Math.ceil(x), 1)
       if (lo < 0 && hi < 0) return
