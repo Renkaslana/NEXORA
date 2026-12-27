@@ -169,6 +169,7 @@
 }
 .ls-compare thead th {
   padding-bottom: 12px;
+  text-wrap: balance;
   font-size: 16px;
   font-weight: 500;
 }
@@ -224,6 +225,20 @@
   line-height: 1.4;
 }
 
+@media (min-width: 768px) {
+  .ls-pick {
+    display: flex;
+    justify-content: space-between;
+  }
+  .ls-pick > div {
+    width: 44%;
+  }
+  .ls-pick > div + div {
+    margin-top: 0;
+    text-align: right;
+  }
+}
+
 /* Tablet tegak memakai susunan HP: gambar desktop terpotong di layar tinggi. */
 @media (min-width: 768px) and (min-aspect-ratio: 1/1) {
   .ls-dial-desktop {
@@ -240,10 +255,10 @@
   }
   .ls-copy {
     inset: 22svh auto auto 5.5vw;
-    max-width: 44vw;
+    max-width: 48vw;
   }
   .ls-title {
-    font-size: min(6.4vw, 12.5svh);
+    font-size: min(6.9vw, 13svh);
   }
   .ls-body {
     margin-top: 20px;
@@ -276,19 +291,15 @@
 
   .ls-pick {
     inset: auto 5.5vw 5svh;
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
   }
   .ls-pick > div {
     width: 27vw;
   }
-  .ls-pick > div + div {
-    margin-top: 0;
-    text-align: right;
-  }
   .ls-name {
-    font-size: clamp(20px, 1.8vw, 28px);
+    font-size: clamp(22px, 2.1vw, 32px);
+  }
+  .ls-price {
+    font-size: clamp(18px, 1.5vw, 23px);
   }
   .ls-pick .ls-specs {
     margin-top: 6px;
@@ -296,14 +307,19 @@
   }
 
   .ls-compare {
-    inset: 37svh 33.5vw auto;
+    inset: 36svh 33vw auto;
   }
   .ls-compare td,
   .ls-compare th {
-    padding: min(1.25svh, 12px) 0;
+    padding: min(1.35svh, 14px) 0;
+  }
+  .ls-compare table {
+    font-size: clamp(15px, 1.2vw, 18px);
   }
   .ls-compare thead th {
-    font-size: clamp(16px, 1.25vw, 19px);
+    font-size: clamp(17px, 1.45vw, 22px);
+    line-height: 1.2;
+    vertical-align: bottom;
   }
   .ls-extra {
     display: table-row;
@@ -318,6 +334,6 @@
     width: min(30vw, 420px);
   }
   .ls-amount {
-    font-size: clamp(34px, 3.4vw, 52px);
+    font-size: clamp(36px, 4vw, 60px);
   }
 }

@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import type { ReactNode } from "react"
+import { Fragment, type ReactNode } from "react"
 import { Wordmark } from "@/components/layout/navbar"
 import { Slider } from "@/components/ui/slider"
 import { getBudgetInsight, getShowroomCompare, getShowroomPicks, getWizardOptions } from "@/lib/api"
@@ -9,6 +9,16 @@ import { formatRupiah, formatRupiahShort, rupiahToWords } from "@/lib/format"
 import { useProfileStore } from "@/store/profile"
 import { DIAL_ARC } from "./dial-arc"
 import "./landing-sections.css"
+
+/** Nama laptop hanya boleh patah di spasi, bukan di tanda hubung ("D-Tech"). */
+function LaptopName({ name }: { name: string }) {
+  return name.split(" ").map((w, i) => (
+    <Fragment key={i}>
+      {i > 0 && " "}
+      <span className="whitespace-nowrap">{w}</span>
+    </Fragment>
+  ))
+}
 
 /**
  * Bagian landing baru di luar persona. Gambar latar dari scripts/blender/landing_scenes.py; teks, angka, tabel, dan
@@ -122,11 +132,11 @@ export function Bandingkan() {
           <thead>
             <tr>
               <th scope="col">
-                <Link href={`/laptop/${a.slug}`}>{a.name}</Link>
+                <Link href={`/laptop/${a.slug}`}><LaptopName name={a.name} /></Link>
               </th>
               <td />
               <th scope="col">
-                <Link href={`/laptop/${b.slug}`}>{b.name}</Link>
+                <Link href={`/laptop/${b.slug}`}><LaptopName name={b.name} /></Link>
               </th>
             </tr>
           </thead>

@@ -99,7 +99,9 @@ Urutan section: hero → "Satu budget. Banyak kemungkinan." → Cara Kerja → p
   bagian mengikuti referensi (satu layar, satu warna), perpindahannya satu gerak tersambung. Bagian di luar persona
   masih gambar diam dari `landing_scenes.py` + `grade_persona.py --landing`. Terang di belakang teks ditekan di gambar
   supaya lolos AA. Titik busur anggaran (`dial-arc.ts`) harus disalin ulang dari `busur.json` bila kameranya berubah.
-  Contoh laptop memakai profil Kantor. Optimasi perangkat (video, uji HP) dikerjakan di akhir.
+  Contoh laptop memakai profil Kantor. Optimasi perangkat (video, uji HP) dikerjakan di akhir. Polesan tampilan: layar
+  penutup menampilkan pertanyaan anggaran wizard (`screen-tanya.png`), laptop pilihan punya cahaya hangat sendiri, dan
+  cincin anggaran tinggal dua; selebihnya riak air.
 - **Contoh "Satu laptop, banyak dunia", 27 Des 2026** (Fahren: "buat contohnya"; **belum** dipakai di `/`, menunggu
   persetujuan arah): `/dev/persona` berisi empat dunia (gamer, kreator, mahasiswa, kantor) dengan laptop dan kamera
   yang sama. (1) Khusus adegan persona, latar gelap dan cahaya berwarna boleh, tetapi hanya sebagai cahaya di dalam

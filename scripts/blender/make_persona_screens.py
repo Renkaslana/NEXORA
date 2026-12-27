@@ -91,10 +91,28 @@ def kantor():
     return img
 
 
+def tanya():
+    """Pertanyaan pertama wizard, disederhanakan: jembatan dari landing gelap ke halaman yang terang."""
+    img = Image.new("RGB", (W, H), (250, 250, 249))
+    d = ImageDraw.Draw(img)
+    for i in range(5):
+        d.rounded_rectangle((660 + i * 124, 250, 764 + i * 124, 262), 6, fill=(255, 106, 26) if i == 0 else (222, 222, 218))
+    f = geist(104, 600)
+    t = "Berapa anggaranmu?"
+    d.text(((W - d.textlength(t, font=f)) / 2, 380), t, font=f, fill=(17, 17, 17))
+    d.rounded_rectangle((460, 690, 1460, 710), 10, fill=(222, 222, 218))
+    d.rounded_rectangle((460, 690, 860, 710), 10, fill=(255, 106, 26))
+    d.ellipse((824, 664, 896, 736), fill=(255, 255, 255), outline=(255, 106, 26), width=10)
+    d.rounded_rectangle((780, 860, 1140, 970), 55, fill=(17, 17, 17))
+    f = geist(44, 600)
+    d.text(((W - d.textlength("Lanjut", font=f)) / 2, 886), "Lanjut", font=f, fill=(255, 255, 255))
+    return img
+
+
 if __name__ == "__main__":
     silk([(120, 8, 2), (255, 58, 8), (190, 18, 4), (255, 132, 36)], 5).save(OUT / "screen-gamer.png")
     silk([(255, 140, 30), (236, 24, 84), (255, 92, 48), (190, 16, 70)], 9).save(OUT / "screen-kreator.png")
     mahasiswa().save(OUT / "screen-mahasiswa.png")
     kantor().save(OUT / "screen-kantor.png")
-    Image.new("RGB", (W, H), (250, 250, 249)).save(OUT / "screen-terang.png")
+    tanya().save(OUT / "screen-tanya.png")
     print("ok", math.prod((W, H)))

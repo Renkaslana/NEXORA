@@ -17,12 +17,13 @@ from PIL import Image
 SRC, DST = Path("scripts/blender/out/persona"), Path("public/studio/persona")
 
 
-def grade(f, dst, mobile, quality, edge=0.49, foot=None, head=None):
+def grade(f, dst, mobile, quality, edge=0.49, foot=None, head=None, glow=1.0):
     img = np.asarray(Image.open(f).convert("RGB"), np.float32) / 255
     h, w = img.shape[:2]
     lum = img.max(-1, keepdims=True)
     hot = img ** 2.2 * np.clip((lum - 0.55) / 0.45, 0, 1) ** 1.5
     bloom = sum(k * cv2.GaussianBlur(hot, (0, 0), h * s) for s, k in ((0.006, 0.16), (0.02, 0.12), (0.06, 0.10)))
+    bloom *= glow
     out = 1 - (1 - np.clip(img ** 2.2, 0, 1)) * (1 - np.clip(bloom, 0, 1))
     y, x = np.mgrid[0:h, 0:w].astype(np.float32)
     d = np.hypot((x / w - 0.58) / 0.75, (y / h - 0.5) / 0.75)
@@ -42,6 +43,10 @@ def grade(f, dst, mobile, quality, edge=0.49, foot=None, head=None):
     if foot and mobile:  # teks juga ada di bawah, di atas pantulan layar
         m = np.clip((y / h - foot) / 0.06, 0, 1)[..., None]
         out *= 1 - 0.80 * m * m * (3 - 2 * m)
+    if f.stem.startswith("anggaran"):  # ujung jauh permukaan air dilebur ke hitam, tanpa garis cakrawala
+        a, b = (0.205, 0.17) if mobile else (0.0, 0.22)
+        m = np.clip((y / h - a) / b, 0, 1)[..., None]
+        out *= m * m * (3 - 2 * m)
     out = out ** (1 / 2.2)
     out += np.random.default_rng(1).normal(0, 0.0055, (h, w, 1)).astype(np.float32)
     img8 = Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8))
@@ -55,7 +60,8 @@ if folder:
 elif "--landing" in sys.argv:  # bagian di luar persona; laptopnya lebih tinggi di gambar, batas redup ikut naik
     LAND = {"bandingkan": 0.36, "anggaran": 0.32}
     jobs = [(f, DST.parent / "landing", f.stem.endswith("mobile"), 88, LAND.get(f.stem.split("-")[0], 0.49), {"rekomendasi": 0.735, "bandingkan": 0.62, "penutup": 0.72}.get(f.stem.split("-")[0]),
-             {"pembuka": 0.24, "rekomendasi": 0.37, "penutup": 0.47}.get(f.stem.split("-")[0])) for f in sorted((SRC.parent / "landing").glob("*-*.png"))]
+             {"pembuka": 0.24}.get(f.stem.split("-")[0]),
+             0.25 if f.stem.startswith("penutup") else 1.0) for f in sorted((SRC.parent / "landing").glob("*-*.png"))]
 else:
     jobs = [(f, DST, f.stem.endswith("mobile"), 88) for f in sorted(SRC.glob("*-*.png"))]
 for d in {j[1] for j in jobs}:
