@@ -321,6 +321,31 @@
   outline-offset: 3px;
 }
 
+/* Saat halaman dibuka lampu panggung menyala perlahan; teks di atasnya langsung terbaca. */
+.ls-ignite {
+  position: absolute;
+  z-index: 9;
+  inset: 0;
+  background: #050506;
+  opacity: 0;
+  pointer-events: none;
+  animation: ls-ignite 1800ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+@keyframes ls-ignite {
+  0% {
+    opacity: 0.94;
+  }
+  28% {
+    opacity: 0.6;
+  }
+  38% {
+    opacity: 0.72;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
 /* Persona di landing: pilihan persona hanya tampil di keempat dunianya. */
 .ls-stage .ps-nav {
   transition: opacity 200ms ease-out;
@@ -492,6 +517,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .ls-ignite {
+    animation: none;
+  }
   .ls-scene,
   .ls-ask {
     transition-delay: 0ms !important;

@@ -24,8 +24,10 @@ const LABELS: Record<string, string> = {
   penutup: "Mulai",
   mulai: "Pertanyaan pertama",
 }
-const LAST = SPAN * (SECTIONS.length - 1)
-const SPAN_SVH = SPAN * 2
+/** Bingkai laptop pembuka yang membuka mengikuti scroll; sama dengan LEAD di landing_scenes.py. */
+const LEAD = 72
+const LAST = LEAD + SPAN * (SECTIONS.length - 1)
+const FRAME_SVH = 2
 
 export function LandingStage({ profiles }: { profiles: LandingProfile[] }) {
   const root = useRef<HTMLDivElement>(null)
@@ -41,11 +43,11 @@ export function LandingStage({ profiles }: { profiles: LandingProfile[] }) {
     if (!el || i < 0 || i >= SECTIONS.length) return
     const top = el.getBoundingClientRect().top + window.scrollY
     // Posisi scroll pindah seketika; pemutar yang mengejarnya dengan laju sendiri, jadi terbangnya selalu terlihat.
-    window.scrollTo({ top: top + (el.offsetHeight - window.innerHeight) * worldFrame(i, LAST), behavior: "instant" })
+    window.scrollTo({ top: top + (el.offsetHeight - window.innerHeight) * worldFrame(i, LAST, LEAD), behavior: "instant" })
   }, [])
 
   return (
-    <div ref={root} style={{ height: `${100 + (SECTIONS.length - 1) * SPAN_SVH}svh` }}>
+    <div ref={root} style={{ height: `${100 + LAST * FRAME_SVH}svh` }}>
       <div
         className="ps-stage ls-stage"
         onTouchStart={(e) => {
@@ -75,7 +77,8 @@ export function LandingStage({ profiles }: { profiles: LandingProfile[] }) {
               key={id}
               className="ps-world"
               data-state={i < world ? "past" : i === world ? "active" : "next"}
-              style={{ zIndex: SECTIONS.length - i }}
+              // Selalu di bawah kanvas (z 8): di atasnya, gambar diam menutupi animasi.
+              style={{ zIndex: i < world ? 3 : i === world ? 2 : 1 }}
             >
               <source media="(min-width: 768px) and (min-aspect-ratio: 1/1)" srcSet={`/studio/landing/${id}-desktop.webp`} />
               {/* Sudah WebP per perangkat; pengoptimal gambar hanya menambah kompresi kedua. */}
@@ -84,8 +87,9 @@ export function LandingStage({ profiles }: { profiles: LandingProfile[] }) {
           ) : null,
         )}
 
-        <PersonaPlayer root={root} base="/studio/landing" worlds={SECTIONS.length} last={LAST} paused={paused} onState={setState} />
+        <PersonaPlayer root={root} base="/studio/landing" worlds={SECTIONS.length} last={LAST} lead={LEAD} paused={paused} onState={setState} />
 
+        <div aria-hidden className="ls-ignite" />
         <Pembuka active={at === "pembuka"} />
         {WORLDS.map((w) => (
           <PersonaCopy key={w.id} world={w} profile={profiles.find((p) => p.id === w.id)} active={at === w.id} />

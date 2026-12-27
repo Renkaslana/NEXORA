@@ -103,6 +103,11 @@ Urutan section: hero → "Satu budget. Banyak kemungkinan." → Cara Kerja → p
   `landing-stage.tsx`; urutannya harus sama dengan `ORDER` di `landing_scenes.py`. Bingkai dimuat bertahap: rapat hanya
   di sekitar posisi, sisanya tiap 8 bingkai. Urutan buat ulang: `make_persona_screens.py`, `landing_scenes.py`
   (`--anim --gerbang`, `--loop`, lalu tanpa pilihan), `grade_persona.py --landing` (juga dengan `--seq` dan `--loop`).
+Hero (usulan Fahren): laptop tertutup berlogo SPECO di alas
+  bundar bergaris oranye solid, dengan cahaya dunia Gamer; 72 bingkai pembuka (`--buka`, `LEAD` di skrip dan
+  `landing-stage.tsx`) mengikuti scroll, boleh berhenti di tengah dan diputar balik, baru sesudahnya kamera terbang.
+  Gambar diam cadangan harus selalu di bawah kanvas (z 8). Air di bagian selain Pembuka dan Gamer masih dari render
+  lama yang riaknya diam; ikut diperbaiki saat render akhir.
   Terang di belakang teks ditekan di gambar
   supaya lolos AA. Titik busur anggaran (`dial-arc.ts`) harus disalin ulang dari `busur.json` bila kameranya berubah.
   Contoh laptop memakai profil Kantor. Optimasi perangkat (video, uji HP) dikerjakan di akhir. Polesan tampilan: layar

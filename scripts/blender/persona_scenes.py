@@ -35,6 +35,8 @@ VIEWS = {}
 BOOST = {}  # terang layar saat diam (bawaan 1.5); turun ke 1 saat kamera masuk
 STILL = set()  # bagian yang kameranya tidak hanyut saat diam (ada garis web yang harus menempel di gambar)
 FINAL = ""  # bagian yang layarnya bukan dunia lain: kamera masuk ke teksturnya sendiri sampai penuh
+START = {}  # kamera awal untuk bingkai LEAD: nama -> perangkat -> (posisi, target); melebur ke kamera biasa di bingkai 0
+LEAD = {}  # bagian yang punya bingkai pembuka sebelum bingkai 0 (--buka): nama -> jumlah; diamnya di bingkai -jumlah
 NOW, DEVICE = "", "desktop"  # adegan dan perangkat yang sedang dibangun
 YAW = -24
 # Sekuens gerak (--anim): tiap persona = diam bergerak pelan (HOLD), lalu kamera terbang masuk ke layar (EXIT). Layar
@@ -297,14 +299,14 @@ def water(tint="#050506", center=(0, 0), rings=1.0, rough=0.045):
 
     img = image_from("riak", surface(0), True)
 
-    def step(f, o=0.0):
-        px = np.ones((n, n, 4), np.float32)
-        px[..., :3] = surface(f, o)
-        img.pixels.foreach_set(px.ravel())
-        img.update()
-    ANIM.append(step)
     tex, bp = nt.nodes.new("ShaderNodeTexImage"), nt.nodes.new("ShaderNodeBump")
     tex.image, tex.extension, tex.interpolation = img, "EXTEND", "Cubic"
+
+    def step(f, o=0.0):  # gambar baru tiap langkah: piksel yang diganti di tempat tidak dimuat ulang oleh Cycles
+        old = tex.image
+        tex.image = image_from("riak", surface(f, o), True)
+        bpy.data.images.remove(old)
+    ANIM.append(step)
     bp.inputs["Strength"].default_value = 1.0
     bp.inputs["Distance"].default_value = 1 / 60
     nt.links.new(tex.outputs[0], bp.inputs["Height"])
@@ -347,7 +349,7 @@ def silk_material(name, edge, body, strength, density=0.10, power=2.6):
     return m
 
 
-def silk(name, pts, width, material, seed=0, folds=3.0, depth=0.05, nu=420, nv=110, flow=0.055, laps=1):
+def silk(name, pts, width, material, seed=0, folds=3.0, depth=0.05, nu=420, nv=110, flow=0.055, laps=1, sway=0.0):
     """Lembar kain mengikuti titik kendali (Catmull-Rom), berlipat ke arah kedalaman, memudar di semua tepinya."""
     P = np.array(pts, np.float32)
     P = np.vstack([2 * P[0] - P[1], P, 2 * P[-1] - P[-2]])
@@ -370,6 +372,7 @@ def silk(name, pts, width, material, seed=0, folds=3.0, depth=0.05, nu=420, nv=1
         a = q * flow
         f = (np.sin(V * folds * 2.1 + U * 5.0 + ph - a - o) + 0.55 * np.sin(V * folds * 4.3 - U * 7.5 + ph * 2.3 + a * 0.7 + o) + 0.25 * np.sin(V * folds * 8.1 + U * 11 + ph - a * 1.4 - 2 * o))
         lat = V * w + 0.10 * w * np.sin(V * folds * 3.0 + U * 6 + ph - a - o) + 0.16 * w * np.sin(U * 4.2 + ph - a * 0.8 - o) - 0.16 * w * np.sin(U * 4.2 + ph)
+        lat = lat + sway * w * (np.sin(U * 5.0 + V * 0.8 + ph - o) - np.sin(U * 5.0 + V * 0.8 + ph))  # nol di o = 0: sekuens tidak berubah
         pos = C[:, None] + S[:, None] * lat[..., None]
         pos[..., 1] += f * depth * (0.4 + w / max(width))
         return pos.reshape(-1, 3).astype(np.float32)
@@ -452,6 +455,17 @@ def rim(color, key="#ffffff", back=30, side=10, front=5, top=8):
     area("depan", (-0.65, -1.15, 0.55), (0.5, 0.35), front, key, target=(0, -0.05, 0.08), glossy=False)
 
 
+def pulse(name, amount, shift=(0, 0, 0)):
+    """Putaran: lampu bergeser dan bernapas, jadi kilap di badan laptop ikut berjalan. Nol di o = 0."""
+    o = bpy.data.objects[name]
+    loc, power = o.location.copy(), o.data.energy
+
+    def step(f, w=0.0):
+        o.location = loc + Vector(shift) * math.sin(w)
+        o.data.energy = power * (1 + amount * (1 - math.cos(w)) / 2)
+    ANIM.append(step)
+
+
 def dark_laptop():
     for k, c, r in (("alu", "#3a3b3f", 0.30), ("alu_pad", "#313236", 0.24), ("alu_dark", "#1d1e21", 0.36)):
         tune(k, c, r)
@@ -467,10 +481,12 @@ def gamer(place):
     backdrop("#ff8a3c", "#ff3a0a", "#8c0f02", 0.62, seed=3, shaft=0.55)
     water("#060303")
     hot = silk_material("bara", "#ffb066", "#ff2c04", 2.0, 0.05, 2.4)
-    silk("kain", [(0.05, 0.30, 0.02), (0.24, 0.34, 0.16), (0.34, 0.36, 0.36), (0.50, 0.34, 0.52), (0.72, 0.36, 0.86)], (0.03, 0.10, 0.13, 0.11, 0.14), hot, 1, 2.6)
-    silk("kain", [(-0.36, 0.40, 0.03), (-0.20, 0.42, 0.13), (-0.06, 0.44, 0.33), (0.06, 0.44, 0.52), (0.02, 0.46, 0.80)], (0.02, 0.05, 0.08, 0.07, 0.05), silk_material("bara2", "#ff7a30", "#d01a02", 1.3, 0.03, 2.8), 4, 2.2)
+    silk("kain", [(0.05, 0.30, 0.02), (0.24, 0.34, 0.16), (0.34, 0.36, 0.36), (0.50, 0.34, 0.52), (0.72, 0.36, 0.86)], (0.03, 0.10, 0.13, 0.11, 0.14), hot, 1, 2.6, sway=0.30)
+    silk("kain", [(-0.36, 0.40, 0.03), (-0.20, 0.42, 0.13), (-0.06, 0.44, 0.33), (0.06, 0.44, 0.52), (0.02, 0.46, 0.80)], (0.02, 0.05, 0.08, 0.07, 0.05), silk_material("bara2", "#ff7a30", "#d01a02", 1.3, 0.03, 2.8), 4, 2.2, sway=0.35)
     dust("#ff7a2a", 9, 110, 5)
     rim("#ff4a14", "#ffd2b4", 40, 14, 14, 10)
+    pulse("rim_kanan", 0.5, (0, -0.22, 0.10))
+    pulse("rim_belakang", 0.35, (-0.30, 0, 0))
     world("#120302", 0.25)
 
 
@@ -775,6 +791,10 @@ def fly(cam, device, f):
     """HOLD: kamera mendekat pelan. EXIT: berbelok ke depan layar lalu masuk sampai layar tepat memenuhi bingkai."""
     p0, p1, fov, _ = view(device)
     a, b = B.three_to_blender(p0), B.three_to_blender(p1)
+    if f < 0 and device in START.get(NOW, {}):
+        s0, s1 = START[NOW][device]
+        x = smooth(1 + f / LEAD[NOW])
+        a, b = B.three_to_blender(s0).lerp(a, x), B.three_to_blender(s1).lerp(b, x)
     drift = 0 if NOW in STILL else f / HOLD
     # laju halus tanpa henti: hanyut pelan terus berjalan, terbang ditambahkan di atasnya
     pos = a + (b - a) * 0.045 * drift + Vector((-0.018 * drift, 0, 0))
@@ -834,6 +854,31 @@ def render_to(path, size):
     print("PERSONA", Path(path).stem, flush=True)
 
 
+def rest_frame(persona):
+    return -LEAD[persona] if persona in LEAD else REST
+
+
+def lead():
+    """Bingkai sebelum bingkai 0 bagian pertama: out/<...>/buka/<perangkat>/0000.png."""
+    want = B.arg("--frames", "")
+    global DEVICE
+    for device in B.DEVICES:
+        DEVICE = device
+        dst = OUT / B.arg("--ke", "buka") / device
+        dst.mkdir(parents=True, exist_ok=True)
+        n = LEAD[ORDER[0]]
+        cam = build(ORDER[0])
+        aim(cam, device, ORDER[0])
+        clear_text_area(cam, device)
+        show = screen_world(ORDER[0], device)
+        for j in [int(x) for x in want.split(",")] if want else range(n):
+            for step in ANIM:
+                step(j - n)
+            show(j - n)
+            shutter(cam, device, j - n)
+            render_to(dst / f"{j:04d}.png", RES[device])
+
+
 def anim():
     """Sekuens: out/persona/seq/<perangkat>/0000.png. --frames a-b,c membatasi nomor bingkai (untuk uji)."""
     want = B.arg("--frames", "")
@@ -853,6 +898,8 @@ def anim():
             for persona in reversed(ORDER[1:]):
                 render_gate(persona, device)
         for k, persona in enumerate(ORDER):
+            if persona not in PERSONAS:
+                continue
             last = k == len(ORDER) - 1
             frames = [f for f in range(span + 1 if persona == FINAL else HOLD + 1 if last else span) if picks is None or k * span + f in picks]
             if not frames:
@@ -886,10 +933,10 @@ def loop():
             aim(cam, device, persona)
             clear_text_area(cam, device)
             screen_world(persona, device)
-            fly(cam, device, REST)
+            fly(cam, device, rest_frame(persona))
             for j in picks:
                 for step in ANIM:
-                    step(REST, 2 * math.pi * j / LOOP)
+                    step(rest_frame(persona), 2 * math.pi * j / LOOP)
                 render_to(dst / f"{k * LOOP + j:04d}.png", RES[device])
 
 
@@ -897,6 +944,8 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     if "--anim" in sys.argv:
         return anim()
+    if "--buka" in sys.argv:
+        return lead()
     if "--loop" in sys.argv:
         return loop()
     global DEVICE
@@ -907,7 +956,11 @@ def main():
             screen_world(persona, device)
             aim(cam, device, persona)
             clear_text_area(cam, device)
-            fly(cam, device, 0)
+            f = -LEAD.get(persona, 0)
+            if f:
+                for step in ANIM:
+                    step(f)
+            fly(cam, device, f)
             render_to(OUT / f"{persona}-{device}.png", RES[device])
 
 
