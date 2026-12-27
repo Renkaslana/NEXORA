@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import { archivo } from "@/app/fonts"
+import { FilmMeter } from "@/components/studio/landing/film-meter"
 import { LandingStage } from "@/components/studio/landing/landing-stage"
 import { getLandingProfiles } from "@/lib/api"
 
@@ -13,6 +14,7 @@ export default function LandingDraftPage() {
   return (
     <main className={`${archivo.variable} lp-type bg-[#050506]`}>
       <LandingStage profiles={getLandingProfiles()} />
+      <FilmMeter />
     </main>
   )
 }
