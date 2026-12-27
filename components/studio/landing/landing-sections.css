@@ -1,21 +1,25 @@
 /* Bagian landing baru (awalan ls-). CSS biasa: aturan Tailwind di next.config.ts mematikan CSS Modules. */
 .ls-scene {
-  position: relative;
-  height: 100svh;
-  min-height: 620px;
-  overflow: hidden;
-  isolation: isolate;
+  position: absolute;
+  z-index: 10;
+  inset: 0;
   color: #fff;
-  background: #050506;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms ease-in;
 }
-.ls-bg img,
+.ls-scene[data-active="true"] {
+  opacity: 1;
+  transition: opacity 420ms ease-out 200ms;
+}
+.ls-scene[data-active="true"] :is(a, .ls-slider) {
+  pointer-events: auto;
+}
 .ls-dial {
   position: absolute;
-  z-index: -1;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
 }
 .ls-dial-desktop {
   display: none;
@@ -49,9 +53,6 @@
   flex-direction: column;
   align-items: flex-start;
   pointer-events: none;
-}
-.ls-copy a {
-  pointer-events: auto;
 }
 .ls-title {
   font-family: var(--font-instrument), serif;
@@ -239,15 +240,167 @@
   }
 }
 
+/* Layar terakhir. --u = satu piksel tekstur layar (1920 x 1200, screen-tanya*.png) di halaman ini, jadi teks sungguhan
+   jatuh tepat di atas teks pada gambar. */
+.ls-ask {
+  --u: max(100svh / 1200, 216.44vw / 1200);
+  position: absolute;
+  z-index: 10;
+  inset: 0;
+  background: #fafaf9;
+  color: #111;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms ease-in;
+}
+.ls-ask[data-active="true"] {
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity 260ms ease-out;
+}
+.ls-ask > * {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+}
+.ls-steps {
+  top: calc(50% - 340 * var(--u));
+  display: flex;
+  gap: calc(8 * var(--u));
+}
+.ls-steps span {
+  width: calc(84 * var(--u));
+  height: calc(10 * var(--u));
+  border-radius: 99px;
+  background: #dededa;
+}
+.ls-steps span:first-child {
+  background: #ff6a1a;
+}
+.ls-ask h2 {
+  top: calc(50% - 236 * var(--u));
+  width: min-content;
+  text-align: center;
+  font-size: calc(72 * var(--u));
+  font-weight: 600;
+  line-height: calc(80 * var(--u));
+}
+.ls-ask-amount {
+  top: calc(50% - 40 * var(--u));
+  font-size: calc(48 * var(--u));
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.ls-ask-slider {
+  top: calc(50% + 97 * var(--u));
+  width: calc(452 * var(--u));
+  margin-top: 0;
+  translate: -50% -50%;
+}
+.ls-ask-slider [data-slot="slider-track"] {
+  background: #dededa;
+}
+.ls-ask-slider [data-slot="slider-thumb"]:focus-visible {
+  outline-color: #111;
+}
+.ls-ask-next {
+  top: calc(50% + 260 * var(--u));
+  display: grid;
+  width: calc(452 * var(--u));
+  height: max(48px, 80 * var(--u));
+  place-items: center;
+  border-radius: 999px;
+  background: #111;
+  color: #fff;
+  font-size: max(16px, 34 * var(--u));
+  font-weight: 600;
+}
+.ls-ask-next:focus-visible {
+  outline: 2px solid #ff6a1a;
+  outline-offset: 3px;
+}
+
+/* Persona di landing: pilihan persona hanya tampil di keempat dunianya. */
+.ls-stage .ps-nav {
+  transition: opacity 200ms ease-out;
+}
+.ls-stage .ps-nav[data-show="false"] {
+  opacity: 0;
+  pointer-events: none;
+}
+.ls-stage .ps-pause {
+  top: 10px;
+  right: 14px;
+}
+.ls-stage .ls-header {
+  padding-right: 62px;
+}
+.ls-jump button {
+  position: absolute;
+  z-index: 30;
+  top: 12px;
+  left: 50%;
+  translate: -50% 0;
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  background: #fff;
+  color: #0b0b0d;
+  font-weight: 500;
+}
+.ls-jump button:not(:focus-visible) {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 /* Tablet tegak memakai susunan HP: gambar desktop terpotong di layar tinggi. */
 @media (min-width: 768px) and (min-aspect-ratio: 1/1) {
+  .ls-ask {
+    --u: max(100svh / 1200, 100vw / 1920);
+  }
+  .ls-steps {
+    top: calc(50% - 350 * var(--u));
+    gap: calc(20 * var(--u));
+  }
+  .ls-steps span {
+    width: calc(104 * var(--u));
+    height: calc(12 * var(--u));
+  }
+  .ls-ask h2 {
+    top: calc(50% - 226 * var(--u));
+    width: max-content;
+    font-size: calc(104 * var(--u));
+    line-height: calc(124 * var(--u));
+  }
+  .ls-ask-amount {
+    top: calc(50% - 60 * var(--u));
+    font-size: calc(60 * var(--u));
+  }
+  .ls-ask-slider {
+    top: calc(50% + 100 * var(--u));
+    width: calc(1000 * var(--u));
+  }
+  .ls-ask-next {
+    width: calc(360 * var(--u));
+    height: calc(110 * var(--u));
+    font-size: calc(44 * var(--u));
+  }
+  .ls-stage .ps-pause {
+    top: auto;
+    right: 20px;
+    bottom: 28px;
+  }
   .ls-dial-desktop {
     display: block;
   }
   .ls-dial-mobile {
     display: none;
   }
-  .ls-header {
+  .ls-stage .ls-header {
     padding: 18px 5.5vw;
   }
   .ls-header nav {
@@ -335,5 +488,12 @@
   }
   .ls-amount {
     font-size: clamp(36px, 4vw, 60px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ls-scene,
+  .ls-ask {
+    transition-delay: 0ms !important;
   }
 }

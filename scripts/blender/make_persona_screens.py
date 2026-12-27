@@ -109,10 +109,29 @@ def tanya():
     return img
 
 
+def tanya_hp():
+    """Pertanyaan yang sama untuk HP: hanya 554 piksel tengah yang terlihat saat layar memenuhi bingkai tegak."""
+    img = Image.new("RGB", (W, H), (250, 250, 249))
+    d = ImageDraw.Draw(img)
+    for i in range(5):
+        d.rounded_rectangle((734 + i * 92, 260, 818 + i * 92, 270), 5, fill=(255, 106, 26) if i == 0 else (222, 222, 218))
+    f = geist(72, 600)
+    for i, t in enumerate(("Berapa", "anggaranmu?")):
+        d.text(((W - d.textlength(t, font=f)) / 2, 370 + i * 80), t, font=f, fill=(17, 17, 17))
+    d.rounded_rectangle((734, 690, 1186, 704), 7, fill=(222, 222, 218))
+    d.rounded_rectangle((734, 690, 915, 704), 7, fill=(255, 106, 26))
+    d.ellipse((891, 673, 939, 721), fill=(255, 255, 255), outline=(255, 106, 26), width=8)
+    d.rounded_rectangle((734, 860, 1186, 940), 40, fill=(17, 17, 17))
+    f = geist(34, 600)
+    d.text(((W - d.textlength("Lanjut", font=f)) / 2, 879), "Lanjut", font=f, fill=(255, 255, 255))
+    return img
+
+
 if __name__ == "__main__":
     silk([(120, 8, 2), (255, 58, 8), (190, 18, 4), (255, 132, 36)], 5).save(OUT / "screen-gamer.png")
     silk([(255, 140, 30), (236, 24, 84), (255, 92, 48), (190, 16, 70)], 9).save(OUT / "screen-kreator.png")
     mahasiswa().save(OUT / "screen-mahasiswa.png")
     kantor().save(OUT / "screen-kantor.png")
     tanya().save(OUT / "screen-tanya.png")
+    tanya_hp().save(OUT / "screen-tanya-hp.png")
     print("ok", math.prod((W, H)))

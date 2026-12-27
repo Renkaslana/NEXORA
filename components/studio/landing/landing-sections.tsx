@@ -21,25 +21,20 @@ function LaptopName({ name }: { name: string }) {
 }
 
 /**
- * Bagian landing baru di luar persona. Gambar latar dari scripts/blender/landing_scenes.py; teks, angka, tabel, dan
- * kontrol tetap elemen web. Laptop di gambar adalah ilustrasi, jadi nama produk selalu ditulis terpisah dari gambarnya.
+ * Bagian landing di luar persona: lapisan teks dan kontrol di atas satu kanvas (landing-stage.tsx). Laptop di gambar
+ * adalah ilustrasi, jadi nama produk selalu ditulis terpisah dari gambarnya.
  */
-function Scene({ id, label, children }: { id: string; label: string; children: ReactNode }) {
+function Scene({ id, label, active, children }: { id: string; label: string; active: boolean; children: ReactNode }) {
   return (
-    <section aria-label={label} className={`ls-scene ls-${id}`}>
-      <picture className="ls-bg">
-        <source media="(min-width: 768px) and (min-aspect-ratio: 1/1)" srcSet={`/studio/landing/${id}-desktop.webp`} />
-        {/* Sudah WebP per perangkat; pengoptimal gambar hanya menambah kompresi kedua. */}
-        <img src={`/studio/landing/${id}-mobile.webp`} alt="" loading={id === "pembuka" ? "eager" : "lazy"} />
-      </picture>
+    <section aria-label={label} inert={!active} data-active={active} className={`ls-scene ls-${id}`}>
       {children}
     </section>
   )
 }
 
-export function Pembuka() {
+export function Pembuka({ active }: { active: boolean }) {
   return (
-    <Scene id="pembuka" label="Pembuka">
+    <Scene id="pembuka" label="Pembuka" active={active}>
       <header className="ls-header">
         <Wordmark tone="cobalt" />
         <nav aria-label="Utama">
@@ -66,10 +61,10 @@ export function Pembuka() {
 /** Contoh memakai profil Kantor: laptop di tengah adalah dunia terakhir yang baru saja dilihat pengunjung. */
 const PROFILE = "kantor"
 
-export function Rekomendasi() {
+export function Rekomendasi({ active }: { active: boolean }) {
   const [best] = getShowroomPicks(PROFILE, 1)
   return (
-    <Scene id="rekomendasi" label="Rekomendasi">
+    <Scene id="rekomendasi" label="Rekomendasi" active={active}>
       <div className="ls-copy ls-center">
         <h2 className="ls-title">Satu yang paling cocok</h2>
         <p className="ls-body">Disusun dari kebutuhan, aktivitas, dan anggaranmu.</p>
@@ -96,7 +91,7 @@ export function Rekomendasi() {
   )
 }
 
-export function Bandingkan() {
+export function Bandingkan({ active }: { active: boolean }) {
   const [a, b] = getShowroomCompare(getShowroomPicks(PROFILE, 2).map((p) => p.slug))
   if (!a || !b) return null
   const rows: { label: string; extra?: true; a: string; b: string; win?: "a" | "b" }[] = [
@@ -119,7 +114,7 @@ export function Bandingkan() {
     </td>
   )
   return (
-    <Scene id="bandingkan" label="Bandingkan">
+    <Scene id="bandingkan" label="Bandingkan" active={active}>
       <div className="ls-copy ls-center">
         <h2 className="ls-title">Lihat bedanya</h2>
         <p className="ls-body">Harga, performa, dan bobot, berdampingan.</p>
@@ -173,13 +168,30 @@ function DialOverlay({ device, t }: { device: "desktop" | "mobile"; t: number })
   )
 }
 
-export function Anggaran() {
+function BudgetSlider({ labelId, className }: { labelId: string; className: string }) {
   const budget = useProfileStore((s) => s.profile.budget.max)
   const setBudget = useProfileStore((s) => s.setBudget)
+  return (
+    <Slider
+      aria-labelledby={labelId}
+      className={className}
+      min={RANGE.min}
+      max={RANGE.max}
+      step={RANGE.step}
+      value={[budget]}
+      onValueChange={([v]) => setBudget(v)}
+      thumbLabel="Anggaran maksimum"
+      getValueText={rupiahToWords}
+    />
+  )
+}
+
+export function Anggaran({ active }: { active: boolean }) {
+  const budget = useProfileStore((s) => s.profile.budget.max)
   const insight = getBudgetInsight(budget)
   const t = (budget - RANGE.min) / (RANGE.max - RANGE.min)
   return (
-    <Scene id="anggaran" label="Anggaran">
+    <Scene id="anggaran" label="Anggaran" active={active}>
       <DialOverlay device="desktop" t={t} />
       <DialOverlay device="mobile" t={t} />
       <div className="ls-copy">
@@ -191,17 +203,7 @@ export function Anggaran() {
           Anggaran maksimum
         </p>
         <p className="ls-amount">{formatRupiah(budget)}</p>
-        <Slider
-          aria-labelledby="ls-budget-label"
-          className="ls-slider"
-          min={RANGE.min}
-          max={RANGE.max}
-          step={RANGE.step}
-          value={[budget]}
-          onValueChange={([v]) => setBudget(v)}
-          thumbLabel="Anggaran maksimum"
-          getValueText={rupiahToWords}
-        />
+        <BudgetSlider labelId="ls-budget-label" className="ls-slider" />
         <div className="ls-range">
           <span>{formatRupiahShort(RANGE.min)}</span>
           <span>{formatRupiahShort(RANGE.max)}</span>
@@ -214,9 +216,9 @@ export function Anggaran() {
   )
 }
 
-export function Penutup() {
+export function Penutup({ active }: { active: boolean }) {
   return (
-    <Scene id="penutup" label="Mulai">
+    <Scene id="penutup" label="Mulai" active={active}>
       <div className="ls-copy ls-center">
         <h2 className="ls-title">Sekarang giliranmu</h2>
         <p className="ls-body">Jawab lima pertanyaan, lihat laptop yang cocok beserta alasannya.</p>
@@ -230,5 +232,25 @@ export function Penutup() {
         </div>
       </div>
     </Scene>
+  )
+}
+
+/** Akhir perjalanan: layar terakhir memenuhi halaman, isinya menjadi pertanyaan sungguhan. Ukurannya mengikuti gambar. */
+export function Mulai({ active }: { active: boolean }) {
+  const budget = useProfileStore((s) => s.profile.budget.max)
+  return (
+    <section aria-label="Pertanyaan pertama" inert={!active} data-active={active} className="ls-ask">
+      <div aria-hidden className="ls-steps">
+        {[0, 1, 2, 3, 4].map((i) => (
+          <span key={i} />
+        ))}
+      </div>
+      <h2 id="ls-ask-label">Berapa anggaranmu?</h2>
+      <p className="ls-ask-amount">{formatRupiah(budget)}</p>
+      <BudgetSlider labelId="ls-ask-label" className="ls-slider ls-ask-slider" />
+      <Link href="/rekomendasi/budget" className="ls-ask-next">
+        Lanjut
+      </Link>
+    </section>
   )
 }

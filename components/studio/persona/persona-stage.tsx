@@ -4,7 +4,7 @@ import { PauseIcon, PlayIcon } from "@phosphor-icons/react"
 import Link from "next/link"
 import { useCallback, useRef, useState } from "react"
 import type { LandingProfile, LandingProfileId } from "@/lib/api"
-import { PersonaPlayer, SPAN, worldFrame, type PlayerState } from "./persona-player"
+import { HOLD, PersonaPlayer, SPAN, worldFrame, type PlayerState } from "./persona-player"
 import "./persona-stage.css"
 
 /**
@@ -15,7 +15,7 @@ import "./persona-stage.css"
  * dan bingkai terakhirnya sama dengan bingkai pertama dunia itu. Teks memakai waktu sendiri, tidak ditarik scroll.
  * prefers-reduced-motion atau sekuens belum siap: gambar diam per dunia yang berganti dengan pudar.
  */
-const WORLDS: { id: LandingProfileId; line: string; dot: string }[] = [
+export const WORLDS: { id: LandingProfileId; line: string; dot: string }[] = [
   { id: "gamer", line: "Game berat, frame rate tinggi.", dot: "#ff3d12" },
   { id: "kreator", line: "Edit video dan desain, warna yang akurat.", dot: "#e6296f" },
   { id: "mahasiswa", line: "Skripsi, banyak tab, sesekali coding.", dot: "#f0b429" },
@@ -24,8 +24,41 @@ const WORLDS: { id: LandingProfileId; line: string; dot: string }[] = [
 
 /** Tinggi scroll per dunia: diam lalu terbang. */
 const SPAN_SVH = SPAN * 3
+const LAST = SPAN * (WORLDS.length - 1) + HOLD
 
 const src = (id: string, device: "desktop" | "mobile") => `/studio/persona/${id}-${device}.webp`
+
+export function PersonaCopy({ world, profile, active }: { world: (typeof WORLDS)[number]; profile?: LandingProfile; active: boolean }) {
+  if (!profile) return null
+  const n = profile.needs
+  const specs = [
+    { value: `${n.ramGb} GB`, label: "RAM" },
+    n.vramGb > 0 ? { value: `${n.vramGb} GB`, label: "Memori grafis" } : { value: `${n.batteryWh} Wh`, label: "Baterai" },
+    { value: `${n.storageGb} GB`, label: "SSD" },
+  ]
+  return (
+    <section aria-label={`Laptop untuk ${profile.label}`} inert={!active} className="ps-copy" data-active={active}>
+      <h2 className="ps-title">
+        <span className="ps-mask">
+          <span>{profile.label}</span>
+        </span>
+      </h2>
+      <p className="ps-line">{world.line}</p>
+      <p className="ps-note">Kebutuhan minimum (nilai contoh)</p>
+      <dl className="ps-specs">
+        {specs.map((s) => (
+          <div key={s.label}>
+            <dt>{s.label}</dt>
+            <dd>{s.value}</dd>
+          </div>
+        ))}
+      </dl>
+      <Link href="/rekomendasi/budget" className="ps-cta">
+        Cari laptop {profile.label}
+      </Link>
+    </section>
+  )
+}
 
 export function PersonaStage({ profiles }: { profiles: LandingProfile[] }) {
   const root = useRef<HTMLDivElement>(null)
@@ -39,7 +72,7 @@ export function PersonaStage({ profiles }: { profiles: LandingProfile[] }) {
     if (!el || i < 0 || i >= WORLDS.length) return
     const top = el.getBoundingClientRect().top + window.scrollY
     // Posisi scroll pindah seketika; pemutar yang mengejarnya dengan laju sendiri, jadi terbangnya selalu terlihat.
-    window.scrollTo({ top: top + (el.offsetHeight - window.innerHeight) * worldFrame(i), behavior: "instant" })
+    window.scrollTo({ top: top + (el.offsetHeight - window.innerHeight) * worldFrame(i, LAST), behavior: "instant" })
   }, [])
 
   return (
@@ -65,52 +98,17 @@ export function PersonaStage({ profiles }: { profiles: LandingProfile[] }) {
             data-state={i < active ? "past" : i === active ? "active" : "next"}
             style={{ zIndex: WORLDS.length - i }}
           >
-            <source media="(min-width: 768px)" srcSet={src(w.id, "desktop")} />
+            <source media="(min-width: 768px) and (min-aspect-ratio: 1/1)" srcSet={src(w.id, "desktop")} />
             {/* Sudah WebP per perangkat; pengoptimal gambar hanya menambah kompresi kedua. */}
             <img src={src(w.id, "mobile")} alt="" fetchPriority={i === 0 ? "high" : "auto"} />
           </picture>
         ))}
 
-        <PersonaPlayer root={root} worlds={WORLDS.length} paused={paused} onState={setState} />
+        <PersonaPlayer root={root} base="/studio/persona" worlds={WORLDS.length} last={LAST} paused={paused} onState={setState} />
 
-        {WORLDS.map((w, i) => {
-          const profile = profiles.find((p) => p.id === w.id)
-          if (!profile) return null
-          const n = profile.needs
-          const specs = [
-            { value: `${n.ramGb} GB`, label: "RAM" },
-            n.vramGb > 0 ? { value: `${n.vramGb} GB`, label: "Memori grafis" } : { value: `${n.batteryWh} Wh`, label: "Baterai" },
-            { value: `${n.storageGb} GB`, label: "SSD" },
-          ]
-          return (
-            <section
-              key={w.id}
-              aria-label={`Laptop untuk ${profile.label}`}
-              inert={i !== text}
-              className="ps-copy"
-              data-active={i === text}
-            >
-              <h2 className="ps-title">
-                <span className="ps-mask">
-                  <span>{profile.label}</span>
-                </span>
-              </h2>
-              <p className="ps-line">{w.line}</p>
-              <p className="ps-note">Kebutuhan minimum (nilai contoh)</p>
-              <dl className="ps-specs">
-                {specs.map((s) => (
-                  <div key={s.label}>
-                    <dt>{s.label}</dt>
-                    <dd>{s.value}</dd>
-                  </div>
-                ))}
-              </dl>
-              <Link href="/rekomendasi/budget" className="ps-cta">
-                Cari laptop {profile.label}
-              </Link>
-            </section>
-          )
-        })}
+        {WORLDS.map((w, i) => (
+          <PersonaCopy key={w.id} world={w} profile={profiles.find((p) => p.id === w.id)} active={i === text} />
+        ))}
 
         <nav aria-label="Pilih persona" className="ps-nav">
           {WORLDS.map((w, i) => (

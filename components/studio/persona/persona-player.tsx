@@ -5,26 +5,24 @@ import { useEffect, useRef, type RefObject } from "react"
 /**
  * Pemutar sekuens persona. Harus cocok dengan HOLD, EXIT, ORDER di scripts/blender/persona_scenes.py:
  * tiap dunia = HOLD bingkai diam bergerak pelan + EXIT bingkai terbang masuk ke layar, yang sejak awal menampilkan
- * dunia berikutnya; dunia terakhir hanya HOLD + 1.
+ * dunia berikutnya. Dipakai /dev/persona (empat dunia) dan landing (semua bagian, landing_scenes.py).
  */
 export const HOLD = 24
 const EXIT = 48
 export const SPAN = HOLD + EXIT
-const WORLD_COUNT = 4
-const LAST = SPAN * (WORLD_COUNT - 1) + HOLD
-const BASE = "/studio/persona/seq"
 /**
  * Putaran saat berhenti (--loop di skrip yang sama): kamera diam di bingkai REST, kain, air, dan uap terus bergerak.
  * Bingkai 0 putaran = bingkai REST sekuens; bingkai terakhir menyambung ke bingkai 0.
  */
-const LOOP_BASE = "/studio/persona/loop"
 const LOOP = 48
 const LOOP_FPS = 10
 const LOOP_AHEAD = 7
 
 /** Titik henti sebuah dunia, sebagai bagian 0–1 dari seluruh scroll. */
 const REST = 5
-export const worldFrame = (i: number) => (i * SPAN + (i === 0 ? 0 : REST)) / LAST
+export const worldFrame = (i: number, last: number) => Math.min(1, (i * SPAN + (i === 0 ? 0 : REST)) / last)
+/** Gambar desktop hanya untuk layar melebar; tablet tegak memakai gambar HP. */
+const WIDE = "(min-width: 768px) and (min-aspect-ratio: 1/1)"
 
 export interface PlayerState {
   /** Dunia yang dituju (navigasi). */
@@ -37,7 +35,8 @@ const IDLE_MS = 180
 /** Laju kejar per detik, dan batas atasnya supaya lompatan navigasi tetap terbaca sebagai terbang. */
 const FOLLOW = 9
 const MAX_FPS = 60
-const STRIDES = [8, 4, 2, 1]
+/** Berkas penuh hanya dimuat sejauh ini dari posisi; di luar itu cukup bingkai cadangan. */
+const NEAR = SPAN * 1.5
 /** Bingkai kelipatan ini selalu siap sebagai cadangan; sisanya didekode di sekitar posisi lalu dilepas lagi. */
 const ANCHOR = 8
 const AHEAD = 22
@@ -46,12 +45,18 @@ const KEEP = 30
 
 export function PersonaPlayer({
   root,
+  base,
   worlds,
+  last: LAST,
   paused,
   onState,
 }: {
   root: RefObject<HTMLDivElement | null>
+  /** Folder berisi seq/ dan loop/. */
+  base: string
   worlds: number
+  /** Nomor bingkai terakhir. */
+  last: number
   /** Hentikan putaran latar (tombol jeda); transisi karena scroll tetap jalan. */
   paused: boolean
   onState: (s: PlayerState) => void
@@ -72,7 +77,7 @@ export function PersonaPlayer({
     if (!el || !ctx || !wrap) return
 
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    const wide = window.matchMedia("(min-width: 768px)")
+    const wide = window.matchMedia(WIDE)
     const abort = new AbortController()
     const { signal } = abort
     // Berkas disimpan terkompresi; hanya bingkai di sekitar posisi yang didekode (di luar thread utama), supaya
@@ -163,7 +168,7 @@ export function PersonaPlayer({
         Array.from({ length: 6 }, async () => {
           for (const j of next) {
             if (signal.aborted || loop.files !== files) return
-            const res = await fetch(`${LOOP_BASE}/${device}/${String(k * LOOP + j).padStart(4, "0")}.webp`, { signal }).catch(() => null)
+            const res = await fetch(`${base}/loop/${device}/${String(k * LOOP + j).padStart(4, "0")}.webp`, { signal }).catch(() => null)
             if (res?.ok) files[j] = await res.blob().catch(() => null)
           }
         }),
@@ -226,7 +231,7 @@ export function PersonaPlayer({
       const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60
       last = now
       const k = Math.min(worlds - 1, Math.floor(target / SPAN))
-      const home = k * SPAN + REST
+      const home = Math.min(LAST, k * SPAN + REST)
       const aim = resting ? home : target
       const gap = aim - pos
       const step = gap * (1 - Math.exp(-dt * (resting && Math.abs(gap) <= HOLD ? FOLLOW / 3 : FOLLOW)))
@@ -240,7 +245,7 @@ export function PersonaPlayer({
       const box = wrap.getBoundingClientRect()
       const visible = box.bottom > 0 && box.top < window.innerHeight
       const still = done && resting
-      if (still) void openLoop(k)
+      if (still && home < LAST) void openLoop(k)
       // Mulai hanya bila semua berkas putaran ada, supaya tidak tersendat di tengah.
       const ready = loop.world === k && loop.files.length === LOOP && loop.files.every(Boolean)
       if (still && ready) pumpLoop()
@@ -279,7 +284,7 @@ export function PersonaPlayer({
         request()
         return
       }
-      const to = f > HOLD + (dir > 0 ? 5 : EXIT - 5) ? worldFrame(k + 1) : (k * SPAN + HOLD - 4) / LAST
+      const to = f > HOLD + (dir > 0 ? 5 : EXIT - 5) ? worldFrame(k + 1, LAST) : (k * SPAN + HOLD - 4) / LAST
       const top = wrap.getBoundingClientRect().top + window.scrollY
       window.scrollTo({ top: top + (wrap.offsetHeight - window.innerHeight) * to, behavior: "instant" })
     }
@@ -308,7 +313,7 @@ export function PersonaPlayer({
       if (pos >= 0) paint()
     }
 
-    const loadAll = async () => {
+    const loadAll = () => {
       const id = ++batch
       clearLoop()
       const device = wide.matches ? "desktop" : "mobile"
@@ -316,28 +321,41 @@ export function PersonaPlayer({
       decoding.clear()
       files = Array(LAST + 1).fill(null)
       frames = Array(LAST + 1).fill(null)
-      const seen = new Set<number>()
-      const start = Math.round(goal())
-      for (const stride of STRIDES) {
-        const list: number[] = []
-        for (let i = 0; i <= LAST; i += stride) if (!seen.has(i)) list.push(i)
-        list.forEach((i) => seen.add(i))
-        list.sort((a, b) => Math.abs(a - start) - Math.abs(b - start))
-        const next = list.values()
-        await Promise.all(
-          Array.from({ length: 8 }, async () => {
-            for (const i of next) {
-              if (signal.aborted || id !== batch) return
-              const res = await fetch(`${BASE}/${device}/${String(i).padStart(4, "0")}.webp`, { signal }).catch(() => null)
-              if (!res?.ok) continue
-              const file = await res.blob().catch(() => null)
-              if (signal.aborted || id !== batch) return
-              files[i] = file
-              if (i % ANCHOR === 0 || Math.abs(i - pos) <= AHEAD) void decode(i)
-            }
-          }),
-        )
+      const asked = new Uint8Array(LAST + 1)
+      pos = pos < 0 ? Math.round(goal()) : pos
+      /** Berikutnya: bingkai di dekat posisi dulu (jarang lalu rapat), lalu cadangan yang jauh. */
+      const pick = () => {
+        let best = -1
+        let score = Infinity
+        for (let i = 0; i <= LAST; i++) {
+          if (asked[i]) continue
+          const d = Math.abs(i - pos)
+          const anchor = i % ANCHOR === 0
+          if (!anchor && d > NEAR) continue
+          const v = d + (anchor ? 0 : i % 2 ? SPAN : SPAN / 2)
+          if (v < score) {
+            score = v
+            best = i
+          }
+        }
+        return best
       }
+      const worker = async () => {
+        while (!signal.aborted && id === batch) {
+          const i = pick()
+          if (i < 0) {
+            await new Promise((r) => setTimeout(r, 200))
+            continue
+          }
+          asked[i] = 1
+          const res = await fetch(`${base}/seq/${device}/${String(i).padStart(4, "0")}.webp`, { signal }).catch(() => null)
+          const file = res?.ok ? await res.blob().catch(() => null) : null
+          if (signal.aborted || id !== batch) return
+          files[i] = file
+          if (file && (i % ANCHOR === 0 || Math.abs(i - pos) <= AHEAD)) void decode(i)
+        }
+      }
+      for (let n = 0; n < 8; n++) void worker()
     }
 
     wake.current = () => {
@@ -360,7 +378,7 @@ export function PersonaPlayer({
       window.addEventListener("touchend", release, { passive: true, signal })
       window.addEventListener("touchcancel", release, { passive: true, signal })
       wide.addEventListener("change", loadAll, { signal })
-      void loadAll()
+      loadAll()
     }
     return () => {
       abort.abort()
@@ -369,7 +387,7 @@ export function PersonaPlayer({
       frames.forEach((f) => f?.close())
       clearLoop()
     }
-  }, [root, worlds, onState])
+  }, [root, base, worlds, LAST, onState])
 
   return <canvas ref={canvas} aria-hidden="true" className="ps-canvas" />
 }

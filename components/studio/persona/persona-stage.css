@@ -60,7 +60,7 @@
 .ps-title {
   font-family: var(--font-instrument), serif;
   font-weight: 400;
-  font-size: 21vw;
+  font-size: min(21vw, 13svh);
   line-height: 0.95;
   letter-spacing: -0.025em;
 }
@@ -210,7 +210,7 @@
   border-radius: 50%;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 768px) and (min-aspect-ratio: 1/1) {
   .ps-pause {
     top: auto;
     right: 32px;

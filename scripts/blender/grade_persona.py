@@ -3,7 +3,7 @@
 Jalankan dari root repo:  python scripts/blender/grade_persona.py
 scripts/blender/out/persona/*.png -> public/studio/persona/*.webp
 Dengan --seq atau --loop [kualitas]: out/persona/<seq|loop>/<perangkat>/*.png -> public/studio/persona/<seq|loop>/<perangkat>/
-Dengan --landing: out/landing/*.png -> public/studio/landing/*.webp
+Dengan --landing [--seq|--loop]: out/landing/... -> public/studio/landing/...
 """
 
 import sys
@@ -17,7 +17,7 @@ from PIL import Image
 SRC, DST = Path("scripts/blender/out/persona"), Path("public/studio/persona")
 
 
-def grade(f, dst, mobile, quality, edge=0.49, foot=None, head=None, glow=1.0, text=1.0):
+def grade(f, dst, mobile, quality, edge=0.49, foot=None, head=None, glow=1.0, text=1.0, horizon=False, white=0.0):
     img = np.asarray(Image.open(f).convert("RGB"), np.float32) / 255
     h, w = img.shape[:2]
     lum = img.max(-1, keepdims=True)
@@ -25,9 +25,10 @@ def grade(f, dst, mobile, quality, edge=0.49, foot=None, head=None, glow=1.0, te
     bloom = sum(k * cv2.GaussianBlur(hot, (0, 0), h * s) for s, k in ((0.006, 0.16), (0.02, 0.12), (0.06, 0.10)))
     bloom *= glow
     out = 1 - (1 - np.clip(img ** 2.2, 0, 1)) * (1 - np.clip(bloom, 0, 1))
+    out *= 1 + white * ((250 / 225) ** 2.2 - 1)  # layar terakhir naik ke putih halaman web (#fafaf9)
     y, x = np.mgrid[0:h, 0:w].astype(np.float32)
     d = np.hypot((x / w - 0.58) / 0.75, (y / h - 0.5) / 0.75)
-    out *= (1 - 0.30 * np.clip(d - 0.45, 0, 1) ** 1.5)[..., None]
+    out *= (1 - 0.30 * (1 - white) * np.clip(d - 0.45, 0, 1) ** 1.5)[..., None]
     if mobile:  # HP: teks ada di 9-36% atas, latarnya diredupkan halus supaya kontras aman
         m = np.clip((edge - y / h) / 0.10, 0, 1)
         m = (m * m * (3 - 2 * m))[..., None] * text
@@ -37,16 +38,16 @@ def grade(f, dst, mobile, quality, edge=0.49, foot=None, head=None, glow=1.0, te
         out = np.clip(lum + (out - lum) * (1 + 0.2 * m), 0, 1)  # penekanan terang membuat warna keabu-abuan
     if head and not mobile:  # desktop: teks di tengah atas, terang kabut dan kain ditekan sampai putih lolos AA
         m = np.clip((head - y / h) / 0.07, 0, 1)
-        m = (m * m * (3 - 2 * m))[..., None]
+        m = (m * m * (3 - 2 * m))[..., None] * text
         lum = out @ np.array([0.2126, 0.7152, 0.0722], np.float32)[:, None]
         out *= 1 - m + m * 0.85 / (1 + lum / 0.22)
     if foot and mobile:  # teks juga ada di bawah, di atas pantulan layar
         m = np.clip((y / h - foot) / 0.06, 0, 1)[..., None]
-        out *= 1 - 0.80 * m * m * (3 - 2 * m)
-    if f.stem.startswith("anggaran"):  # ujung jauh permukaan air dilebur ke hitam, tanpa garis cakrawala
+        out *= 1 - 0.80 * text * m * m * (3 - 2 * m)
+    if horizon:  # ujung jauh permukaan air dilebur ke hitam, tanpa garis cakrawala
         a, b = (0.205, 0.17) if mobile else (0.0, 0.22)
         m = np.clip((y / h - a) / b, 0, 1)[..., None]
-        out *= m * m * (3 - 2 * m)
+        out *= 1 - text * (1 - m * m * (3 - 2 * m))
     out = out ** (1 / 2.2)
     out += np.random.default_rng(1).normal(0, 0.0055, (h, w, 1)).astype(np.float32)
     img8 = Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8))
@@ -61,15 +62,39 @@ def text_on(i):
     return 1 - x * x * (3 - 2 * x)
 
 
-folder = next((x for x in ("seq", "loop") if f"--{x}" in sys.argv), None)
+NAMES = ["pembuka", "gamer", "kreator", "mahasiswa", "kantor", "rekomendasi", "bandingkan", "anggaran", "penutup", "mulai"]
+# batas redup atas (HP), bawah (HP), atas (desktop), kekuatan pendar; bawaan (0.49, None, None, 1)
+LOOK = {"pembuka": (0.49, None, 0.24, 1.0), "rekomendasi": (0.49, 0.735, None, 1.0), "bandingkan": (0.36, 0.62, None, 1.0),
+        "anggaran": (0.32, None, None, 1.0), "penutup": (0.49, 0.72, None, 0.25), "mulai": (0, None, None, 0.0)}
+
+
+def look(name, text=1.0):
+    return (*LOOK.get(name, (0.49, None, None, 1.0)), text, name == "anggaran")
+
+
+def look_at(i):
+    """Sekuens landing: paruh pertama terbang memakai olahan bagian asal, paruh kedua milik bagian tujuan."""
+    k, f = divmod(i, 72)
+    x = min(1, max(0, (f - 24) / 48))
+    a, b = look(NAMES[k]), look(NAMES[min(k + 1, len(NAMES) - 1)])
+    row = list(a if f < 48 else b)
+    row[3] = a[3] + (b[3] - a[3]) * x * x * (3 - 2 * x)
+    row[4] = text_on(i)
+    s = min(1, max(0, (f - 36) / 24)) if k == 8 else float(k > 8)
+    return (*row, s * s * (3 - 2 * s))
+
+
+folder = None if "--landing" in sys.argv else next((x for x in ("seq", "loop") if f"--{x}" in sys.argv), None)
 if folder:
     q = int(sys.argv[-1]) if sys.argv[-1].isdigit() else 76
     jobs = [(f, DST / folder / d, d == "mobile", q, 0.49, None, None, 1.0, text_on(int(f.stem)) if folder == "seq" else 1.0) for d in ("desktop", "mobile") for f in sorted((SRC / folder / d).glob("*.png"))]
-elif "--landing" in sys.argv:  # bagian di luar persona; laptopnya lebih tinggi di gambar, batas redup ikut naik
-    LAND = {"bandingkan": 0.36, "anggaran": 0.32}
-    jobs = [(f, DST.parent / "landing", f.stem.endswith("mobile"), 88, LAND.get(f.stem.split("-")[0], 0.49), {"rekomendasi": 0.735, "bandingkan": 0.62, "penutup": 0.72}.get(f.stem.split("-")[0]),
-             {"pembuka": 0.24}.get(f.stem.split("-")[0]),
-             0.25 if f.stem.startswith("penutup") else 1.0) for f in sorted((SRC.parent / "landing").glob("*-*.png"))]
+elif "--landing" in sys.argv:  # seluruh landing; --landing --seq / --loop untuk bingkainya
+    LAND, ROOT = SRC.parent / "landing", DST.parent / "landing"
+    jobs = [(f, ROOT, f.stem.endswith("mobile"), 88, *look(f.stem.split("-")[0])) for f in sorted(LAND.glob("*-*.png")) if f.stem.split("-")[0] in NAMES]
+    for kind in ("seq", "loop"):
+        if f"--{kind}" in sys.argv:
+            jobs = [(f, ROOT / kind / d, d == "mobile", 76, *(look_at(int(f.stem)) if kind == "seq" else look(NAMES[int(f.stem) // 48])))
+                    for d in ("desktop", "mobile") for f in sorted((LAND / kind / d).glob("*.png"))]
 else:
     jobs = [(f, DST, f.stem.endswith("mobile"), 88) for f in sorted(SRC.glob("*-*.png"))]
 for d in {j[1] for j in jobs}:

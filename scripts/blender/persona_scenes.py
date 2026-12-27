@@ -30,6 +30,12 @@ CAMERA = {
     "desktop": ((0.25, 0.235, 1.10), (-0.128, 0.152, 0), 26),
     "mobile": ((0.19, 0.40, 1.95), (0.015, 0.265, 0), 29),
 }
+# landing_scenes.py menambah bagiannya sendiri di sini: nama -> perangkat -> (posisi, target, fov, f-stop).
+VIEWS = {}
+BOOST = {}  # terang layar saat diam (bawaan 1.5); turun ke 1 saat kamera masuk
+STILL = set()  # bagian yang kameranya tidak hanyut saat diam (ada garis web yang harus menempel di gambar)
+FINAL = ""  # bagian yang layarnya bukan dunia lain: kamera masuk ke teksturnya sendiri sampai penuh
+NOW, DEVICE = "", "desktop"  # adegan dan perangkat yang sedang dibangun
 YAW = -24
 # Sekuens gerak (--anim): tiap persona = diam bergerak pelan (HOLD), lalu kamera terbang masuk ke layar (EXIT). Layar
 # laptop sejak awal menampilkan dunia berikutnya, dan bingkai terakhir terbang menyambung ke bingkai 0 dunia itu.
@@ -655,6 +661,8 @@ EXPOSURE = {"gamer": 0.2, "kreator": 0.2, "mahasiswa": 0.2, "kantor": 0.2}
 
 
 def build(persona):
+    global NOW
+    NOW = persona
     B.reset()
     B.MATS.clear()
     ANIM.clear()
@@ -697,12 +705,21 @@ def clear_text_area(cam, device):
             o.hide_render = device == "mobile" and 1 - v.y < 0.40
 
 
+def view(device):
+    return VIEWS[NOW][device] if NOW in VIEWS else (*CAMERA[device], {"kantor": 1.6}.get(NOW, 3.2))
+
+
+def focus():
+    """Titik fokus saat diam: laptop utama."""
+    return bpy.data.objects["laptop"].location + Vector((0, 0, 0.1)) if NOW in VIEWS else Vector((0, 0, 0.15))
+
+
 def aim(cam, device, persona):
-    pos, target, fov = CAMERA[device]
+    pos, target, fov, stop = view(device)
     B.set_camera(cam, pos, target, fov)
     cam.data.dof.use_dof = True
-    cam.data.dof.focus_distance = (B.three_to_blender(pos) - Vector((0, 0, 0.15))).length
-    cam.data.dof.aperture_fstop = {"kantor": 1.6}.get(persona, 3.2)
+    cam.data.dof.focus_distance = (B.three_to_blender(pos) - focus()).length
+    cam.data.dof.aperture_fstop = stop
 
 
 def gate_path(persona, device):
@@ -712,8 +729,7 @@ def gate_path(persona, device):
 def render_gate(persona, device):
     """Bingkai 0 sebuah dunia selebar layar laptop (16:10), linear, untuk dipasang di layar dunia sebelumnya."""
     cam = build(persona)
-    if persona != ORDER[-1]:
-        screen_world(persona, device)
+    screen_world(persona, device)
     aim(cam, device, persona)
     clear_text_area(cam, device)
     for step in ANIM:
@@ -729,6 +745,8 @@ def render_gate(persona, device):
 
 def screen_world(persona, device):
     """Pasang dunia berikutnya di layar. Isinya tidak pernah berubah; hanya terangnya turun ke nilai asli saat masuk."""
+    if persona == ORDER[-1]:
+        return lambda f: None
     nt = B.MATS["screen"].node_tree
     out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
     tex, em = nt.nodes.new("ShaderNodeTexImage"), nt.nodes.new("ShaderNodeEmission")
@@ -738,7 +756,7 @@ def screen_world(persona, device):
     nt.links.new(em.outputs[0], out.inputs["Surface"])
 
     def update(f):
-        em.inputs["Strength"].default_value = 1.5 - 0.5 * smooth(away(f) / 0.8)
+        em.inputs["Strength"].default_value = 1 + (BOOST.get(persona, 1.5) - 1) * (1 - smooth(away(f) / 0.8))
     update(0)
     return update
 
@@ -755,10 +773,11 @@ def smooth(x):
 
 def fly(cam, device, f):
     """HOLD: kamera mendekat pelan. EXIT: berbelok ke depan layar lalu masuk sampai layar tepat memenuhi bingkai."""
-    fov = CAMERA[device][2]
-    a, b = B.three_to_blender(CAMERA[device][0]), B.three_to_blender(CAMERA[device][1])
+    p0, p1, fov, _ = view(device)
+    a, b = B.three_to_blender(p0), B.three_to_blender(p1)
+    drift = 0 if NOW in STILL else f / HOLD
     # laju halus tanpa henti: hanyut pelan terus berjalan, terbang ditambahkan di atasnya
-    pos = a + (b - a) * 0.045 * (f / HOLD) + Vector((-0.018 * f / HOLD, 0, 0))
+    pos = a + (b - a) * 0.045 * drift + Vector((-0.018 * drift, 0, 0))
     q0 = (b - pos).to_track_quat("-Z", "Y")
     e = smooth(away(f))
     if e > 0:
@@ -783,7 +802,7 @@ def fly(cam, device, f):
         cam.location = pos
         cam.rotation_mode = "QUATERNION"
         cam.rotation_quaternion = q0
-        cam.data.dof.focus_distance = (pos - Vector((0, 0, 0.15))).length
+        cam.data.dof.focus_distance = (pos - focus()).length
 
 
 def shutter(cam, device, f):
@@ -824,8 +843,10 @@ def anim():
         for part in want.split(","):
             lo, _, hi = part.partition("-")
             picks.update(range(int(lo), int(hi or lo) + 1))
+    global DEVICE
     span = HOLD + EXIT
     for device in B.DEVICES:
+        DEVICE = device
         dst = OUT / B.arg("--ke", "seq") / device
         dst.mkdir(parents=True, exist_ok=True)
         if "--gerbang" in sys.argv:  # dari belakang: layar tiap dunia memuat dunia sesudahnya
@@ -833,19 +854,18 @@ def anim():
                 render_gate(persona, device)
         for k, persona in enumerate(ORDER):
             last = k == len(ORDER) - 1
-            frames = [f for f in range(HOLD + 1 if last else span) if picks is None or k * span + f in picks]
+            frames = [f for f in range(span + 1 if persona == FINAL else HOLD + 1 if last else span) if picks is None or k * span + f in picks]
             if not frames:
                 continue
             cam = build(persona)
             aim(cam, device, persona)
             clear_text_area(cam, device)
             bpy.context.view_layer.update()
-            show = None if last else screen_world(persona, device)
+            show = screen_world(persona, device)
             for f in frames:
                 for step in ANIM:
                     step(f)
-                if show:
-                    show(f)
+                show(f)
                 shutter(cam, device, f)
                 render_to(dst / f"{k * span + f:04d}.png", RES[device])
 
@@ -854,7 +874,9 @@ def loop():
     """Putaran saat berhenti: out/persona/loop/<perangkat>/<dunia * LOOP + bingkai>.png."""
     want = B.arg("--frames", "")
     picks = [int(x) for x in want.split(",")] if want else range(LOOP)
+    global DEVICE
     for device in B.DEVICES:
+        DEVICE = device
         dst = OUT / "loop" / device
         dst.mkdir(parents=True, exist_ok=True)
         for k, persona in enumerate(ORDER):
@@ -863,8 +885,7 @@ def loop():
             cam = build(persona)
             aim(cam, device, persona)
             clear_text_area(cam, device)
-            if persona != ORDER[-1]:
-                screen_world(persona, device)
+            screen_world(persona, device)
             fly(cam, device, REST)
             for j in picks:
                 for step in ANIM:
@@ -878,13 +899,15 @@ def main():
         return anim()
     if "--loop" in sys.argv:
         return loop()
+    global DEVICE
     for persona in PERSONAS:
-        cam = build(persona)
         for device in B.DEVICES:
-            if persona != ORDER[-1]:
-                screen_world(persona, device)
+            DEVICE = device
+            cam = build(persona)
+            screen_world(persona, device)
             aim(cam, device, persona)
             clear_text_area(cam, device)
+            fly(cam, device, 0)
             render_to(OUT / f"{persona}-{device}.png", RES[device])
 
 

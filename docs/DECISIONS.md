@@ -96,8 +96,14 @@ Urutan section: hero → "Satu budget. Banyak kemungkinan." → Cara Kerja → p
   tidak menimpa laptop di 1366×768; tabel 04 berlatar kartu di bawah 1280 px.
 - **Landing baru gelap dan bersambung, 27 Des 2026** (disetujui Fahren; draf di `/dev/landing`, `/` belum diganti).
   Alur: pembuka, persona, rekomendasi, bandingkan, anggaran, penutup putih yang menyatu dengan wizard. Tampilan per
-  bagian mengikuti referensi (satu layar, satu warna), perpindahannya satu gerak tersambung. Bagian di luar persona
-  masih gambar diam dari `landing_scenes.py` + `grade_persona.py --landing`. Terang di belakang teks ditekan di gambar
+  bagian mengikuti referensi (satu layar, satu warna), perpindahannya satu gerak tersambung: layar tiap laptop sejak
+  awal berisi bagian berikutnya dan kamera terbang masuk ke sana (cara yang sama untuk semua bagian; menggantikan
+  rencana "dua laptop melangkah maju" dan "riak menjadi busur"). Layar penutup memenuhi halaman lalu menjadi pertanyaan
+  sungguhan (`Mulai`, ukurannya mengikuti `screen-tanya*.png`); "Lanjut" membuka langkah anggaran wizard. Satu panggung
+  `landing-stage.tsx`; urutannya harus sama dengan `ORDER` di `landing_scenes.py`. Bingkai dimuat bertahap: rapat hanya
+  di sekitar posisi, sisanya tiap 8 bingkai. Urutan buat ulang: `make_persona_screens.py`, `landing_scenes.py`
+  (`--anim --gerbang`, `--loop`, lalu tanpa pilihan), `grade_persona.py --landing` (juga dengan `--seq` dan `--loop`).
+  Terang di belakang teks ditekan di gambar
   supaya lolos AA. Titik busur anggaran (`dial-arc.ts`) harus disalin ulang dari `busur.json` bila kameranya berubah.
   Contoh laptop memakai profil Kantor. Optimasi perangkat (video, uji HP) dikerjakan di akhir. Polesan tampilan: layar
   penutup menampilkan pertanyaan anggaran wizard (`screen-tanya.png`), laptop pilihan punya cahaya hangat sendiri, dan
