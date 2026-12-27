@@ -18,8 +18,8 @@ export const SEQ = {
   dialFrames: 28,
   /** Rentang p saat instrumen berdiri dan kamera diam (keyframes: dial = 1 antara 0,76 dan 0,86). */
   dialHold: [0.76, 0.86] as const,
-  /** Draf gerak & cahaya baru (resolusi rendah). Kembali ke "/studio/seq" setelah render akhir. */
-  base: "/studio/seq-draft",
+  /** Render akhir. Harus cocok dengan seq-manifest.ts. */
+  base: "/studio/seq",
 }
 
 /** Berkas frame terdekat dengan p: gambar awal sebelum pemutar siap, dan mode static. */
