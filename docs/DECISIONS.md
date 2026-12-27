@@ -116,18 +116,16 @@ Hero (usulan Fahren): laptop tertutup berlogo SPECO di alas
   Contoh laptop memakai profil Kantor. Optimasi perangkat (video, uji HP) dikerjakan di akhir. Polesan tampilan: layar
   penutup menampilkan pertanyaan anggaran wizard (`screen-tanya.png`), laptop pilihan punya cahaya hangat sendiri, dan
   cincin anggaran tinggal dua; selebihnya riak air.
-- **Font, gambar tajam, dan tingkat kualitas landing, 27-28 Des 2026
-
-- **Font:** Archivo untuk judul (lebar 112%, tebal 600) dan teks, hanya di `/dev/landing`, `/dev/alur`, `/dev/persona`.
-  Tujuh ukuran di kelas `lp-type` (`persona-stage.css`); jangan menambah ukuran baru di luar itu.
-- **Gambar:** `render_tajam.sh` lalu `grade_film.py --lanjut` menulis `public/studio/film/` (72 MB, tidak masuk git).
-  Tingkat `tajam` 1.613 px (HP 900 px); tingkat `ringan` 960 px (HP 540 px) dengan satu gambar tajam saat kamera berhenti.
-- **Pemilihan tingkat:** `components/studio/take/film.ts`. Hemat data, 2G/3G, memori atau inti CPU di bawah 4 langsung
-  `ringan`; selain itu `tajam` dan turun sendiri bila gerak tersendat atau unduhan lambat. QA: `?kualitas=ringan|tajam`.
-- **Tablet tegak:** bagian bedah ditampilkan setinggi layar dan sisinya dilebur ke hitam, tanpa render tambahan.
-- **Latar anggaran** memakai gambar 1x512 piksel, bukan `linear-gradient`: gradasi CSS menghentikan GPU sekitar 0,22 detik.
-- **Belum diputuskan:** tempat menyimpan `public/studio/film/` untuk deploy. Belum diuji di HP sungguhan.
-
+- **Font, gambar tajam, dan tingkat kualitas landing, 27-28 Des 2026:**
+  - **Font:** Archivo untuk judul (lebar 112%, tebal 600) dan teks, hanya di `/dev/landing`, `/dev/alur`, `/dev/persona`.
+    Tujuh ukuran di kelas `lp-type` (`persona-stage.css`); jangan menambah ukuran baru di luar itu.
+  - **Gambar:** `render_tajam.sh` lalu `grade_film.py --lanjut` menulis `public/studio/film/` (72 MB, tidak masuk git).
+    Tingkat `tajam` 1.613 px (HP 900 px); tingkat `ringan` 960 px (HP 540 px) dengan satu gambar tajam saat kamera berhenti.
+  - **Pemilihan tingkat:** `components/studio/take/film.ts`. Hemat data, 2G/3G, memori atau inti CPU di bawah 4 langsung
+    `ringan`; selain itu `tajam` dan turun sendiri bila gerak tersendat atau unduhan lambat. QA: `?kualitas=ringan|tajam`.
+  - **Tablet tegak:** bagian bedah ditampilkan setinggi layar dan sisinya dilebur ke hitam, tanpa render tambahan.
+  - **Latar anggaran** memakai gambar 1x512 piksel, bukan `linear-gradient`: gradasi CSS menghentikan GPU sekitar 0,22 detik.
+  - **Belum diputuskan:** tempat menyimpan `public/studio/film/` untuk deploy. Belum diuji di HP sungguhan.
 - **Alur baru dipasang di `/dev/landing`, 27 Des 2026** (disetujui Fahren). Pembuka, empat persona, laptop Kantor dibedah,
   anggaran, CTA. Bagian Rekomendasi, Bandingkan, Anggaran 3D, dan pertanyaan pertama dilepas. `PersonaPlayer` dan
   `TakePlayer` berbagi satu panggung dan serah-terima di bingkai Kantor yang sama (`held`, `end`, `away`). Mulai
