@@ -4,8 +4,8 @@ import { useEffect, useRef, type RefObject } from "react"
 
 /**
  * Pemutar sekuens persona. Harus cocok dengan HOLD, EXIT, ORDER di scripts/blender/persona_scenes.py:
- * tiap dunia = HOLD bingkai diam bergerak pelan + EXIT bingkai (masuk ke isi layarnya, isi digeser, lalu mundur dari
- * laptop dunia berikutnya); dunia terakhir hanya HOLD + 1.
+ * tiap dunia = HOLD bingkai diam bergerak pelan + EXIT bingkai terbang masuk ke layar, yang sejak awal menampilkan
+ * dunia berikutnya; dunia terakhir hanya HOLD + 1.
  */
 export const HOLD = 24
 const EXIT = 48
@@ -36,7 +36,7 @@ export interface PlayerState {
 const IDLE_MS = 180
 /** Laju kejar per detik, dan batas atasnya supaya lompatan navigasi tetap terbaca sebagai terbang. */
 const FOLLOW = 9
-const MAX_FPS = 40
+const MAX_FPS = 60
 const STRIDES = [8, 4, 2, 1]
 /** Bingkai kelipatan ini selalu siap sebagai cadangan; sisanya didekode di sekitar posisi lalu dilepas lagi. */
 const ANCHOR = 8

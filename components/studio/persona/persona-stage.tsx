@@ -23,7 +23,7 @@ const WORLDS: { id: LandingProfileId; line: string; dot: string }[] = [
 ]
 
 /** Tinggi scroll per dunia: diam lalu terbang. */
-const SPAN_SVH = SPAN * 4
+const SPAN_SVH = SPAN * 3
 
 const src = (id: string, device: "desktop" | "mobile") => `/studio/persona/${id}-${device}.webp`
 
