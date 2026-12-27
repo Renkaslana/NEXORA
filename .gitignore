@@ -51,6 +51,3 @@ next-env.d.ts
 
 # Gambar draf resolusi rendah (/dev/alur), dibuat ulang dengan landing_take.py + grade_take.py
 /public/studio/take/
-
-# Gambar tajam landing (render_tajam.sh + grade_film.py); tempat penyimpanan untuk deploy belum diputuskan
-/public/studio/film/
