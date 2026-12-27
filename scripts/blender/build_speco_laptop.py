@@ -1530,4 +1530,6 @@ def main():
     print("SAVED", BLEND_PATH)
 
 
-main()
+# persona_scenes.py mengimpor berkas ini sebagai modul; Blender dan live.py menjalankannya langsung.
+if __name__ != "build_speco_laptop":
+    main()

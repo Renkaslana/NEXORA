@@ -1,0 +1,250 @@
+/* CSS biasa berawalan ps-: aturan Tailwind di next.config.ts mematikan CSS Modules. */
+.ps-stage {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: hidden;
+  isolation: isolate;
+  color: #fff;
+  background: #121314;
+  transition: color 300ms ease-out;
+  /* Titik tengah layar laptop di gambar: pusat gerak "masuk ke layar". */
+  --screen: 64% 60%;
+}
+.ps-stage[data-ink="dark"] {
+  color: #2a1d08;
+}
+
+.ps-world {
+  position: absolute;
+  inset: 0;
+  transform-origin: var(--screen);
+  transition:
+    transform 900ms cubic-bezier(0.65, 0, 0.2, 1),
+    opacity 420ms ease-in 200ms;
+}
+.ps-world img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ps-world[data-state="past"] {
+  opacity: 0;
+  transform: scale(2.6);
+  pointer-events: none;
+}
+.ps-world[data-state="next"] {
+  transform: scale(1.12);
+}
+
+.ps-copy {
+  position: absolute;
+  z-index: 10;
+  inset: 10svh 20px calc(max(20px, env(safe-area-inset-bottom)) + 66px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.ps-copy[data-active="false"] {
+  pointer-events: none;
+}
+
+.ps-title {
+  font-family: var(--font-archivo), sans-serif;
+  font-stretch: 125%;
+  font-weight: 800;
+  font-size: 13.2vw;
+  line-height: 1;
+  letter-spacing: -0.045em;
+}
+.ps-mask {
+  display: block;
+  overflow: hidden;
+  padding: 0.04em 0.06em 0.16em 0;
+  margin-bottom: -0.06em;
+}
+.ps-mask > span {
+  display: block;
+  transform: translateY(125%);
+  transition: transform 220ms ease-in;
+}
+.ps-line,
+.ps-note,
+.ps-specs,
+.ps-cta {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 160ms ease-in,
+    transform 160ms ease-in;
+}
+.ps-copy[data-active="true"] .ps-mask > span {
+  transform: none;
+  transition: transform 640ms cubic-bezier(0.16, 1, 0.3, 1) 240ms;
+}
+.ps-copy[data-active="true"] :is(.ps-line, .ps-note, .ps-specs, .ps-cta) {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 420ms ease-out var(--d),
+    transform 520ms cubic-bezier(0.16, 1, 0.3, 1) var(--d);
+}
+.ps-line {
+  --d: 380ms;
+  max-width: 30ch;
+  font-size: 18px;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+.ps-note {
+  --d: 430ms;
+  margin-top: 18px;
+  font-size: 14px;
+}
+.ps-specs {
+  --d: 460ms;
+  display: flex;
+  gap: 24px;
+  margin-top: 6px;
+}
+.ps-specs > div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.ps-specs dd {
+  font-family: var(--font-archivo), sans-serif;
+  font-stretch: 112%;
+  font-weight: 700;
+  font-size: 22px;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.ps-specs dt {
+  font-size: 14px;
+}
+.ps-cta {
+  --d: 540ms;
+  display: inline-flex;
+  align-self: stretch;
+  justify-content: center;
+  height: 52px;
+  align-items: center;
+  margin-top: auto;
+  padding: 0 26px;
+  border-radius: 999px;
+  background: #ff6a1a;
+  color: #121314;
+  font-size: 16px;
+  font-weight: 600;
+}
+.ps-cta:active {
+  scale: 0.97;
+}
+
+.ps-nav {
+  position: absolute;
+  z-index: 20;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  left: 50%;
+  display: flex;
+  translate: -50% 0;
+  padding: 5px;
+  border-radius: 999px;
+  background: #121314;
+  color: #fff;
+}
+.ps-nav button {
+  display: inline-flex;
+  height: 44px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #c9cbce;
+  transition:
+    background-color 200ms ease-out,
+    color 200ms ease-out;
+}
+.ps-nav button[aria-current="true"] {
+  background: #fff;
+  color: #121314;
+}
+.ps-nav button:focus-visible,
+.ps-cta:focus-visible {
+  outline: 2px solid #ff6a1a;
+  outline-offset: 2px;
+}
+.ps-cta:focus-visible {
+  outline-color: currentColor;
+}
+.ps-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+@media (min-width: 768px) {
+  .ps-stage {
+    --screen: 80% 42%;
+  }
+  .ps-copy {
+    inset: 17svh auto auto 5.5vw;
+  }
+  .ps-title {
+    font-size: min(6.7vw, 13svh);
+  }
+  .ps-line {
+    max-width: 27ch;
+    margin-top: 6px;
+    font-size: clamp(18px, 1.7vw, 26px);
+  }
+  .ps-specs {
+    gap: 40px;
+    margin-top: 10px;
+  }
+  .ps-note {
+    margin-top: 32px;
+    font-size: 15px;
+  }
+  .ps-specs dd {
+    font-size: clamp(24px, 2.3vw, 36px);
+  }
+  .ps-specs dt {
+    font-size: 15px;
+  }
+  .ps-cta {
+    align-self: flex-start;
+    margin-top: 36px;
+  }
+  .ps-nav {
+    bottom: 28px;
+    left: 5.5vw;
+    translate: none;
+  }
+  .ps-nav button {
+    padding: 0 18px;
+    font-size: 15px;
+  }
+  .ps-nav button:hover:not([aria-current="true"]) {
+    color: #fff;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ps-world,
+  .ps-mask > span,
+  .ps-line,
+  .ps-note,
+  .ps-specs,
+  .ps-cta,
+  .ps-copy[data-active="true"] .ps-mask > span,
+  .ps-copy[data-active="true"] :is(.ps-line, .ps-note, .ps-specs, .ps-cta) {
+    transition: opacity 200ms ease-out;
+    transform: none;
+  }
+  .ps-copy[data-active="false"] .ps-mask > span {
+    opacity: 0;
+  }
+}
