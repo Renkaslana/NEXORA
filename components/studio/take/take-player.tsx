@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, type RefObject } from "react"
-import { canvasScale, currentTier, filmBase, grab, onTierChange, reportGap, tiered } from "./film"
+import { canvasScale, filmBase, grab, isLight, onTierChange, REST_MS, reportGap, saver, STRIDE, tiered } from "./film"
 
 /**
  * Pemutar draf "satu pengambilan gambar": kamera mengikuti scroll langsung, naik maupun turun, dengan pegas supaya
@@ -78,7 +78,7 @@ export function TakePlayer({
 
   useEffect(() => {
     const el = canvas.current
-    const ctx = el?.getContext("2d")
+    const ctx = el?.getContext("2d", { alpha: false })
     const wrap = root.current
     if (!el || !ctx || !wrap) return
     const abort = new AbortController()
@@ -90,6 +90,8 @@ export function TakePlayer({
     const busy = new Set<string>()
     let raf = 0
     let before = 0
+    /** Kamera diam; kanvas cukup dilukis tiap REST_MS. */
+    let calm = false
     let pos = 0
     let speed = 0
     let target = 0
@@ -105,16 +107,23 @@ export function TakePlayer({
 
     let round = 0
 
-    /** Tingkat ringan: satu gambar tajam menggantikan putaran saat berhenti. */
-    const light = () => tiered(base) && currentTier() === "ringan"
-    const seq = (i: number, folder = filmBase(base)) => `${folder}/seq/${wide.matches ? "desktop" : "mobile"}/${String(i).padStart(4, "0")}`
-    const ring = (k: number, j: number) =>
-      light() ? seq(k * SPAN, filmBase(base, "tajam")) : `${filmBase(base)}/loop/${wide.matches ? "desktop" : "mobile"}/${String(k * LOOP + (j % LOOP)).padStart(4, "0")}`
+    /** Mode hemat data: satu gambar tajam menggantikan putaran saat berhenti. */
+    const single = tiered(base) && saver()
+    /** Nama gambar tidak memuat tingkatnya, jadi saat turun tingkat gambar lama tetap dipakai sampai penggantinya datang. */
+    const name = (kind: "seq" | "loop" | "diam", i: number) => `${kind}/${wide.matches ? "desktop" : "mobile"}/${String(i).padStart(4, "0")}`
+    const seq = (i: number) => name("seq", i)
+    const ring = (k: number, j: number) => (single ? name("diam", k * SPAN) : name("loop", k * LOOP + (j % LOOP)))
+    const url = (id: string) => `${id.startsWith("seq") || !tiered(base) ? filmBase(base) : filmBase(base, "tajam")}/${id.replace("diam", "seq")}.webp`
 
+    /** Alamat tiap berkas yang sudah diunduh: berbeda berarti tingkatnya sudah berganti. */
+    const source = new Map<string, string>()
     const load = async (id: string) => {
-      if (files.has(id)) return
-      const file = await grab(`${id}.webp`, signal)
-      if (file) files.set(id, file)
+      const from = url(id)
+      if (source.get(id) === from) return
+      const file = await grab(from, signal)
+      if (!file) return
+      files.set(id, file)
+      source.set(id, from)
     }
     const decode = async (id: string) => {
       const file = files.get(id)
@@ -133,9 +142,13 @@ export function TakePlayer({
       const want = new Set<string>()
       const way = target >= pos ? 1 : -1
       // Panggung yang jauh dari layar cukup menyimpan satu bingkai.
+      const step = isLight(base) ? STRIDE : 1
+      const add = (i: number) => {
+        if (i % step === 0 || !shown) want.add(seq(Math.min(last, Math.max(0, i))))
+      }
       for (let d = 0; d <= (shown ? AHEAD : 0); d++) {
-        want.add(seq(Math.min(last, Math.max(0, at + d * way))))
-        if (d <= BEHIND) want.add(seq(Math.min(last, Math.max(0, at - d * way))))
+        add(at + d * way)
+        if (d <= BEHIND) add(at - d * way)
       }
       if (shown) for (let k0 = 0; k0 < stations; k0++) want.add(seq(k0 * SPAN))
       if (near) for (let d = 0; d < 6; d++) want.add(ring(k, Math.floor(phase) + d))
@@ -188,15 +201,21 @@ export function TakePlayer({
     }
 
     const paint = (k: number) => {
-      const lo = Math.floor(pos)
+      let lo = Math.floor(pos)
+      while (lo > pos - STRIDE && lo > 0 && !images.has(seq(lo))) lo--
+      let hi = Math.floor(pos) + 1
+      while (hi < pos + STRIDE && hi < last && !images.has(seq(hi))) hi++
       let a = images.get(seq(lo))
-      const b = a && images.get(seq(Math.min(last, lo + 1)))
+      const b = a && images.get(seq(Math.min(last, hi)))
       for (let d = 1; !a && d <= last; d++) a = images.get(seq(Math.max(0, lo - d))) ?? images.get(seq(Math.min(last, lo + d)))
       if (!a) return
-      draw(a, 1)
-      if (b && pos > lo) draw(b, pos - lo)
       const j = Math.floor(phase)
       const from = images.get(ring(k, j))
+      // Putaran yang sudah penuh menutupi seluruh gambar: bingkai di bawahnya tidak perlu dilukis.
+      if (mix < 1 || !from) {
+        draw(a, 1)
+        if (b && pos > lo) draw(b, (pos - lo) / (hi - lo))
+      }
       const to = images.get(ring(k, j + 1))
       if (mix > 0 && from) {
         draw(from, mix)
@@ -217,6 +236,7 @@ export function TakePlayer({
 
     const tick = (now: number) => {
       raf = 0
+      if (calm && before && now - before < REST_MS - 2) return request()
       const dt = before ? Math.min(0.05, (now - before) / 1000) : 1 / 60
       const gap = before ? now - before : 0
       before = now
@@ -240,19 +260,22 @@ export function TakePlayer({
       const rest = settled && pos === k * SPAN
       const box = wrap.getBoundingClientRect()
       const live = rest && k >= firstLoop && !reduced && box.top <= 1 && box.bottom > 0
-      const single = light()
-      const ready = live && (single || !pausedRef.current) && images.has(ring(k, Math.floor(phase))) && images.has(ring(k, Math.floor(phase) + 1))
+      calm = live
+      const spin = !single && !pausedRef.current
+      const ready = live && images.has(ring(k, Math.floor(phase)))
       if (live && ready) {
         mix = Math.min(1, mix + dt / 0.6)
-        if (!single && images.has(ring(k, Math.floor(phase) + 2))) phase = (phase + dt * LOOP_FPS) % LOOP
+        if (spin && images.has(ring(k, Math.floor(phase) + 1)) && images.has(ring(k, Math.floor(phase) + 2))) phase = (phase + dt * LOOP_FPS) % LOOP
       } else if (!live) {
         mix = Math.max(0, mix - dt / 0.25)
         if (mix === 0) phase = 0
       }
       pump(k, live || mix > 0, box.top < window.innerHeight * 2 && box.bottom > -window.innerHeight)
-      paint(k)
+      // Kanvas yang belum terlihat tidak perlu dilukis.
+      const seen = box.top < window.innerHeight && box.bottom > 0 && !(heldRef.current && pos === 0 && mix === 0)
+      if (seen) paint(k)
       report(k, rest)
-      if (!settled || (live && (single ? ready && mix < 1 : !pausedRef.current)) || (mix > 0 && !live)) request()
+      if (!settled || (live && (spin || (ready && mix < 1))) || (mix > 0 && !live)) request()
       else before = 0
     }
     const request = () => {
@@ -317,12 +340,13 @@ export function TakePlayer({
     const loadAll = async () => {
       const mine = ++round
       const near = [...Array(last + 1).keys()].sort((a, b) => Math.abs(a - pos) - Math.abs(b - pos)).map((i) => seq(i))
+      const flight = isLight(base) ? near.filter((id) => Number(id.slice(-4)) % STRIDE === 0) : near
       const rings = reduced
         ? []
-        : light()
+        : single
           ? Array.from({ length: stations - firstLoop }, (_, i) => ring(firstLoop + i, 0))
           : Array.from({ length: (stations - firstLoop) * LOOP }, (_, i) => ring(firstLoop + Math.floor(i / LOOP), i))
-      const queue = [...Array(stations).keys()].map((k) => seq(k * SPAN)).concat(reduced ? [] : near, rings).values()
+      const queue = [...Array(stations).keys()].map((k) => seq(k * SPAN)).concat(reduced ? [] : flight, rings).values()
       await Promise.all(
         Array.from({ length: 8 }, async () => {
           for (const id of queue) {
@@ -355,7 +379,7 @@ export function TakePlayer({
         if (!e.isIntersecting) return
         near.disconnect()
         wide.addEventListener("change", () => void loadAll(), { signal })
-        if (tiered(base)) signal.addEventListener("abort", onTierChange(() => void loadAll()))
+        if (tiered(base)) signal.addEventListener("abort", onTierChange(() => (resize(), void loadAll())))
         void loadAll()
       },
       { rootMargin: "300% 0px" },

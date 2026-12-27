@@ -196,10 +196,16 @@
   z-index: 8;
   inset: 0;
   opacity: 0;
-  transition: opacity 240ms linear;
+  /* Disembunyikan penuh supaya tidak ikut disusun saat belum dipakai. */
+  visibility: hidden;
+  transition:
+    opacity 240ms linear,
+    visibility 0s 240ms;
 }
 .ls-second[data-show="true"] {
   opacity: 1;
+  visibility: visible;
+  transition: opacity 240ms linear;
 }
 /* Penanda jatah scroll tiap pemutar; tidak terlihat. */
 .ls-range-mark {

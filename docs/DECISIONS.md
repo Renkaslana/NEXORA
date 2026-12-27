@@ -121,8 +121,8 @@ Hero (usulan Fahren): laptop tertutup berlogo SPECO di alas
   Hilang saat turun, muncul saat naik, selalu hilang di CTA dan footer (`landing-nav.tsx`). Dokumentasi, GitHub, dan
   Tentang ada di footer. Dari landing lama tidak dibawa: Simulasi, Kuis, Mitra Brand. Pencarian cepat
   pindah ke `/katalog` (`catalog-browser.tsx`): merek, seri, CPU, GPU, RAM, SSD; kata cari disimpan di `?cari=`. `/#cara-kerja` menuju bagian isi laptop, `/#tentang` ke footer.
-  Pengukuran otomatis (Chrome tanpa jendela) kadang macet tepat 1 detik per bingkai, dengan maupun tanpa navbar, dan
-  jarang bila Chrome lain ikut menggambar. Penyebab belum dipastikan; ukur halaman kosong bersamaan sebagai pembanding sebelum menyimpulkan.
+  Alat ukur otomatis (Edge dengan profil baru) kadang macet tepat 1 detik per bingkai di halaman mana pun, termasuk
+  `/katalog` yang tanpa kanvas: itu gangguan alat, bukan website. Panel browser aplikasi Claude membatasi semua animasi ke 45 fps, juga bukan website. Abaikan putaran yang macet dan andalkan `?ukur` di HP.
 - **Landing baru menggantikan `/`, 28 Des 2026** (keputusan Fahren): `/` memakai `LandingStage` + footer (label "Data
   contoh" PRD §27). Landing studio terang (`studio-landing.tsx`) tidak dihapus dan bisa
   dilihat di `/dev/studio`. `/dev/landing` sama dengan `/`, ditambah alat ukur `?ukur`. **Jangan deploy** sebelum tempat
@@ -132,6 +132,10 @@ Hero (usulan Fahren): laptop tertutup berlogo SPECO di alas
     Tujuh ukuran di kelas `lp-type` (`persona-stage.css`); jangan menambah ukuran baru di luar itu.
   - **Gambar:** `render_tajam.sh` lalu `grade_film.py --lanjut` menulis `public/studio/film/` (72 MB, tidak masuk git).
     Tingkat `tajam` 1.613 px (HP 900 px); tingkat `ringan` 960 px (HP 540 px) dengan satu gambar tajam saat kamera berhenti.
+  - **Perbaikan 28 Des 2026** (Fahren: aura diam sampai ke hero, gerak masih patah): tingkat `ringan` sekarang memutar latar
+    tajam yang sama seperti `tajam`; satu gambar diam hanya untuk mode hemat data. Saat bergerak `ringan` memakai separuh
+    bingkai, turun tingkat tidak lagi membuang gambar yang sudah ada, dan saat diam kanvas dilukis paling cepat 45 kali
+    per detik. Menggantikan kalimat "satu gambar tajam saat kamera berhenti" di atas.
   - **Pemilihan tingkat:** `components/studio/take/film.ts`. Hemat data, 2G/3G, memori atau inti CPU di bawah 4 langsung
     `ringan`; selain itu `tajam` dan turun sendiri bila gerak tersendat atau unduhan lambat. QA: `?kualitas=ringan|tajam`.
   - **Tablet tegak:** bagian bedah ditampilkan setinggi layar dan sisinya dilebur ke hitam, tanpa render tambahan.

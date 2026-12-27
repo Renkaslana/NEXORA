@@ -2,8 +2,9 @@
 
 /**
  * Dua tingkat gambar untuk panggung landing (scripts/blender/grade_film.py):
- * - tajam: 1.600 px (HP 900 px), bagian yang diam terus bergerak halus.
- * - ringan: gambar kecil saat bergerak, lalu satu gambar tajam tanpa putaran saat kamera berhenti.
+ * - tajam: 1.600 px (HP 900 px).
+ * - ringan: gambar kecil dan separuh jumlahnya saat kamera bergerak (STRIDE).
+ * Saat kamera berhenti keduanya memutar latar yang sama tajamnya; hanya mode hemat data yang memakai satu gambar diam.
  * Mulai dari tebakan perangkat, lalu turun sendiri bila geraknya tersendat atau unduhannya lambat. Tidak pernah naik
  * lagi di sesi yang sama supaya tidak bolak-balik. Untuk QA: ?kualitas=ringan atau ?kualitas=tajam (dikunci).
  */
@@ -15,7 +16,7 @@ const SLOT = "{tier}"
 /** Turun bila sebanyak ini dari WINDOW bingkai layar terakhir lebih lama dari SLOW_MS. */
 const WINDOW = 45
 const SLOW_MS = 30
-const SLOW_LIMIT = 15
+const SLOW_LIMIT = 12
 /** Contoh unduhan pertama, dan laju terendah (byte per detik) untuk gambar tajam. */
 const SAMPLE = 14
 const MIN_RATE = 450_000
@@ -43,6 +44,13 @@ function guess(): Tier {
 }
 
 export const currentTier = () => (tier ??= guess())
+export const isLight = (base: string) => tiered(base) && currentTier() === "ringan"
+/** Hemat data: tanpa putaran latar, cukup satu gambar tajam. */
+export const saver = () => Boolean((navigator as Hints).connection?.saveData)
+/** Tingkat ringan hanya memakai tiap bingkai ke-STRIDE; di antaranya dilebur. */
+export const STRIDE = 2
+/** Latar yang berputar hanya 5-10 gambar per detik; melukisnya lebih sering dari ini cuma membuat perangkat panas. */
+export const REST_MS = 1000 / 45
 export const tiered = (base: string) => base.includes(SLOT)
 export const filmBase = (base: string, t: Tier = currentTier()) => base.replace(SLOT, t)
 
@@ -85,6 +93,6 @@ export async function grab(url: string, signal: AbortSignal): Promise<Blob | nul
 
 /** Ukuran kanvas: setajam gambarnya, tidak lebih. */
 export function canvasScale(el: HTMLElement) {
-  const side = currentTier() === "tajam" ? 1950 : 1700
+  const side = el.clientWidth > el.clientHeight ? 1612 : currentTier() === "tajam" ? 1948 : 1700
   return Math.min(2.5, window.devicePixelRatio || 1, side / Math.max(el.clientWidth, el.clientHeight, 1))
 }

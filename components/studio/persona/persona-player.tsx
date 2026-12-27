@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, type RefObject } from "react"
-import { canvasScale, currentTier, filmBase, grab, onTierChange, reportGap, tiered } from "../take/film"
+import { canvasScale, filmBase, grab, isLight, onTierChange, REST_MS, reportGap, saver, STRIDE, tiered } from "../take/film"
 
 /**
  * Pemutar sekuens persona. Harus cocok dengan HOLD, EXIT, ORDER di scripts/blender/persona_scenes.py:
@@ -18,6 +18,9 @@ export const SPAN = HOLD + EXIT
 const LOOP = 48
 const LOOP_FPS = 10
 const LOOP_AHEAD = 7
+/** Berkas putaran yang gagal diunduh dicoba lagi sebanyak ini, dengan jeda (ms). */
+const LOOP_RETRY = 4
+const RETRY_MS = 2500
 
 /** Titik henti sebuah dunia, sebagai bagian 0–1 dari seluruh scroll. */
 const REST = 5
@@ -92,25 +95,28 @@ export function PersonaPlayer({
 
   useEffect(() => {
     const el = canvas.current
-    const ctx = el?.getContext("2d")
+    const ctx = el?.getContext("2d", { alpha: false })
     const wrap = root.current
     if (!el || !ctx || !wrap) return
 
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
     const wide = window.matchMedia(WIDE)
     const url = (kind: "seq" | "loop", device: string, i: number, folder = filmBase(base)) => `${folder}/${kind}/${device}/${String(i).padStart(4, "0")}.webp`
-    /** Tingkat ringan: satu gambar tajam menggantikan putaran saat berhenti. */
-    const light = () => tiered(base) && currentTier() === "ringan"
+    /** Tingkat ringan melewati sebagian bingkai, kecuali titik henti tiap dunia. */
+    const used = (i: number) => !isLight(base) || i % STRIDE === 0 || i === homeOf(worldOf(i))
     const abort = new AbortController()
     const { signal } = abort
     // Berkas disimpan terkompresi; hanya bingkai di sekitar posisi yang didekode (di luar thread utama), supaya
     // memori tidak penuh dan gambar tidak didekode mendadak di tengah gerak.
     let files: (Blob | null)[] = []
+    let asked = new Uint8Array(0)
     let frames: (ImageBitmap | null)[] = []
     const decoding = new Set<number>()
     let batch = 0
     let raf = 0
     let last = 0
+    /** Kamera diam; kanvas cukup dilukis tiap REST_MS. */
+    let calm = false
     let pos = -1
     let target = 0
     let speed = MAX_FPS
@@ -150,7 +156,7 @@ export function PersonaPlayer({
 
     const decode = async (i: number) => {
       const file = files[i]
-      if (!file || frames[i] || decoding.has(i)) return
+      if (!file || frames[i] || decoding.has(i) || !used(i)) return
       const id = batch
       decoding.add(i)
       const img = await createImageBitmap(file).catch(() => null)
@@ -192,22 +198,26 @@ export function PersonaPlayer({
       clearLoop()
       loop.world = k
       const device = wide.matches ? "desktop" : "mobile"
-      if (light()) {
-        const one: (Blob | null)[] = (loop.files = [await grab(url("seq", device, homeOf(k), filmBase(base, "tajam")), signal)])
-        if (!signal.aborted && loop.world === k && one[0]) request()
-        return
+      const single = tiered(base) && saver()
+      const files: (Blob | null)[] = (loop.files = Array(single ? 1 : LOOP).fill(null))
+      const src = (j: number) => (single ? url("seq", device, homeOf(k), filmBase(base, "tajam")) : url("loop", device, k * LOOP + j, tiered(base) ? filmBase(base, "tajam") : base))
+      for (let n = 0; n < LOOP_RETRY && files.includes(null); n++) {
+        if (n) await new Promise((r) => setTimeout(r, RETRY_MS))
+        const next = files.keys()
+        await Promise.all(
+          Array.from({ length: 6 }, async () => {
+            for (const j of next) {
+              if (signal.aborted || loop.files !== files) return
+              if (files[j]) continue
+              files[j] = await grab(src(j), signal)
+              // Bingkai pertama sama dengan titik hentinya, jadi langsung ditampilkan sambil menunggu sisanya.
+              if (j === 0) request()
+            }
+          }),
+        )
+        if (signal.aborted || loop.files !== files) return
+        request()
       }
-      const files: (Blob | null)[] = (loop.files = Array(LOOP).fill(null))
-      const next = files.keys()
-      await Promise.all(
-        Array.from({ length: 6 }, async () => {
-          for (const j of next) {
-            if (signal.aborted || loop.files !== files) return
-            files[j] = await grab(url("loop", device, k * LOOP + j), signal)
-          }
-        }),
-      )
-      if (!signal.aborted && loop.files === files) request()
     }
 
     const pumpLoop = () => {
@@ -231,7 +241,7 @@ export function PersonaPlayer({
             if (loop.files !== files || signal.aborted) return img?.close()
             loop.busy.delete(j)
             if (img) loop.frames.set(j, img)
-            if (files.length === 1) request()
+            if (j === 0) request()
           })
       }
     }
@@ -245,15 +255,20 @@ export function PersonaPlayer({
     }
 
     const paint = () => {
-      const lo = Math.floor(pos)
-      const a = nearest(lo)
-      if (a < 0) return
-      draw(frames[a]!, 1)
-      const next = frames[lo + 1]
-      if (a === lo && next && pos > lo) draw(next, pos - lo)
+      const j = Math.floor(loop.at)
+      const from = loop.frames.get(j)
+      // Putaran yang sudah penuh menutupi seluruh kanvas: bingkai di bawahnya tidak perlu dilukis.
+      if (loop.mix < 1 || !from) {
+        let a = Math.floor(pos)
+        while (a > pos - STRIDE && a > 0 && !frames[a]) a--
+        let b = Math.floor(pos) + 1
+        while (b < pos + STRIDE && b < LAST && !frames[b]) b++
+        if (!frames[a]) a = nearest(Math.round(pos))
+        if (a < 0) return
+        draw(frames[a]!, 1)
+        if (a < pos && b > pos && frames[b]) draw(frames[b]!, (pos - a) / (b - a))
+      }
       if (loop.mix > 0) {
-        const j = Math.floor(loop.at)
-        const from = loop.frames.get(j)
         const to = loop.frames.get((j + 1) % LOOP)
         if (from) draw(from, loop.mix)
         if (from && to) draw(to, (loop.at - j) * loop.mix)
@@ -263,6 +278,7 @@ export function PersonaPlayer({
 
     const tick = (now: number) => {
       raf = 0
+      if (calm && last && now - last < REST_MS - 2) return request()
       // last = 0: baru bergerak lagi setelah diam, anggap satu bingkai layar.
       const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60
       const from = last ? now - last : 0
@@ -285,16 +301,18 @@ export function PersonaPlayer({
       const visible = box.bottom > 0 && box.top < window.innerHeight
       const still = done && resting
       if (still && home < LAST) void openLoop(k)
-      // Mulai hanya bila semua berkas putaran ada, supaya tidak tersendat di tengah.
-      const ready = loop.world === k && loop.files.length > 0 && loop.files.every(Boolean)
+      calm = still
+      // Bingkai pertama boleh tampil dulu; berputar hanya bila semua berkas ada, supaya tidak tersendat di tengah.
+      const ready = loop.world === k && Boolean(loop.files[0])
       if (still && ready) pumpLoop()
       const single = loop.files.length === 1
-      const play = still && ready && (single || !pausedRef.current) && loop.frames.has(Math.floor(loop.at))
+      const spin = !single && !pausedRef.current
+      const play = still && ready && loop.frames.has(Math.floor(loop.at))
       if (play || loop.mix > 0) {
         loop.mix = Math.min(1, Math.max(0, loop.mix + (still ? (play ? dt / 0.6 : 0) : -dt / 0.3)))
         const next = loop.at + dt * LOOP_FPS
         // Tunggu bila bingkai berikutnya belum selesai didekode.
-        if (!single && !pausedRef.current && loop.frames.has(Math.floor(next + 1) % LOOP)) loop.at = next % LOOP
+        if (still && spin && loop.frames.has(Math.floor(next + 1) % LOOP) && loop.files.every(Boolean)) loop.at = next % LOOP
         if (loop.mix === 0) loop.at = 0
         pumpLoop()
       }
@@ -302,7 +320,7 @@ export function PersonaPlayer({
       // Dilukis tiap bingkai layar: putaran hanya 10 gambar per detik, peleburan antar-gambar yang membuatnya mulus.
       paint()
       report(pos, to)
-      if (!done || (visible && ready && still && (single ? play && loop.mix < 1 : !pausedRef.current)) || (loop.mix > 0 && !still)) request()
+      if (!done || (visible && ready && still && (spin || loop.mix < 1)) || (loop.mix > 0 && !still)) request()
       else last = 0
     }
     const request = () => {
@@ -376,14 +394,14 @@ export function PersonaPlayer({
       decoding.clear()
       files = Array(LAST + 1).fill(null)
       frames = Array(LAST + 1).fill(null)
-      const asked = new Uint8Array(LAST + 1)
+      asked = new Uint8Array(LAST + 1)
       pos = pos < 0 ? Math.round(goal()) : pos
       /** Berikutnya: bingkai di dekat posisi dulu (jarang lalu rapat), lalu cadangan yang jauh. */
       const pick = () => {
         let best = -1
         let score = Infinity
         for (let i = 0; i <= LAST; i++) {
-          if (asked[i]) continue
+          if (asked[i] || !used(i)) continue
           const d = Math.abs(i - pos)
           const anchor = i % ANCHOR === 0
           if (!anchor && d > NEAR) continue
@@ -405,11 +423,17 @@ export function PersonaPlayer({
           asked[i] = 1
           const file = await grab(url("seq", device, i), signal)
           if (signal.aborted || id !== batch) return
-          files[i] = file
+          if (file) files[i] = file
           if (file && (i % ANCHOR === 0 || Math.abs(i - pos) <= AHEAD)) void decode(i)
         }
       }
       for (let n = 0; n < 8; n++) void worker()
+    }
+
+    /** Turun tingkat: gambar yang ada tetap dipakai sampai penggantinya datang, jadi gerak tidak terputus. */
+    const lighter = () => {
+      asked = new Uint8Array(LAST + 1)
+      resize()
     }
 
     wake.current = () => {
@@ -432,7 +456,7 @@ export function PersonaPlayer({
       window.addEventListener("touchend", release, { passive: true, signal })
       window.addEventListener("touchcancel", release, { passive: true, signal })
       wide.addEventListener("change", loadAll, { signal })
-      if (tiered(base)) signal.addEventListener("abort", onTierChange(loadAll))
+      if (tiered(base)) signal.addEventListener("abort", onTierChange(lighter))
       loadAll()
     }
     return () => {
