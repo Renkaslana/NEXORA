@@ -108,9 +108,10 @@ Urutan section: hero → "Satu budget. Banyak kemungkinan." → Cara Kerja → p
   render; tombol dan kartu tetap tanpa glow. (2) Versi kedua di hari yang sama
   (Fahren: "lebih realistis elegan", seperti referensi): panggung gelap bersama, satu warna cahaya dari belakang
   laptop, kabut, kain cahaya tembus, lantai air beriak atau meja kayu/batu; judul Instrument Serif, Geist untuk UI,
-  tombol putih polos. (3) Draf gerak (`persona_scenes.py --anim`, 193 bingkai per
-  perangkat): layar laptop berubah menjadi dunia berikutnya, kamera terbang masuk, dan bingkai terakhirnya sama dengan
-  bingkai pertama dunia itu. `persona-player.tsx` mengikuti scroll dengan laju sendiri; scroll yang berhenti di tengah
+  tombol putih polos. (3) Draf gerak (`persona_scenes.py --anim`, 241 bingkai per
+  perangkat): kamera masuk ke isi layar yang sedang tampil sampai penuh, isinya digeser seperti berpindah desktop,
+  lalu kamera mundur dari laptop dunia berikutnya yang menampilkan isi itu. Isi layar tidak pernah dilebur ke gambar
+  lain (Fahren: yang dimasuki harus sama dengan yang terlihat di layar). `persona-player.tsx` mengikuti scroll dengan laju sendiri; scroll yang berhenti di tengah
   terbang diselesaikan ke arah geraknya; `HOLD`/`EXIT` di kedua berkas harus sama. Saat scroll berhenti, putaran 48 bingkai per
   dunia (`--loop`, kamera diam di bingkai `REST`) terus berjalan; `REST`/`LOOP` di kedua berkas harus sama, putaran
   dimuat hanya untuk dunia yang dibuka, dan ada tombol jeda (WCAG 2.2.2). Reduced motion: gambar diam, tanpa bingkai

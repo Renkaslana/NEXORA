@@ -4,10 +4,12 @@ import { useEffect, useRef, type RefObject } from "react"
 
 /**
  * Pemutar sekuens persona. Harus cocok dengan HOLD, EXIT, ORDER di scripts/blender/persona_scenes.py:
- * tiap dunia = HOLD bingkai diam bergerak pelan + EXIT bingkai terbang masuk ke layar; dunia terakhir hanya HOLD + 1.
+ * tiap dunia = HOLD bingkai diam bergerak pelan + EXIT bingkai (masuk ke isi layarnya, isi digeser, lalu mundur dari
+ * laptop dunia berikutnya); dunia terakhir hanya HOLD + 1.
  */
 export const HOLD = 24
-export const SPAN = HOLD + 32
+const EXIT = 48
+export const SPAN = HOLD + EXIT
 const WORLD_COUNT = 4
 const LAST = SPAN * (WORLD_COUNT - 1) + HOLD
 const BASE = "/studio/persona/seq"
@@ -277,7 +279,7 @@ export function PersonaPlayer({
         request()
         return
       }
-      const to = f > HOLD + (dir > 0 ? 5 : 27) ? worldFrame(k + 1) : (k * SPAN + HOLD - 4) / LAST
+      const to = f > HOLD + (dir > 0 ? 5 : EXIT - 5) ? worldFrame(k + 1) : (k * SPAN + HOLD - 4) / LAST
       const top = wrap.getBoundingClientRect().top + window.scrollY
       window.scrollTo({ top: top + (wrap.offsetHeight - window.innerHeight) * to, behavior: "instant" })
     }

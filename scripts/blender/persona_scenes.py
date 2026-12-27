@@ -31,9 +31,12 @@ CAMERA = {
     "mobile": ((0.19, 0.40, 1.95), (0.015, 0.265, 0), 29),
 }
 YAW = -24
-# Sekuens gerak (--anim): tiap persona = diam bergerak pelan (HOLD) lalu terbang masuk ke layar (EXIT).
+# Sekuens gerak (--anim): tiap persona = diam bergerak pelan (HOLD), lalu EXIT: separuh pertama kamera masuk ke isi
+# layarnya sendiri sampai penuh, separuh kedua kamera mundur dari layar laptop dunia berikutnya. Di sekitar titik
+# penuh (SWIPE bingkai ke kiri-kanan) isi layar digeser seperti berpindah desktop. Isi layar tidak pernah dilebur.
 ORDER = ["gamer", "kreator", "mahasiswa", "kantor"]
-HOLD, EXIT = 24, 32
+HOLD, EXIT, SWIPE = 24, 48, 10
+GLOW_FULL = 1.35  # terang layar saat memenuhi bingkai; sama untuk semua dunia supaya sambungannya tak terlihat
 ANIM = []  # fungsi(f, o) yang memperbarui kain, air, debu, kertas. f = bingkai adegan; o = fase putaran 0..2π
 # Putaran saat berhenti (--loop): kamera diam di bingkai REST, fase o berputar penuh dalam LOOP bingkai. Semua gerak
 # memakai kelipatan bulat o, jadi bingkai terakhir menyambung ke yang pertama, dan o = 0 sama dengan bingkai REST.
@@ -704,20 +707,64 @@ def aim(cam, device, persona):
     cam.data.dof.aperture_fstop = {"kantor": 1.6}.get(persona, 3.2)
 
 
-def portal(path):
-    """Layar laptop bisa berubah menjadi dunia berikutnya: gambar linear yang sama persis dengan bingkai pertamanya."""
+def pixels(name):
+    img = bpy.data.images.load(str(B.ROOT / "scripts" / "blender" / "textures" / f"screen-{name}.png"), check_existing=True)
+    px = np.empty(len(img.pixels), np.float32)
+    img.pixels.foreach_get(px)
+    return px.reshape(img.size[1], img.size[0], 4)
+
+
+def screen_swipe(persona):
+    """Isi layar tanpa pantulan ruangan, yang bisa digeser ke isi dunia tetangga. Mengembalikan set(f)."""
+    k = ORDER.index(persona)
+    own = pixels(persona)
+    h, w = own.shape[:2]
+    gap = np.zeros((h, 90, 4), np.float32)
+    gap[..., 3] = 1
+    strips = {1: ORDER[k + 1] if k + 1 < len(ORDER) else None, -1: ORDER[k - 1] if k else None}
+    strips = {d: np.concatenate((own, gap, pixels(n)) if d > 0 else (pixels(n), gap, own), 1) for d, n in strips.items() if n}
     nt = B.MATS["screen"].node_tree
     out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    glow = bsdf.inputs["Emission Strength"].default_value
     old = out.inputs["Surface"].links[0].from_socket
     tex, em, mix = nt.nodes.new("ShaderNodeTexImage"), nt.nodes.new("ShaderNodeEmission"), nt.nodes.new("ShaderNodeMixShader")
-    tex.image = bpy.data.images.load(str(path))
     tex.extension = "EXTEND"
-    mix.inputs[0].default_value = 0
     nt.links.new(tex.outputs[0], em.inputs["Color"])
     nt.links.new(old, mix.inputs[1])
     nt.links.new(em.outputs[0], mix.inputs[2])
     nt.links.new(mix.outputs[0], out.inputs["Surface"])
-    return mix.inputs[0]
+
+    def shift(f, d):  # 0..1 = posisi geser di pita [kiri, kanan]
+        full = HOLD + EXIT / 2 if d > 0 else -EXIT / 2
+        return smooth((f - full + SWIPE) / (2 * SWIPE))
+
+    def update(f):
+        x = away(f)
+        t = smooth(x / 0.5)
+        mix.inputs[0].default_value = t
+        em.inputs["Strength"].default_value = glow + (GLOW_FULL - glow) * t
+        strip = strips.get(1 if f > HOLD else -1) if x > 0 else None
+        if strip is None:
+            px = own
+        else:  # rana terbuka satu bingkai: geseran cepat jadi kabur gerak, bukan gambar dobel
+            d = 1 if f > HOLD else -1
+            a, b = (shift(f + o, d) * (w + 90) for o in (-0.5, 0.5))
+            n = max(1, min(48, round(abs(b - a) / 4)))
+            px = sum(strip[:, q:q + w] for q in (round(a + (b - a) * (i + 0.5) / n) for i in range(n))) / n
+        # gambar baru tiap bingkai: mengubah piksel gambar yang sama tidak selalu sampai ke Cycles
+        lama, img = tex.image, bpy.data.images.new("isi_layar", w, h)
+        img.pixels.foreach_set(np.ascontiguousarray(px, np.float32).ravel())
+        img.update()
+        tex.image = img
+        if lama:
+            bpy.data.images.remove(lama)
+    return update
+
+
+def away(f):
+    """0 = di dunia ini, 1 = layar memenuhi bingkai (masuk setelah HOLD, atau mundur sebelum bingkai 0)."""
+    return min(1, max(0, (f - HOLD) / (EXIT / 2), -f / (EXIT / 2)))
 
 
 def smooth(x):
@@ -726,13 +773,14 @@ def smooth(x):
 
 
 def fly(cam, device, f):
-    """HOLD: kamera mendekat pelan. EXIT: berbelok ke depan layar lalu masuk sampai layar tepat memenuhi bingkai."""
+    """HOLD: kamera mendekat pelan. EXIT: berbelok ke depan layar lalu masuk sampai layar tepat memenuhi bingkai;
+    f negatif adalah kebalikannya, mundur dari layar ke dunia ini."""
     fov = CAMERA[device][2]
     a, b = B.three_to_blender(CAMERA[device][0]), B.three_to_blender(CAMERA[device][1])
     # laju halus tanpa henti: hanyut pelan terus berjalan, terbang ditambahkan di atasnya
     pos = a + (b - a) * 0.045 * (f / HOLD) + Vector((-0.018 * f / HOLD, 0, 0))
     q0 = (b - pos).to_track_quat("-Z", "Y")
-    e = smooth((f - HOLD) / EXIT)
+    e = smooth(away(f))
     if e > 0:
         scr = bpy.data.objects["screen"]
         co = [scr.matrix_world @ v.co for v in scr.data.vertices]  # 0,1 = atas kiri-kanan; 3,2 = bawah
@@ -742,10 +790,10 @@ def fly(cam, device, f):
         dist = (co[0] - co[3]).length / 2 / math.tan(math.radians(fov) / 2)
         end = c + n * dist
         q1 = Matrix((right, up, n)).transposed().to_quaternion()
-        q = q0.slerp(q1, smooth((f - HOLD) / EXIT * 1.15))
+        q = q0.slerp(q1, smooth(away(f) * 1.15))
         # jarak ke layar disusutkan secara geometris supaya laju membesarnya rata
         d0, d1 = (pos - c).length, dist
-        v = (pos - c).normalized().lerp(n, smooth((f - HOLD) / EXIT * 1.15)).normalized()
+        v = (pos - c).normalized().lerp(n, smooth(away(f) * 1.15)).normalized()
         cam.location = c + v * (d0 * (d1 / d0) ** e) if e < 1 else end
         # layar bergeser dari sisi bingkai ke tengah: koreksi arah mengikuti sisa sudut awal
         cam.rotation_mode = "QUATERNION"
@@ -758,15 +806,14 @@ def fly(cam, device, f):
         cam.data.dof.focus_distance = (pos - Vector((0, 0, 0.15))).length
 
 
-def render_to(path, size, exr=False):
+def render_to(path, size):
     sc = bpy.context.scene
     sc.render.resolution_x, sc.render.resolution_y = size
-    sc.render.resolution_percentage = 100 if exr else B.SCALE
+    sc.render.resolution_percentage = B.SCALE
     st = sc.render.image_settings
-    st.file_format = "OPEN_EXR" if exr else "PNG"
-    st.color_depth = "16" if exr else "8"
-    if not exr:
-        st.compression = 10
+    st.file_format = "PNG"
+    st.color_depth = "8"
+    st.compression = 10
     sc.render.filepath = str(path)
     bpy.context.view_layer.update()
     bpy.ops.render.render(write_still=True)
@@ -784,28 +831,23 @@ def anim():
             picks.update(range(int(lo), int(hi or lo) + 1))
     span = HOLD + EXIT
     for device in B.DEVICES:
-        dst = OUT / "seq" / device
+        dst = OUT / B.arg("--ke", "seq") / device
         dst.mkdir(parents=True, exist_ok=True)
-        for k in range(len(ORDER) - 1, -1, -1):  # dari belakang: gerbang dunia berikutnya harus sudah ada
-            persona, last = ORDER[k], k == len(ORDER) - 1
-            frames = [i for i in range(HOLD + 1 if last else span) if picks is None or k * span + i in picks]
-            gate = OUT / "seq" / f"gerbang-{persona}-{device}.exr"
-            need_gate = k > 0 and ("--gates" in sys.argv or not gate.exists())
-            if not frames and not need_gate:
+        for k, persona in enumerate(ORDER):
+            lo = -(EXIT // 2) + 1 if k else 0
+            hi = HOLD if k == len(ORDER) - 1 else HOLD + EXIT // 2
+            frames = [f for f in range(lo, hi + 1) if picks is None or k * span + f in picks]
+            if not frames:
                 continue
             cam = build(persona)
             aim(cam, device, persona)
             clear_text_area(cam, device)
             bpy.context.view_layer.update()
-            if need_gate:  # bingkai pertama dunia ini selebar layar laptop (16:10), tinggi pandang sama
-                h = round(RES[device][1] * B.SCALE / 100)
-                render_to(gate, (round(h * 0.301 / 0.188), h), exr=True)
-            mix = None if last else portal(OUT / "seq" / f"gerbang-{ORDER[k + 1]}-{device}.exr")
+            show = screen_swipe(persona)
             for f in frames:
                 for step in ANIM:
                     step(f)
-                if mix:
-                    mix.default_value = smooth((f - HOLD + 3) / (EXIT * 0.5))
+                show(f)
                 fly(cam, device, f)
                 render_to(dst / f"{k * span + f:04d}.png", RES[device])
 

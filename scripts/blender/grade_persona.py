@@ -17,7 +17,7 @@ from PIL import Image
 SRC, DST = Path("scripts/blender/out/persona"), Path("public/studio/persona")
 
 
-def grade(f, dst, mobile, quality, edge=0.49, foot=None, head=None, glow=1.0):
+def grade(f, dst, mobile, quality, edge=0.49, foot=None, head=None, glow=1.0, text=1.0):
     img = np.asarray(Image.open(f).convert("RGB"), np.float32) / 255
     h, w = img.shape[:2]
     lum = img.max(-1, keepdims=True)
@@ -30,7 +30,7 @@ def grade(f, dst, mobile, quality, edge=0.49, foot=None, head=None, glow=1.0):
     out *= (1 - 0.30 * np.clip(d - 0.45, 0, 1) ** 1.5)[..., None]
     if mobile:  # HP: teks ada di 9-36% atas, latarnya diredupkan halus supaya kontras aman
         m = np.clip((edge - y / h) / 0.10, 0, 1)
-        m = (m * m * (3 - 2 * m))[..., None]
+        m = (m * m * (3 - 2 * m))[..., None] * text
         lum = out @ np.array([0.2126, 0.7152, 0.0722], np.float32)[:, None]
         out *= 1 - m + m * 0.8 / (1 + lum / 0.32)  # terang ditekan: teks putih tetap di atas 4,5:1
         lum = out @ np.array([0.2126, 0.7152, 0.0722], np.float32)[:, None]
@@ -53,10 +53,18 @@ def grade(f, dst, mobile, quality, edge=0.49, foot=None, head=None, glow=1.0):
     img8.save(dst / f"{f.stem}.webp", quality=quality, method=6)
 
 
+def text_on(i):
+    """Sekuens: peredupan di belakang teks hanya saat teks tampil, tidak saat layar memenuhi bingkai.
+    HOLD 24 dan SPAN 72 harus sama dengan persona_scenes.py."""
+    f = i % 72
+    x = min(1, max(0, min(f - 24, 72 - f) / 10))
+    return 1 - x * x * (3 - 2 * x)
+
+
 folder = next((x for x in ("seq", "loop") if f"--{x}" in sys.argv), None)
 if folder:
     q = int(sys.argv[-1]) if sys.argv[-1].isdigit() else 76
-    jobs = [(f, DST / folder / d, d == "mobile", q) for d in ("desktop", "mobile") for f in sorted((SRC / folder / d).glob("*.png"))]
+    jobs = [(f, DST / folder / d, d == "mobile", q, 0.49, None, None, 1.0, text_on(int(f.stem)) if folder == "seq" else 1.0) for d in ("desktop", "mobile") for f in sorted((SRC / folder / d).glob("*.png"))]
 elif "--landing" in sys.argv:  # bagian di luar persona; laptopnya lebih tinggi di gambar, batas redup ikut naik
     LAND = {"bandingkan": 0.36, "anggaran": 0.32}
     jobs = [(f, DST.parent / "landing", f.stem.endswith("mobile"), 88, LAND.get(f.stem.split("-")[0], 0.49), {"rekomendasi": 0.735, "bandingkan": 0.62, "penutup": 0.72}.get(f.stem.split("-")[0]),
