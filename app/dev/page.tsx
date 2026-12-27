@@ -5,7 +5,7 @@ const pages = [
   { href: "/", title: "Landing", note: "Halaman utama SPECO" },
   { href: "/dev/components", title: "Komponen inti", note: "Katalog komponen + cek konsistensi skor mock · PRD §23, §27" },
   { href: "/dev/landing", title: "Landing baru", note: "Draf gambar diam: pembuka, persona, rekomendasi, bandingkan, anggaran, penutup" },
-  { href: "/dev/alur", title: "Alur sesudah persona", note: "Draf gerak kasar: laptop Kantor dibedah, anggaran, pilihan, lalu CTA senja" },
+  { href: "/dev/alur", title: "Alur sesudah persona", note: "Draf gerak kasar: laptop Kantor dibedah, anggaran, lalu CTA senja" },
   { href: "/dev/persona", title: "Persona", note: "Contoh arah landing: satu laptop, banyak dunia" },
 ];
 

@@ -116,12 +116,17 @@ Hero (usulan Fahren): laptop tertutup berlogo SPECO di alas
   Contoh laptop memakai profil Kantor. Optimasi perangkat (video, uji HP) dikerjakan di akhir. Polesan tampilan: layar
   penutup menampilkan pertanyaan anggaran wizard (`screen-tanya.png`), laptop pilihan punya cahaya hangat sendiri, dan
   cincin anggaran tinggal dua; selebihnya riak air.
+- **Warna dan transisi anggaran ke CTA, 27 Des 2026** (disetujui Fahren). Halaman anggaran krem `#F6EBE1` beralih ke persik
+  `#E9B48F`, teks `#1E1410`, kartu `#FFF9F3`, aksen `#FF6A1A` hanya untuk slider dan pilihan aktif. **Pengecualian aturan
+  tanpa gradasi**: gradasi ini berfungsi sebagai langit yang menyambung ke CTA. Persik itu lalu menyempit menjadi gerbang
+  (`gate.tsx`); titik tepinya diproyeksikan dari Blender dan harus dihitung ulang bila gerbang atau kamera berubah. Satu
+  scroll selalu selesai sampai CTA atau kembali ke kartu, tidak berhenti di layar persik kosong.
 - **Draf alur sesudah persona, 27 Des 2026** (`/dev/alur`; arah dari Fahren, hasil **belum** disetujui). Hero sampai
   Kantor tetap memakai zoom. Sesudah itu: (1) laptop Kantor yang sama terangkat dan **dibedah** menjadi empat lapisan
-  (konsep `LAYERS_V3` landing lama), dengan garis oranye solid ke kebutuhan profil Kantor; (2) **anggaran tanpa 3D**,
-  bagian web terang yang naik menutupi panggung, gambar deretan laptop melebar saat digulir dan layarnya menyala sesuai
-  bagian katalog yang masuk anggaran; (3) rekomendasi dan perbandingan digabung menjadi satu bagian web biasa (tafsiran,
-  menunggu persetujuan Fahren); (4) **CTA 3D**: lapisan terpasang lagi di tumpuan SPECO, di depan gerbang dengan langit
+  (konsep `LAYERS_V3` landing lama), dengan garis oranye solid ke kebutuhan profil Kantor; (2) **anggaran tanpa 3D**, satu-satunya
+  bagian web: slider, pilihan cepat, dan kartu laptop di bawah batas anggaran (`getBudgetPicks`, urutan tampilan, bukan
+  SAW). Kartu memakai render sesuai warna laptop karena foto katalog banyak yang tertukar antar-model; (3) rekomendasi
+  dan perbandingan **dilepas** dari alur ini (disetujui Fahren), tetap ada di `/bandingkan`; (4) **CTA 3D**: lapisan terpasang lagi di tumpuan SPECO, di depan gerbang dengan langit
   senja. Gambar referensi Fahren hanya konsep; UI dan angkanya tidak ditiru. Revisi
   27 Des (Fahren: "jangan miring", seperti bedah di landing lama, dan isi laptop lebih rinci): laptop berputar sampai
   tepat menghadap depan, lapisan dalam condong ke penonton, dan komponennya dimodelkan ulang di

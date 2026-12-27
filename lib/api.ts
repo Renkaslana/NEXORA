@@ -442,6 +442,17 @@ export function getShowroomPicks(profileId: LandingProfileId, limit = 8, sort: S
   }));
 }
 
+/**
+ * Laptop di bawah batas anggaran untuk kartu landing: paling banyak memenuhi kebutuhan profil, lalu yang harganya paling
+ * dekat dengan batas. Urutan tampilan, bukan rekomendasi (rekomendasi lewat wizard + SAW).
+ */
+export function getBudgetPicks(profileId: LandingProfileId, budget: number, limit = 8): ShowroomPick[] {
+  return getShowroomPicks(profileId, Infinity)
+    .filter((p) => p.priceIdr <= budget)
+    .sort((a, b) => b.needsMet - a.needsMet || b.priceIdr - a.priceIdr)
+    .slice(0, limit);
+}
+
 export interface CompareLaptop {
   slug: string;
   name: string;

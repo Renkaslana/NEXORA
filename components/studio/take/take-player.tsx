@@ -35,6 +35,7 @@ export function TakePlayer({
   before: lead = 0,
   after: tail = 0,
   firstLoop = 0,
+  settle = true,
   paused,
   onState,
 }: {
@@ -47,6 +48,8 @@ export function TakePlayer({
   after?: number
   /** Bagian pertama yang punya gambar berputar; sebelumnya cukup gambar diam. */
   firstLoop?: number
+  /** false = halaman pemakainya yang menentukan tempat berhenti; pemutar hanya meluncur mengikuti scroll. */
+  settle?: boolean
   paused: boolean
   onState: (s: TakeState) => void
 }) {
@@ -208,7 +211,7 @@ export function TakePlayer({
     const goal = () => Math.min(1, Math.max(0, progress())) * last
 
     const finish = () => {
-      if (touching) return
+      if (touching || !settle) return
       const start = from
       from = -1
       const p = progress()
@@ -242,7 +245,7 @@ export function TakePlayer({
         return
       }
       target = g
-      gliding = false
+      gliding = !settle
       request()
       clearTimeout(idle)
       if (!reduced) idle = setTimeout(finish, IDLE_MS)
@@ -296,7 +299,7 @@ export function TakePlayer({
       cancelAnimationFrame(raf)
       images.forEach((img) => img.close())
     }
-  }, [root, base, stations, lead, tail, firstLoop, last, onState])
+  }, [root, base, stations, lead, tail, firstLoop, settle, last, onState])
 
   return <canvas ref={canvas} aria-hidden="true" className="ps-canvas" />
 }

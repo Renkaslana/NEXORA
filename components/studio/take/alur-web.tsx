@@ -1,16 +1,16 @@
 "use client"
 
-import { motion, useReducedMotion, useScroll, useTransform } from "motion/react"
+import { ArrowRightIcon, CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react"
+import { motion, useReducedMotion } from "motion/react"
 import Link from "next/link"
-import { useRef, type ReactNode } from "react"
-import { getBudgetInsight, getShowroomCompare, getShowroomPicks, getWizardOptions } from "@/lib/api"
+import { useEffect, useRef, useState, type ReactNode } from "react"
+import { getBudgetInsight, getBudgetPicks, getWizardOptions, type ShowroomPick } from "@/lib/api"
 import { formatRupiah, formatRupiahShort } from "@/lib/format"
 import { useProfileStore } from "@/store/profile"
-import { BudgetSlider, compareRows, LaptopName } from "../landing/landing-sections"
+import { BudgetSlider, LaptopName } from "../landing/landing-sections"
 
 const RANGE = getWizardOptions().budgetRange
-/** Kolom laptop di gambar deret-*.webp; yang menyala mengikuti bagian katalog yang masuk anggaran. */
-const COLS = { desktop: 12, mobile: 6 }
+const PRESETS = [5_000_000, 8_000_000, 10_000_000, 15_000_000, 20_000_000]
 
 /** Naik dan muncul sekali saat masuk layar. */
 function Rise({ children, delay = 0, className }: { children: ReactNode; delay?: number; className?: string }) {
@@ -20,7 +20,7 @@ function Rise({ children, delay = 0, className }: { children: ReactNode; delay?:
       className={className}
       initial={still ? false : { opacity: 0, y: 36 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "0px 0px -12% 0px" }}
+      viewport={{ once: true, margin: "0px 0px -8% 0px" }}
       transition={{ duration: 0.8, delay, ease: [0.16, 1, 0.3, 1] }}
     >
       {children}
@@ -28,24 +28,88 @@ function Rise({ children, delay = 0, className }: { children: ReactNode; delay?:
   )
 }
 
+function Card({ laptop, index }: { laptop: ShowroomPick; index: number }) {
+  return (
+    <li className="al-card">
+      {/* Render ilustrasi sesuai warna laptop: foto di katalog banyak yang tertukar antar-model. */}
+      <img src={`/studio/take/gambar/kartu-${laptop.image.color}-${index % 3}.webp`} alt="" loading="lazy" width={640} height={440} />
+      <div>
+        <h3>
+          <Link href={`/laptop/${laptop.slug}`}>
+            <LaptopName name={laptop.name} />
+          </Link>
+        </h3>
+        <p className="al-price">{formatRupiah(laptop.priceIdr)}</p>
+        <p className="al-specs">
+          {laptop.specs[0]}, {laptop.specs[1]}
+        </p>
+        <p className="al-met">
+          Memenuhi {laptop.needsMet} dari {laptop.needsTotal} kebutuhan Kantor
+        </p>
+      </div>
+    </li>
+  )
+}
+
+function Shelf({ picks }: { picks: ShowroomPick[] }) {
+  const list = useRef<HTMLUListElement>(null)
+  const [edge, setEdge] = useState({ start: true, end: false })
+  const key = picks.map((p) => p.slug).join()
+
+  useEffect(() => {
+    const el = list.current
+    if (!el) return
+    const check = () => setEdge({ start: el.scrollLeft < 8, end: el.scrollLeft > el.scrollWidth - el.clientWidth - 8 })
+    el.scrollTo({ left: 0 })
+    check()
+    el.addEventListener("scroll", check, { passive: true })
+    const size = new ResizeObserver(check)
+    size.observe(el)
+    return () => {
+      el.removeEventListener("scroll", check)
+      size.disconnect()
+    }
+  }, [key])
+
+  const move = (dir: number) => {
+    const el = list.current
+    const card = el?.firstElementChild
+    if (el && card) el.scrollBy({ left: dir * (card.clientWidth + 16), behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })
+  }
+  return (
+    <div className="al-shelf">
+      <ul ref={list}>
+        {picks.map((p, i) => (
+          <Card key={p.slug} laptop={p} index={i} />
+        ))}
+      </ul>
+      {edge.start && edge.end ? null : (
+        <div className="al-arrows">
+          <button type="button" onClick={() => move(-1)} disabled={edge.start} aria-label="Laptop sebelumnya">
+            <CaretLeftIcon size={20} weight="bold" />
+          </button>
+          <button type="button" onClick={() => move(1)} disabled={edge.end} aria-label="Laptop berikutnya">
+            <CaretRightIcon size={20} weight="bold" />
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function AnggaranWeb() {
   const budget = useProfileStore((s) => s.profile.budget.max)
-  const insight = getBudgetInsight(budget)
-  const share = insight.laptopCount / insight.catalogSize
-  const wall = useRef<HTMLDivElement>(null)
-  const still = useReducedMotion()
-  // Gambar membuka dari kartu menjadi selebar layar selagi digulir.
-  const { scrollYProgress } = useScroll({ target: wall, offset: ["start 95%", "end 90%"] })
-  const clipPath = useTransform(scrollYProgress, [0, 1], still ? ["inset(0% 0% round 0px)", "inset(0% 0% round 0px)"] : ["inset(12% 14% round 28px)", "inset(0% 0% round 0px)"])
-  const scale = useTransform(scrollYProgress, [0, 1], [still ? 1 : 1.12, 1])
+  const setBudget = useProfileStore((s) => s.setBudget)
+  const { laptopCount } = getBudgetInsight(budget)
+  const picks = getBudgetPicks("kantor", budget)
   return (
     <section aria-label="Anggaran" className="al-budget">
       <div className="al-budget-top">
         <Rise>
-          <h2 className="ls-title">Tentukan batasmu</h2>
-          <p className="ls-body">Geser anggaranmu. Laptop yang masuk anggaran menyala.</p>
+          <h2 className="ls-title">Tentukan batas anggaranmu</h2>
+          <p className="ls-body">Geser sesuai dana yang kamu siapkan. Pilihan laptop di bawah langsung menyesuaikan.</p>
         </Rise>
-        <Rise delay={0.12} className="al-control">
+        <Rise delay={0.1} className="al-control">
           <p className="ls-small" id="al-budget-label">
             Anggaran maksimum
           </p>
@@ -55,85 +119,25 @@ export function AnggaranWeb() {
             <span>{formatRupiahShort(RANGE.min)}</span>
             <span>{formatRupiahShort(RANGE.max)}</span>
           </div>
-          <p className="ls-found" aria-live="polite">
-            {insight.laptopCount} dari {insight.catalogSize} laptop di katalog masuk anggaran ini.
-          </p>
+          <div className="al-presets" role="group" aria-label="Pilihan cepat anggaran">
+            {PRESETS.map((v) => (
+              <button key={v} type="button" aria-pressed={budget === v} onClick={() => setBudget(v)}>
+                {formatRupiahShort(v)}
+              </button>
+            ))}
+          </div>
         </Rise>
       </div>
-      <motion.div ref={wall} className="al-wall" style={{ clipPath }}>
-        <motion.div style={{ scale }}>
-          {(["desktop", "mobile"] as const).map((d) => {
-            const on = insight.laptopCount === 0 ? 0 : Math.max(1, Math.round(share * COLS[d]))
-            return (
-              <div key={d} className={`al-wall-${d}`}>
-                {/* Sudah WebP per perangkat; pengoptimal gambar hanya menambah kompresi kedua. */}
-                <img src={`/studio/take/gambar/deret-${d}.webp`} alt="" loading="lazy" />
-                <img src={`/studio/take/gambar/deret-${d}-nyala.webp`} alt="" style={{ clipPath: `inset(0 ${100 - (on / COLS[d]) * 100}% 0 0)` }} />
-              </div>
-            )
-          })}
-        </motion.div>
-      </motion.div>
-    </section>
-  )
-}
-
-export function PilihanWeb() {
-  const picks = getShowroomPicks("kantor", 2)
-  const [a, b] = getShowroomCompare(picks.map((p) => p.slug))
-  if (!a || !b) return null
-  const rows = compareRows(a, b)
-  return (
-    <section aria-label="Pilihan" className="al-pick">
-      <Rise className="al-pick-head">
-        <h2 className="ls-title">Satu yang paling cocok</h2>
-        <p className="ls-body">Lengkap dengan alasannya, dan pembanding terdekatnya. Contoh untuk profil Kantor.</p>
-      </Rise>
-      <div className="al-pair">
-        {[a, b].map((l, i) => (
-          <Rise key={l.slug} delay={i * 0.12} className="al-laptop">
-            <img src={`/studio/take/gambar/${i ? "pesaing" : "pilihan"}.webp`} alt="" loading="lazy" />
-            <h3>
-              <Link href={`/laptop/${l.slug}`}>
-                <LaptopName name={l.name} />
-              </Link>
-            </h3>
-            <p>
-              Memenuhi {picks[i].needsMet} dari {picks[i].needsTotal} kebutuhan
-            </p>
-          </Rise>
-        ))}
-      </div>
-      <Rise className="al-table">
-        <table>
-          <caption className="sr-only">
-            Perbandingan {a.name} dan {b.name}
-          </caption>
-          <thead className="sr-only">
-            <tr>
-              <th scope="col">{a.name}</th>
-              <td />
-              <th scope="col">{b.name}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.label}>
-                {(["a", "b"] as const).flatMap((side, i) => [
-                  i ? (
-                    <th key="label" scope="row">
-                      {r.label}
-                    </th>
-                  ) : null,
-                  <td key={side} data-win={r.win === side}>
-                    {r[side]}
-                    {r.win === side ? <span className="sr-only"> (lebih unggul)</span> : null}
-                  </td>,
-                ])}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <Rise delay={0.15}>
+        <div className="al-count">
+          <p aria-live="polite">
+            <strong>{laptopCount} laptop</strong> masuk anggaranmu
+          </p>
+          <Link href="/katalog">
+            Lihat semua <ArrowRightIcon size={16} weight="bold" aria-hidden />
+          </Link>
+        </div>
+        <Shelf picks={picks} />
       </Rise>
     </section>
   )

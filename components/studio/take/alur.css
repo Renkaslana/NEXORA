@@ -63,31 +63,53 @@
   justify-content: space-between;
 }
 
-/* Bagian web: naik menutupi panggung atas, lalu terangkat dan membuka panggung bawah. */
+/*
+ * Bagian web: naik menutupi panggung atas, warnanya beralih dari krem ke persik langit CTA, lalu .al-gate (persik
+ * yang sama) menyempit menjadi gerbang. Gradasi ini pengecualian yang disetujui, lihat docs/DECISIONS.md.
+ */
+.al-web,
+.al-gate {
+  --sky: #e9b48f;
+}
 .al-web {
   position: relative;
   z-index: 20;
   margin-top: -100svh;
-  border-radius: 28px;
+  border-radius: 28px 28px 0 0;
   overflow: clip;
-  background: #fafaf9;
-  color: #111;
+  background: linear-gradient(#f6ebe1 0 45%, var(--sky) 96%);
+  color: #1e1410;
 }
 .al-below {
   position: relative;
   z-index: 1;
   margin-top: -100svh;
 }
+.al-gate {
+  position: absolute;
+  z-index: 40;
+  inset: 0;
+  background: var(--sky);
+  pointer-events: none;
+}
+.al-budget {
+  min-height: 100svh;
+  padding: 72px 20px 18svh;
+}
 .al-budget-top {
   display: grid;
-  gap: 32px;
-  padding: 72px 20px 36px;
+  gap: 28px;
+}
+.al-control {
+  padding: 20px;
+  border-radius: 24px;
+  background: #fff9f3;
 }
 .al-slider {
   margin-top: 16px;
 }
 .al-slider [data-slot="slider-track"] {
-  background: #dededa;
+  background: #e6d5c7;
 }
 .al-slider [data-slot="slider-range"] {
   background: #ff6a1a;
@@ -96,89 +118,136 @@
   border-color: #ff6a1a;
   background: #fff;
 }
-.al-slider [data-slot="slider-thumb"]:focus-visible {
-  outline: 2px solid #111;
+.al-web :is(button, a, [data-slot="slider-thumb"]):focus-visible {
+  outline: 2px solid #1e1410;
   outline-offset: 3px;
 }
-.al-wall {
-  overflow: hidden;
-  background: #0c0c0e;
+.al-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
 }
-.al-wall-desktop {
-  display: none;
+.al-presets button {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: #f3e4d7;
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background-color 160ms ease-out,
+    transform 160ms ease-out;
 }
-.al-wall-mobile {
-  position: relative;
+.al-presets button:active {
+  transform: scale(0.97);
 }
-.al-wall img {
-  display: block;
-  width: 100%;
+.al-presets button[aria-pressed="true"] {
+  background: #ff6a1a;
 }
-.al-wall img + img {
-  position: absolute;
-  inset: 0;
-  transition: clip-path 500ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.al-pick {
-  padding: 88px 20px 96px;
-}
-.al-pair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+.al-count {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
   gap: 16px;
-  margin-top: 28px;
+  margin-top: 36px;
+  font-size: 16px;
 }
-.al-laptop img {
+.al-count strong {
+  font-weight: 600;
+}
+.al-count a {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 0;
+  font-size: 15px;
+  font-weight: 500;
+}
+.al-count a:hover,
+.al-card a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.al-shelf ul {
+  display: flex;
+  gap: 16px;
+  margin: 8px -20px 0;
+  padding: 4px 20px;
+  overflow-x: auto;
+  scroll-padding-inline: 20px;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.al-card {
+  position: relative;
+  flex: none;
+  width: min(78%, 320px);
+  padding: 16px;
+  border-radius: 20px;
+  background: #fff9f3;
+  scroll-snap-align: start;
+}
+.al-card img {
   width: 100%;
+  height: auto;
 }
-.al-laptop h3 {
-  margin-top: 4px;
-  font-size: 17px;
+.al-card h3 {
+  margin-top: 12px;
+  font-size: 18px;
   font-weight: 500;
   line-height: 1.25;
   letter-spacing: -0.01em;
   text-wrap: balance;
 }
-.al-laptop a:hover {
-  text-decoration: underline;
+/* Seluruh kartu bisa diklik lewat tautan namanya. */
+.al-card a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
 }
-.al-laptop a:focus-visible {
-  border-radius: 4px;
-  outline: 2px solid #ff6a1a;
-  outline-offset: 3px;
+.al-card a:focus-visible {
+  outline: none;
 }
-.al-laptop p {
-  margin-top: 4px;
-  font-size: 14px;
+.al-card:has(a:focus-visible) {
+  outline: 2px solid #1e1410;
+  outline-offset: 2px;
 }
-.al-laptop + .al-laptop,
-.al-table td:last-child {
-  text-align: right;
-}
-.al-table {
-  margin-top: 28px;
-}
-.al-table table {
-  width: 100%;
-  table-layout: fixed;
-  border-collapse: collapse;
-  font-size: 15px;
-}
-.al-table :is(td, th) {
-  padding: 11px 0;
-  vertical-align: top;
-  font-weight: 400;
-  line-height: 1.35;
-}
-.al-table tbody th {
-  width: 28%;
-  font-size: 14px;
-  color: #55565a;
-}
-.al-table td[data-win="true"] {
+.al-price {
+  margin-top: 6px;
+  font-size: 19px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   color: #b33c00;
+}
+.al-specs,
+.al-met {
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+.al-arrows {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+.al-arrows button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: #1e1410;
+  color: #fff9f3;
+  transition: opacity 160ms ease-out;
+}
+.al-arrows button:disabled {
+  opacity: 0.3;
 }
 
 @media (min-width: 768px) and (max-aspect-ratio: 1/1) {
@@ -225,50 +294,38 @@
   .al-cta .ls-title {
     font-size: min(4.7vw, 11svh);
   }
+  .al-budget {
+    padding: min(9svh, 84px) 5.5vw 16svh;
+  }
+  .al-budget .ls-title {
+    font-size: min(4.7vw, 10svh);
+  }
   .al-budget-top {
-    grid-template-columns: 1fr minmax(320px, 34vw);
-    align-items: end;
-    gap: 6vw;
-    padding: min(13svh, 120px) 5.5vw 6svh;
+    grid-template-columns: 1fr minmax(420px, 46vw);
+    align-items: center;
+    gap: 5vw;
   }
-  .al-wall-desktop {
-    display: block;
-    position: relative;
+  .al-control {
+    padding: 24px 28px;
   }
-  .al-wall-mobile {
-    display: none;
+  .al-count {
+    margin-top: min(5svh, 44px);
+    font-size: 20px;
   }
-  .al-pick {
-    padding: 20svh 5.5vw 22svh;
+  .al-shelf ul {
+    margin-inline: -5.5vw;
+    padding-inline: 5.5vw;
+    scroll-padding-inline: 5.5vw;
   }
-  .al-pick-head .ls-body {
-    max-width: 48ch;
+  .al-card {
+    display: grid;
+    grid-template-columns: 42% 1fr;
+    align-items: center;
+    gap: 16px;
+    width: max(340px, 28.6vw);
   }
-  .al-pair {
-    gap: 8vw;
-    margin-top: 6svh;
-  }
-  .al-laptop img {
-    max-width: 520px;
-  }
-  .al-laptop + .al-laptop img {
-    margin-left: auto;
-  }
-  .al-laptop h3 {
-    font-size: clamp(22px, 2.1vw, 32px);
-    line-height: 1.15;
-  }
-  .al-laptop p {
-    font-size: 16px;
-  }
-  .al-table table {
-    font-size: 18px;
-  }
-  .al-table :is(td, th) {
-    padding: 14px 0;
-  }
-  .al-table tbody th {
-    font-size: 16px;
+  .al-card h3 {
+    margin-top: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {

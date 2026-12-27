@@ -1,6 +1,6 @@
 """Draf paruh kedua landing (/dev/alur): Kantor lalu laptopnya dibedah, dan CTA tempat lapisannya terpasang lagi.
 
-Di antara keduanya ada bagian web biasa (anggaran, pilihan) yang memakai gambar diam dari --bagian gambar.
+Di antara keduanya ada bagian web biasa (anggaran) yang memakai gambar diam dari --bagian gambar.
 
   "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup \\
       --python scripts/blender/landing_take.py -- [--bagian kantor,bedah,cta,gambar] [--devices desktop,mobile] \\
@@ -314,20 +314,6 @@ def still(path, size, transparent=False):
     print("PERSONA", Path(path).stem, flush=True)
 
 
-SCREENS = ["screen-kantor.png", "screen-kreator.png", "screen-mahasiswa.png", "screen-gamer.png", "screen-wallpaper.png"]
-
-
-def shelf(place):
-    """Deretan laptop terbuka di ruang gelap; layarnya menyala atau mati."""
-    place(z=0, explode=0, screen=SCREENS[0], glow=0)
-    bpy.ops.mesh.primitive_plane_add(size=30)
-    bpy.context.active_object.name = "meja"
-    bpy.context.active_object.data.materials.append(B.mat("meja", "#0c0c0e", rough=0.9))
-    P.area("besar", (-3.5, -1.0, 3.0), (2, 3), 700, "#fff2e6", target=(0, 0, 0))
-    P.area("isi", (3.5, 1.5, 2.5), (2, 2), 420, "#c9d6ff", target=(0, 0, 0))
-    P.world("#6a6d75", 0.7)
-
-
 def product(place):
     place(z=0, explode=0, screen="screen-kantor.png", glow=1.3)
     P.area("rim_belakang", (0.1, 0.9, 0.9), (1.4, 0.3), 26, "#ffffff", target=(0, 0, 0.1))
@@ -337,36 +323,23 @@ def product(place):
     P.world("#ffffff", 0.5)
 
 
+CARDS = {"silver": ("#c9ccd1", 0.32), "mist": ("#dfe3e8", 0.38), "graphite": ("#3b3d42", 0.36), "navy": ("#2b3a55", 0.36)}
+
+
 def pictures():
+    """Laptop untuk kartu web: warna sesuai data katalog, tiga isi layar supaya deretannya tidak kembar."""
     dst = OUT / "gambar"
     dst.mkdir(parents=True, exist_ok=True)
-    tilt, px, py = 38, 0.40, 0.46  # kamera ortografis lurus dari depan: tiap kolom tetap tegak, jadi bisa dipotong per kolom
-    for device, cols, rows in (("desktop", 12, 5), ("mobile", 6, 7)):
-        for lit in (False, True):
-            P.DEVICE = "desktop"
-            cam = P.build("shelf")
-            laptop = bpy.data.objects["laptop"]
-            laptop.rotation_euler = (0, 0, 0)
-            for i in range(cols * (rows + 2)):  # dua baris tambahan mengisi tepi atas dan bawah gambar
-                loc = ((i % cols - (cols - 1) / 2) * px, (i // cols - (rows + 1) / 2) * py, 0)
-                L.clone(f"l{i}", loc, 0, SCREENS[(i * 2 + i // cols * (2 if cols == 12 else 4)) % 5], 1.25 if lit else 0.0)
-            for o in [laptop, *laptop.children_recursive]:
-                o.hide_render = True
-            cam.data.type, cam.data.sensor_fit, cam.data.ortho_scale = "ORTHO", "HORIZONTAL", cols * px
-            cam.data.dof.use_dof = False
-            a = math.radians(tilt)
-            cam.rotation_mode, cam.rotation_euler = "XYZ", (math.pi / 2 - a, 0, 0)
-            cam.location = (0, -6 * math.cos(a), 0.09 + 6 * math.sin(a))
-            w = 1920 if device == "desktop" else 900
-            still(dst / f"deret-{device}{'-nyala' if lit else ''}.png", (w, round(w * rows * py * math.sin(a) / (cols * px))))
-    for name, image, dark, yaw in (("pilihan", "screen-kantor.png", False, 24), ("pesaing", "screen-kreator.png", True, -24)):
+    P.DEVICE = "desktop"
+    for color, (tint, rough) in CARDS.items():
         cam = P.build("product")
-        if dark:
-            P.dark_laptop()
-        B.set_screen(image)
-        bpy.data.objects["laptop"].rotation_euler = (0, 0, math.radians(yaw))
+        for m in ("alu", "alu_pad", "alu_dark"):
+            P.tune(m, tint, rough)
+        bpy.data.objects["laptop"].rotation_euler = (0, 0, math.radians(24))
         B.set_camera(cam, (0, 0.24, 1.25), (0, 0.095, 0), 17)
-        still(dst / f"{name}.png", (1100, 760), True)
+        for i, image in enumerate(("screen-wallpaper.png", "screen-kantor.png", "screen-kreator.png")):
+            B.set_screen(image)
+            still(dst / f"kartu-{color}-{i}.png", (720, 495), True)
 
 
 # ------------------------------------------------------------------ jalankan
@@ -397,9 +370,9 @@ def points(cam, device):
 
 
 def main():
-    P.VIEWS.update(bedah=L.CAMERA["penutup"], cta=L.CAMERA["penutup"], shelf=L.CAMERA["penutup"], product=L.CAMERA["penutup"])
-    P.WORLDS.update(bedah=bedah, cta=cta, kantor=office, shelf=shelf, product=product)
-    P.EXPOSURE.update(bedah=0.2, cta=0.2, shelf=0.0, product=0.0)
+    P.VIEWS.update(bedah=L.CAMERA["penutup"], cta=L.CAMERA["penutup"], product=L.CAMERA["penutup"])
+    P.WORLDS.update(bedah=bedah, cta=cta, kantor=office, product=product)
+    P.EXPOSURE.update(bedah=0.2, cta=0.2, product=0.0)
     want = B.arg("--bagian", "kantor,bedah,cta,gambar").split(",")
     if "gambar" in want and "--loop" not in sys.argv:
         pictures()

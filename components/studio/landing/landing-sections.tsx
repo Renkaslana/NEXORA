@@ -92,7 +92,7 @@ export function Rekomendasi({ active }: { active: boolean }) {
 }
 
 /** Baris perbandingan dua laptop; `win` hanya diisi bila salah satunya jelas lebih unggul. */
-export function compareRows(a: CompareLaptop, b: CompareLaptop): { label: string; extra?: true; a: string; b: string; win?: "a" | "b" }[] {
+function compareRows(a: CompareLaptop, b: CompareLaptop): { label: string; extra?: true; a: string; b: string; win?: "a" | "b" }[] {
   return [
     { label: "Harga", a: formatRupiah(a.priceIdr), b: formatRupiah(b.priceIdr), win: a.priceIdr === b.priceIdr ? undefined : a.priceIdr < b.priceIdr ? "a" : "b" },
     { label: "Prosesor", a: a.cpu, b: b.cpu },

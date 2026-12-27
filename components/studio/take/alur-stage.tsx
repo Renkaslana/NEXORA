@@ -8,14 +8,15 @@ import type { LandingProfile } from "@/lib/api"
 import "../landing/landing-sections.css"
 import { PersonaCopy, WORLDS } from "../persona/persona-stage"
 import "../persona/persona-stage.css"
-import { AnggaranWeb, PilihanWeb } from "./alur-web"
+import { AnggaranWeb } from "./alur-web"
 import "./alur.css"
+import { Gate } from "./gate"
 import { SPAN, TakePlayer, type TakeState } from "./take-player"
 import { TEARDOWN_POINTS, type PartId } from "./teardown-points"
 
 /**
- * Draf paruh kedua landing: laptop Kantor dibedah menjadi kebutuhan, bagian web biasa (anggaran, pilihan) naik
- * menutupinya, lalu terbuka lagi ke CTA 3D tempat lapisan yang sama terpasang kembali. Gambar: landing_take.py.
+ * Draf paruh kedua landing: laptop Kantor dibedah menjadi kebutuhan, bagian web biasa (anggaran) naik
+ * menutupinya, lalu halaman itu sendiri menyempit menjadi gerbang senja tempat lapisan yang sama terpasang kembali. Gambar: landing_take.py.
  */
 const FRAMES_SVH = SPAN * 2
 const KANTOR = WORLDS.find((w) => w.id === "kantor")!
@@ -171,16 +172,20 @@ function Atas({ profile, children }: { profile: LandingProfile; children: ReactN
   )
 }
 
+/** Jatah scroll (svh) halaman persik menutup menjadi gerbang, sebelum bingkai CTA pertama. */
+const GATE_SVH = 90
+
 function Bawah() {
   const root = useRef<HTMLDivElement>(null)
   const [state, setState] = useState<TakeState>(START)
   const [paused, setPaused] = useState(false)
   return (
-    <div ref={root} className="al-below" style={{ height: `${200 + FRAMES_SVH}svh` }}>
+    <div ref={root} className="al-below" style={{ height: `${200 + GATE_SVH + FRAMES_SVH}svh` }}>
       <div className="ps-stage ls-stage">
-        <TakePlayer root={root} base="/studio/take/bawah" stations={2} before={100} firstLoop={1} paused={paused} onState={setState} />
+        <TakePlayer root={root} base="/studio/take/bawah" stations={2} before={100 + GATE_SVH} firstLoop={1} settle={false} paused={paused} onState={setState} />
         <Cta active={state.text === 1} />
         <PauseButton paused={paused} onToggle={() => setPaused((v) => !v)} />
+        <Gate root={root} gateSvh={GATE_SVH} />
       </div>
     </div>
   )
@@ -193,7 +198,6 @@ export function AlurStage({ profiles }: { profiles: LandingProfile[] }) {
     <>
       <Atas profile={profile}>
         <AnggaranWeb />
-        <PilihanWeb />
       </Atas>
       <Bawah />
     </>
