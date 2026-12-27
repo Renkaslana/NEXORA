@@ -163,8 +163,7 @@ export function LandingNav({ web }: { web: RefObject<HTMLDivElement | null> }) {
       const box = web.current?.getBoundingClientRect()
       const past = box ? box.bottom < el.offsetHeight : false
       const show = window.scrollY < 8 || (up && !past)
-      el.dataset.show = String(show)
-      document.documentElement.toggleAttribute("data-landing-nav", show)
+      if (el.dataset.show !== String(show)) el.dataset.show = String(show)
       setInk(box ? box.top <= el.offsetHeight / 2 && !past : false)
     }
     const turn = (next: boolean) => {
@@ -196,10 +195,7 @@ export function LandingNav({ web }: { web: RefObject<HTMLDivElement | null> }) {
       on,
     )
     update()
-    return () => {
-      abort.abort()
-      document.documentElement.removeAttribute("data-landing-nav")
-    }
+    return () => abort.abort()
   }, [web])
 
   return (

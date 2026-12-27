@@ -121,6 +121,8 @@ Hero (usulan Fahren): laptop tertutup berlogo SPECO di alas
   Hilang saat turun, muncul saat naik, selalu hilang di CTA dan footer (`landing-nav.tsx`). Dokumentasi, GitHub, dan
   Tentang ada di footer. Dari landing lama tidak dibawa: Simulasi, Kuis, Mitra Brand. Pencarian cepat belum punya
   pengganti: katalog baru bisa lompat per merek. `/#cara-kerja` menuju bagian isi laptop, `/#tentang` ke footer.
+  Pengukuran otomatis (Chrome tanpa jendela) kadang macet tepat 1 detik per bingkai, dengan maupun tanpa navbar, dan
+  jarang bila Chrome lain ikut menggambar. Penyebab belum dipastikan; ukur halaman kosong bersamaan sebagai pembanding sebelum menyimpulkan.
 - **Landing baru menggantikan `/`, 28 Des 2026** (keputusan Fahren): `/` memakai `LandingStage` + footer (label "Data
   contoh" PRD §27). Landing studio terang (`studio-landing.tsx`) tidak dihapus dan bisa
   dilihat di `/dev/studio`. `/dev/landing` sama dengan `/`, ditambah alat ukur `?ukur`. **Jangan deploy** sebelum tempat
