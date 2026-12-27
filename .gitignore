@@ -50,4 +50,6 @@ next-env.d.ts
 /.claude/
 
 # Gambar draf resolusi rendah (/dev/alur), dibuat ulang dengan landing_take.py + grade_take.py
-/public/studio/take/
+/public/studio/take/*
+# kecuali gambar kartu laptop di bagian Anggaran landing
+!/public/studio/take/gambar/
