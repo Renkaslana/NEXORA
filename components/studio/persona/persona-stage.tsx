@@ -1,5 +1,6 @@
 "use client"
 
+import { PauseIcon, PlayIcon } from "@phosphor-icons/react"
 import Link from "next/link"
 import { useCallback, useRef, useState } from "react"
 import type { LandingProfile, LandingProfileId } from "@/lib/api"
@@ -31,6 +32,7 @@ export function PersonaStage({ profiles }: { profiles: LandingProfile[] }) {
   const touch = useRef<{ x: number; y: number } | null>(null)
   const [state, setState] = useState<PlayerState>({ world: 0, text: 0 })
   const { world: active, text } = state
+  const [paused, setPaused] = useState(false)
 
   const goTo = useCallback((i: number) => {
     const el = root.current
@@ -69,7 +71,7 @@ export function PersonaStage({ profiles }: { profiles: LandingProfile[] }) {
           </picture>
         ))}
 
-        <PersonaPlayer root={root} worlds={WORLDS.length} onState={setState} />
+        <PersonaPlayer root={root} worlds={WORLDS.length} paused={paused} onState={setState} />
 
         {WORLDS.map((w, i) => {
           const profile = profiles.find((p) => p.id === w.id)
@@ -131,6 +133,9 @@ export function PersonaStage({ profiles }: { profiles: LandingProfile[] }) {
             </button>
           ))}
         </nav>
+        <button type="button" className="ps-pause" onClick={() => setPaused((v) => !v)} aria-label={paused ? "Putar gerak latar" : "Jeda gerak latar"}>
+          {paused ? <PlayIcon size={18} weight="fill" /> : <PauseIcon size={18} weight="fill" />}
+        </button>
       </div>
     </div>
   )

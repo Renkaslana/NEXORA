@@ -2,7 +2,7 @@
 
 Jalankan dari root repo:  python scripts/blender/grade_persona.py
 scripts/blender/out/persona/*.png -> public/studio/persona/*.webp
-Dengan --seq [kualitas]: scripts/blender/out/persona/seq/<perangkat>/*.png -> public/studio/persona/seq/<perangkat>/
+Dengan --seq atau --loop [kualitas]: out/persona/<seq|loop>/<perangkat>/*.png -> public/studio/persona/<seq|loop>/<perangkat>/
 """
 
 import sys
@@ -39,9 +39,10 @@ def grade(f, dst, mobile, quality):
     img8.save(dst / f"{f.stem}.webp", quality=quality, method=6)
 
 
-if "--seq" in sys.argv:
+folder = next((x for x in ("seq", "loop") if f"--{x}" in sys.argv), None)
+if folder:
     q = int(sys.argv[-1]) if sys.argv[-1].isdigit() else 76
-    jobs = [(f, DST / "seq" / d, d == "mobile", q) for d in ("desktop", "mobile") for f in sorted((SRC / "seq" / d).glob("*.png"))]
+    jobs = [(f, DST / folder / d, d == "mobile", q) for d in ("desktop", "mobile") for f in sorted((SRC / folder / d).glob("*.png"))]
 else:
     jobs = [(f, DST, f.stem.endswith("mobile"), 88) for f in sorted(SRC.glob("*-*.png"))]
 for d in {j[1] for j in jobs}:

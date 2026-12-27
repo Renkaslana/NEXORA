@@ -103,8 +103,11 @@ Urutan section: hero → "Satu budget. Banyak kemungkinan." → Cara Kerja → p
   tombol putih polos. (3) Draf gerak (`persona_scenes.py --anim`, 193 bingkai per
   perangkat): layar laptop berubah menjadi dunia berikutnya, kamera terbang masuk, dan bingkai terakhirnya sama dengan
   bingkai pertama dunia itu. `persona-player.tsx` mengikuti scroll dengan laju sendiri; scroll yang berhenti di tengah
-  terbang diselesaikan ke arah geraknya; `HOLD`/`EXIT` di kedua berkas harus sama. Reduced motion: gambar diam. (4) Angka kebutuhan ditandai "nilai contoh". Urutan buat ulang:
-  `make_persona_screens.py`, `persona_scenes.py` (Blender), `grade_persona.py` (`--seq` untuk sekuens), semuanya di `scripts/blender/`.
+  terbang diselesaikan ke arah geraknya; `HOLD`/`EXIT` di kedua berkas harus sama. Saat scroll berhenti, putaran 48 bingkai per
+  dunia (`--loop`, kamera diam di bingkai `REST`) terus berjalan; `REST`/`LOOP` di kedua berkas harus sama, putaran
+  dimuat hanya untuk dunia yang dibuka, dan ada tombol jeda (WCAG 2.2.2). Reduced motion: gambar diam, tanpa bingkai
+  yang dimuat. (4) Angka kebutuhan ditandai "nilai contoh". Urutan buat ulang:
+  `make_persona_screens.py`, `persona_scenes.py` (Blender), `grade_persona.py` (`--seq` untuk sekuens, `--loop` untuk putaran), semuanya di `scripts/blender/`.
   CSS Modules tidak jalan di repo ini karena aturan `*.css` Tailwind di `next.config.ts`; pakai CSS biasa berawalan.
 - **Polish visual landing, 17 Des 2026** (keputusan Fahren, mendekati gambar referensi): (1) aksen oranye di objek
   3D berupa garis/cincin oranye **solid tanpa pendar** (tanpa bloom/halo; aturan no-glow tetap); (2) ruang menjadi

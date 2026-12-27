@@ -185,6 +185,25 @@
 .ps-cta:focus-visible {
   outline-color: #ff6a1a;
 }
+/* HP: kanan atas, sejajar judul; desktop: kanan bawah. */
+.ps-pause {
+  position: absolute;
+  z-index: 20;
+  top: 16px;
+  right: 16px;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 50%;
+  background: #0b0b0d;
+  color: #fff;
+}
+.ps-pause:focus-visible {
+  outline: 2px solid #ff6a1a;
+  outline-offset: 2px;
+}
 .ps-dot {
   width: 9px;
   height: 9px;
@@ -192,6 +211,11 @@
 }
 
 @media (min-width: 768px) {
+  .ps-pause {
+    top: auto;
+    right: 32px;
+    bottom: 28px;
+  }
   .ps-stage {
     --screen: 78% 54%;
   }
@@ -202,7 +226,7 @@
     font-size: min(10.4vw, 21svh);
   }
   .ps-line {
-    max-width: 27ch;
+    max-width: 22ch;
     margin-top: 6px;
     font-size: clamp(18px, 1.7vw, 26px);
   }
@@ -239,6 +263,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .ps-pause {
+    display: none;
+  }
   .ps-world,
   .ps-mask > span,
   .ps-line,

@@ -11,6 +11,14 @@ export const SPAN = HOLD + 32
 const WORLD_COUNT = 4
 const LAST = SPAN * (WORLD_COUNT - 1) + HOLD
 const BASE = "/studio/persona/seq"
+/**
+ * Putaran saat berhenti (--loop di skrip yang sama): kamera diam di bingkai REST, kain, air, dan uap terus bergerak.
+ * Bingkai 0 putaran = bingkai REST sekuens; bingkai terakhir menyambung ke bingkai 0.
+ */
+const LOOP_BASE = "/studio/persona/loop"
+const LOOP = 48
+const LOOP_FPS = 10
+const LOOP_AHEAD = 7
 
 /** Titik henti sebuah dunia, sebagai bagian 0–1 dari seluruh scroll. */
 const REST = 5
@@ -37,13 +45,23 @@ const KEEP = 30
 export function PersonaPlayer({
   root,
   worlds,
+  paused,
   onState,
 }: {
   root: RefObject<HTMLDivElement | null>
   worlds: number
+  /** Hentikan putaran latar (tombol jeda); transisi karena scroll tetap jalan. */
+  paused: boolean
   onState: (s: PlayerState) => void
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
+  const pausedRef = useRef(paused)
+  const wake = useRef<() => void>(() => {})
+
+  useEffect(() => {
+    pausedRef.current = paused
+    wake.current()
+  }, [paused])
 
   useEffect(() => {
     const el = canvas.current
@@ -70,6 +88,9 @@ export function PersonaPlayer({
     let touching = false
     let idle: ReturnType<typeof setTimeout> | undefined
     let sent = ""
+    /** Scroll sudah berhenti di sebuah dunia: posisi pulang pelan ke bingkai REST, lalu putaran diputar. */
+    let resting = false
+    const loop = { world: -1, files: [] as (Blob | null)[], frames: new Map<number, ImageBitmap>(), busy: new Set<number>(), at: 0, mix: 0 }
 
     const report = (f: number, goal: number) => {
       // Di tengah terbang, dunia terdekat dari tujuan yang ditandai.
@@ -119,6 +140,59 @@ export function PersonaPlayer({
       }
     }
 
+    const clearLoop = () => {
+      loop.frames.forEach((f) => f.close())
+      loop.frames.clear()
+      loop.busy.clear()
+      loop.files = []
+      loop.world = -1
+      loop.at = loop.mix = 0
+    }
+
+    /** Muat putaran satu dunia saja: yang sedang dibuka. */
+    const openLoop = async (k: number) => {
+      if (loop.world === k) return
+      clearLoop()
+      loop.world = k
+      const files: (Blob | null)[] = (loop.files = Array(LOOP).fill(null))
+      const device = wide.matches ? "desktop" : "mobile"
+      const next = files.keys()
+      await Promise.all(
+        Array.from({ length: 6 }, async () => {
+          for (const j of next) {
+            if (signal.aborted || loop.files !== files) return
+            const res = await fetch(`${LOOP_BASE}/${device}/${String(k * LOOP + j).padStart(4, "0")}.webp`, { signal }).catch(() => null)
+            if (res?.ok) files[j] = await res.blob().catch(() => null)
+          }
+        }),
+      )
+      if (!signal.aborted && loop.files === files) request()
+    }
+
+    const pumpLoop = () => {
+      const files = loop.files
+      const at = Math.floor(loop.at)
+      loop.frames.forEach((f, j) => {
+        if ((j - at + LOOP + 1) % LOOP > LOOP_AHEAD + 2) {
+          f.close()
+          loop.frames.delete(j)
+        }
+      })
+      for (let d = 0; d <= LOOP_AHEAD; d++) {
+        const j = (at + d) % LOOP
+        const file = files[j]
+        if (!file || loop.frames.has(j) || loop.busy.has(j)) continue
+        loop.busy.add(j)
+        void createImageBitmap(file)
+          .catch(() => null)
+          .then((img) => {
+            if (loop.files !== files || signal.aborted) return img?.close()
+            loop.busy.delete(j)
+            if (img) loop.frames.set(j, img)
+          })
+      }
+    }
+
     const draw = (img: ImageBitmap, alpha: number) => {
       const s = Math.max(el.width / img.width, el.height / img.height)
       const w = img.width * s
@@ -134,6 +208,13 @@ export function PersonaPlayer({
       draw(frames[a]!, 1)
       const next = frames[lo + 1]
       if (a === lo && next && pos > lo) draw(next, pos - lo)
+      if (loop.mix > 0) {
+        const j = Math.floor(loop.at)
+        const from = loop.frames.get(j)
+        const to = loop.frames.get((j + 1) % LOOP)
+        if (from) draw(from, loop.mix)
+        if (from && to) draw(to, (loop.at - j) * loop.mix)
+      }
       el.dataset.ready = "true"
     }
 
@@ -142,19 +223,39 @@ export function PersonaPlayer({
       // last = 0: baru bergerak lagi setelah diam, anggap satu bingkai layar.
       const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60
       last = now
-      const gap = target - pos
-      const step = gap * (1 - Math.exp(-dt * FOLLOW))
+      const k = Math.min(worlds - 1, Math.floor(target / SPAN))
+      const home = k * SPAN + REST
+      const aim = resting ? home : target
+      const gap = aim - pos
+      const step = gap * (1 - Math.exp(-dt * (resting && Math.abs(gap) <= HOLD ? FOLLOW / 3 : FOLLOW)))
       pos += Math.sign(step) * Math.min(Math.abs(step), speed * dt)
       // Berhenti tepat di satu bingkai utuh: campuran dua bingkai tampak berbayang saat diam.
-      const rest = Math.round(target)
+      const rest = Math.round(aim)
       if (Math.abs(gap) < 0.6) pos += (rest - pos) * (1 - Math.exp(-dt * 14))
       const done = Math.abs(gap) < 0.6 && Math.abs(rest - pos) < 0.02
       if (done) pos = rest
+
+      const visible = wrap.getBoundingClientRect().bottom > 0
+      const still = done && resting
+      if (still) void openLoop(k)
+      // Mulai hanya bila semua berkas putaran ada, supaya tidak tersendat di tengah.
+      const ready = loop.world === k && loop.files.length === LOOP && loop.files.every(Boolean)
+      if (still && ready) pumpLoop()
+      const play = still && ready && !pausedRef.current && loop.frames.has(Math.floor(loop.at))
+      if (play || loop.mix > 0) {
+        loop.mix = Math.min(1, Math.max(0, loop.mix + (still ? (play ? dt / 0.6 : 0) : -dt / 0.3)))
+        const to = loop.at + dt * LOOP_FPS
+        // Tunggu bila bingkai berikutnya belum selesai didekode.
+        if (!pausedRef.current && loop.frames.has(Math.floor(to + 1) % LOOP)) loop.at = to % LOOP
+        if (loop.mix === 0) loop.at = 0
+        pumpLoop()
+      }
       pump()
+      // Dilukis tiap bingkai layar: putaran hanya 10 gambar per detik, peleburan antar-gambar yang membuatnya mulus.
       paint()
       report(pos, target)
-      if (done) last = 0
-      else request()
+      if (!done || (visible && ready && still && !pausedRef.current) || (loop.mix > 0 && !still)) request()
+      else last = 0
     }
     const request = () => {
       if (!raf) raf = requestAnimationFrame(tick)
@@ -170,7 +271,11 @@ export function PersonaPlayer({
       if (touching) return
       const k = Math.floor(target / SPAN)
       const f = target - k * SPAN
-      if (k >= worlds - 1 || f <= HOLD) return
+      if (k >= worlds - 1 || f <= HOLD) {
+        resting = true
+        request()
+        return
+      }
       const to = f > HOLD + (dir > 0 ? 5 : 27) ? worldFrame(k + 1) : (k * SPAN + HOLD - 4) / LAST
       const top = wrap.getBoundingClientRect().top + window.scrollY
       window.scrollTo({ top: top + (wrap.offsetHeight - window.innerHeight) * to, behavior: "instant" })
@@ -186,6 +291,7 @@ export function PersonaPlayer({
         return
       }
       // Lompatan lebih dari satu dunia dipercepat supaya tidak lebih dari kira-kira dua detik.
+      resting = false
       speed = Math.max(MAX_FPS, Math.abs(target - pos) / 1.8)
       request()
       clearTimeout(idle)
@@ -201,6 +307,7 @@ export function PersonaPlayer({
 
     const loadAll = async () => {
       const id = ++batch
+      clearLoop()
       const device = wide.matches ? "desktop" : "mobile"
       frames.forEach((f) => f?.close())
       decoding.clear()
@@ -230,6 +337,9 @@ export function PersonaPlayer({
       }
     }
 
+    wake.current = () => {
+      if (!reduced) request()
+    }
     target = goal()
     pos = Math.round(target)
     onScroll()
@@ -254,6 +364,7 @@ export function PersonaPlayer({
       clearTimeout(idle)
       cancelAnimationFrame(raf)
       frames.forEach((f) => f?.close())
+      clearLoop()
     }
   }, [root, worlds, onState])
 

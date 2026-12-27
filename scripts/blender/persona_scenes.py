@@ -34,7 +34,10 @@ YAW = -24
 # Sekuens gerak (--anim): tiap persona = diam bergerak pelan (HOLD) lalu terbang masuk ke layar (EXIT).
 ORDER = ["gamer", "kreator", "mahasiswa", "kantor"]
 HOLD, EXIT = 24, 32
-ANIM = []  # fungsi(f) yang memperbarui kain, air, debu, dan kertas; f = nomor bingkai dalam adegan
+ANIM = []  # fungsi(f, o) yang memperbarui kain, air, debu, kertas. f = bingkai adegan; o = fase putaran 0..2π
+# Putaran saat berhenti (--loop): kamera diam di bingkai REST, fase o berputar penuh dalam LOOP bingkai. Semua gerak
+# memakai kelipatan bulat o, jadi bingkai terakhir menyambung ke yang pertama, dan o = 0 sama dengan bingkai REST.
+REST, LOOP = 5, 48
 
 
 # ------------------------------------------------------------------ alat bantu
@@ -281,15 +284,15 @@ def water(tint="#050506", center=(0, 0), rings=1.0, rough=0.045):
     amp = np.exp(-np.clip(r - 0.05, 0, None) * 4.2) * rings
     swell = (fbm(n, n, 8, 2.0) - 0.5) * 0.012
 
-    def surface(f):  # riak berjalan ke luar
-        k = 0.5 + 0.5 * np.sin((r + warp) * 2 * math.pi / 0.052 - f * 0.20)
+    def surface(f, o=0.0):  # riak berjalan ke luar
+        k = 0.5 + 0.5 * np.sin((r + warp) * 2 * math.pi / 0.052 - f * 0.20 - 2 * o)
         return np.repeat(((k ** 1.6 * amp * 0.0022 + swell) * 60 + 0.5)[..., None], 3, 2)
 
     img = image_from("riak", surface(0), True)
 
-    def step(f):
+    def step(f, o=0.0):
         px = np.ones((n, n, 4), np.float32)
-        px[..., :3] = surface(f)
+        px[..., :3] = surface(f, o)
         img.pixels.foreach_set(px.ravel())
         img.update()
     ANIM.append(step)
@@ -337,7 +340,7 @@ def silk_material(name, edge, body, strength, density=0.10, power=2.6):
     return m
 
 
-def silk(name, pts, width, material, seed=0, folds=3.0, depth=0.05, nu=420, nv=110, flow=0.055):
+def silk(name, pts, width, material, seed=0, folds=3.0, depth=0.05, nu=420, nv=110, flow=0.055, laps=1):
     """Lembar kain mengikuti titik kendali (Catmull-Rom), berlipat ke arah kedalaman, memudar di semua tepinya."""
     P = np.array(pts, np.float32)
     P = np.vstack([2 * P[0] - P[1], P, 2 * P[-1] - P[-2]])
@@ -356,10 +359,10 @@ def silk(name, pts, width, material, seed=0, folds=3.0, depth=0.05, nu=420, nv=1
     w = np.interp(u, np.linspace(0, 1, len(width)), width)[:, None]
     ph = seed * 1.7
 
-    def shape(q):  # lipatan mengalir sepanjang kain, lembarnya ikut berayun
+    def shape(q, o=0.0):  # lipatan mengalir sepanjang kain, lembarnya ikut berayun
         a = q * flow
-        f = (np.sin(V * folds * 2.1 + U * 5.0 + ph - a) + 0.55 * np.sin(V * folds * 4.3 - U * 7.5 + ph * 2.3 + a * 0.7) + 0.25 * np.sin(V * folds * 8.1 + U * 11 + ph - a * 1.4))
-        lat = V * w + 0.10 * w * np.sin(V * folds * 3.0 + U * 6 + ph - a) + 0.16 * w * np.sin(U * 4.2 + ph - a * 0.8) - 0.16 * w * np.sin(U * 4.2 + ph)
+        f = (np.sin(V * folds * 2.1 + U * 5.0 + ph - a - o) + 0.55 * np.sin(V * folds * 4.3 - U * 7.5 + ph * 2.3 + a * 0.7 + o) + 0.25 * np.sin(V * folds * 8.1 + U * 11 + ph - a * 1.4 - 2 * o))
+        lat = V * w + 0.10 * w * np.sin(V * folds * 3.0 + U * 6 + ph - a - o) + 0.16 * w * np.sin(U * 4.2 + ph - a * 0.8 - o) - 0.16 * w * np.sin(U * 4.2 + ph)
         pos = C[:, None] + S[:, None] * lat[..., None]
         pos[..., 1] += f * depth * (0.4 + w / max(width))
         return pos.reshape(-1, 3).astype(np.float32)
@@ -375,8 +378,8 @@ def silk(name, pts, width, material, seed=0, folds=3.0, depth=0.05, nu=420, nv=1
     col.data.foreach_set("color", buf.ravel())
     o.visible_shadow = False
 
-    def step(q):
-        o.data.vertices.foreach_set("co", shape(q).ravel())
+    def step(q, w=0.0):
+        o.data.vertices.foreach_set("co", shape(q, w * laps).ravel())
         o.data.update()
     ANIM.append(step)
     return o
@@ -394,7 +397,8 @@ def dust(color, strength, n, seed, spread=(0.32, 0.12, 0.22), center=(0.12, 0.42
             o.location.z = 0.01 + rnd.random() * 0.2
         o.data.materials.append(m)
         base, sway, up = o.location.copy(), rnd.uniform(0, 6.28), rnd.uniform(0.0004, 0.0016)
-        ANIM.append(lambda q, o=o, b=base, a=sway, v=up: setattr(o, "location", b + Vector((0.006 * (math.sin(a + q * 0.06) - math.sin(a)), 0, v * q))))
+        ANIM.append(lambda q, w=0.0, o=o, b=base, a=sway, v=up: setattr(o, "location", b + Vector((
+            0.006 * (math.sin(a + q * 0.06 + w) - math.sin(a)), 0, v * q + 0.007 * (math.sin(a * 2 + w) - math.sin(a * 2))))))
 
 
 def anodise():
@@ -591,9 +595,9 @@ def mahasiswa(place):
     for i, (l, r) in enumerate([((0.10, 0.42, 0.44), (1.2, 0.35, 0.4)), ((0.34, 0.50, 0.40), (1.35, -0.35, -0.3)), ((0.50, 0.38, 0.30), (1.1, 0.6, 0.6)), ((-0.12, 0.50, 0.36), (1.3, 0.2, 0.5))]):
         o = paper("m_lembar", l, r, sheets[i % 2], w=0.105, h=0.148, curl=0.017, phase=i * 1.3)
 
-        def step(q, o=o, i=i, r=Vector(r)):
-            o.location.z = o.get("z_dasar", o.location.z) + 0.0007 * q
-            o.rotation_euler = (r.x + 0.10 * math.sin(q * 0.05 + i), r.y + 0.12 * math.sin(q * 0.045 + i * 2), r.z + 0.006 * q * (1 if i % 2 else -1))
+        def step(q, w=0.0, o=o, i=i, r=Vector(r)):
+            o.location.z = o.get("z_dasar", o.location.z) + 0.0007 * q + 0.006 * math.sin(w + i) - 0.006 * math.sin(i)
+            o.rotation_euler = (r.x + 0.10 * math.sin(q * 0.05 + i + w), r.y + 0.12 * math.sin(q * 0.045 + i * 2 + w), r.z + 0.006 * q * (1 if i % 2 else -1))
         ANIM.append(step)
     dust("#ffcf8a", 4, 90, 6)
     rim("#ffb050", "#fff0d8", 26, 8, 6, 9)
@@ -636,7 +640,7 @@ def kantor(place):
     h.location = cup
     cylinder("tatakan", 0.066, 0.005, (cup.x, cup.y, 0.0028), ceramic, bevel=0.002)
     steam = silk_material("uap", "#dfeaff", "#8fb0ff", 0.5, 0.02, 2.2)
-    silk("uap", [cup + Vector(q) for q in ((0, 0, 0.07), (0.012, 0.01, 0.12), (-0.012, 0.01, 0.18), (0.010, 0.01, 0.25))], (0.010, 0.018, 0.020, 0.014), steam, 2, 1.6, 0.008, 160, 40, 0.11)
+    silk("uap", [cup + Vector(q) for q in ((0, 0, 0.07), (0.012, 0.01, 0.12), (-0.012, 0.01, 0.18), (0.010, 0.01, 0.25))], (0.010, 0.018, 0.020, 0.014), steam, 2, 1.6, 0.008, 160, 40, 0.11, 2)
     a = math.radians(12)
     box("catatan", (0.13, 0.19, 0.012), (-0.10, -0.235, 0.006), B.mat("kulit", "#0f1422", rough=0.45), (0, 0, a), 0.003)
     cylinder("pena", 0.0042, 0.135, (-0.095, -0.232, 0.0163), B.MATS["steel"], bevel=0.0012, rot=(math.radians(90), 0, math.radians(38)))
@@ -672,6 +676,7 @@ def build(persona):
     anodise()
     light_only(("rim", "atas", "depan", "hangat"))
     sc.cycles.transparent_max_bounces = 32
+    sc.cycles.denoising_use_gpu = True
     sc.view_settings.exposure = EXPOSURE[persona]
     return cam
 
@@ -759,8 +764,9 @@ def render_to(path, size, exr=False):
     sc.render.resolution_percentage = 100 if exr else B.SCALE
     st = sc.render.image_settings
     st.file_format = "OPEN_EXR" if exr else "PNG"
-    if exr:
-        st.color_depth = "16"
+    st.color_depth = "16" if exr else "8"
+    if not exr:
+        st.compression = 10
     sc.render.filepath = str(path)
     bpy.context.view_layer.update()
     bpy.ops.render.render(write_still=True)
@@ -804,10 +810,32 @@ def anim():
                 render_to(dst / f"{k * span + f:04d}.png", RES[device])
 
 
+def loop():
+    """Putaran saat berhenti: out/persona/loop/<perangkat>/<dunia * LOOP + bingkai>.png."""
+    want = B.arg("--frames", "")
+    picks = [int(x) for x in want.split(",")] if want else range(LOOP)
+    for device in B.DEVICES:
+        dst = OUT / "loop" / device
+        dst.mkdir(parents=True, exist_ok=True)
+        for k, persona in enumerate(ORDER):
+            if persona not in PERSONAS:
+                continue
+            cam = build(persona)
+            aim(cam, device, persona)
+            clear_text_area(cam, device)
+            fly(cam, device, REST)
+            for j in picks:
+                for step in ANIM:
+                    step(REST, 2 * math.pi * j / LOOP)
+                render_to(dst / f"{k * LOOP + j:04d}.png", RES[device])
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     if "--anim" in sys.argv:
         return anim()
+    if "--loop" in sys.argv:
+        return loop()
     for persona in PERSONAS:
         cam = build(persona)
         for device in B.DEVICES:
