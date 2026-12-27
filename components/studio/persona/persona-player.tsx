@@ -21,6 +21,8 @@ const LOOP_AHEAD = 7
 /** Berkas putaran yang gagal diunduh dicoba lagi sebanyak ini, dengan jeda (ms). */
 const LOOP_RETRY = 4
 const RETRY_MS = 2500
+/** Pengunduh bingkai gerak yang tetap jalan selagi putaran diunduh; sisanya mengalah supaya latar cepat bergerak. */
+const SEQ_DURING_LOOP = 2
 
 /** Titik henti sebuah dunia, sebagai bagian 0–1 dari seluruh scroll. */
 const REST = 5
@@ -129,7 +131,7 @@ export function PersonaPlayer({
     /** Posisi saat satu gerakan scroll dimulai (-1: belum ada), dan penanda scroll yang dibuat pemutar sendiri. */
     let start = -1
     let auto = false
-    const loop = { world: -1, files: [] as (Blob | null)[], frames: new Map<number, ImageBitmap>(), busy: new Set<number>(), at: 0, mix: 0 }
+    const loop = { world: -1, files: [] as (Blob | null)[], frames: new Map<number, ImageBitmap>(), busy: new Set<number>(), at: 0, mix: 0, since: 0, flowing: false }
 
     const worldOf = (i: number) => Math.min(worlds - 1, Math.max(0, Math.floor(i / SPAN)))
     const homeOf = (k: number) => (opening && k === 0 ? 0 : Math.min(LAST, k * SPAN + REST))
@@ -190,6 +192,20 @@ export function PersonaPlayer({
       loop.files = []
       loop.world = -1
       loop.at = loop.mix = 0
+      loop.flowing = false
+    }
+
+    const loopLoading = () => loop.files.includes(null)
+
+    /** Putaran boleh mulai sebelum lengkap, asal sisanya diperkirakan tiba sebelum gilirannya diputar. */
+    const flows = () => {
+      if (loop.flowing) return true
+      const gap = loop.files.indexOf(null)
+      const have = gap < 0 ? loop.files.length : gap
+      const rest = loop.files.length - have
+      const left = (rest * (performance.now() - loop.since)) / Math.max(1, have)
+      loop.flowing = rest === 0 || (have > LOOP_AHEAD && left < (have / LOOP_FPS) * 1000)
+      return loop.flowing
     }
 
     /** Muat putaran satu dunia saja: yang sedang dibuka. */
@@ -197,6 +213,7 @@ export function PersonaPlayer({
       if (loop.world === k) return
       clearLoop()
       loop.world = k
+      loop.since = performance.now()
       const device = wide.matches ? "desktop" : "mobile"
       const single = tiered(base) && saver()
       const files: (Blob | null)[] = (loop.files = Array(single ? 1 : LOOP).fill(null))
@@ -300,9 +317,11 @@ export function PersonaPlayer({
       const box = wrap.getBoundingClientRect()
       const visible = box.bottom > 0 && box.top < window.innerHeight
       const still = done && resting
-      if (still && home < LAST) void openLoop(k)
+      // Tujuan sudah pasti: putarannya diunduh sejak kamera masih terbang, setelah putaran lama selesai memudar.
+      const bound = to - k * SPAN <= HOLD && loop.mix === 0
+      if ((still || bound) && home < LAST) void openLoop(k)
       calm = still
-      // Bingkai pertama boleh tampil dulu; berputar hanya bila semua berkas ada, supaya tidak tersendat di tengah.
+      // Bingkai pertama boleh tampil dulu; berputar hanya bila unduhannya cukup cepat (flows), supaya tidak tersendat di tengah.
       const ready = loop.world === k && Boolean(loop.files[0])
       if (still && ready) pumpLoop()
       const single = loop.files.length === 1
@@ -312,7 +331,7 @@ export function PersonaPlayer({
         loop.mix = Math.min(1, Math.max(0, loop.mix + (still ? (play ? dt / 0.6 : 0) : -dt / 0.3)))
         const next = loop.at + dt * LOOP_FPS
         // Tunggu bila bingkai berikutnya belum selesai didekode.
-        if (still && spin && loop.frames.has(Math.floor(next + 1) % LOOP) && loop.files.every(Boolean)) loop.at = next % LOOP
+        if (still && spin && loop.frames.has(Math.floor(next + 1) % LOOP) && flows()) loop.at = next % LOOP
         if (loop.mix === 0) loop.at = 0
         pumpLoop()
       }
@@ -413,9 +432,9 @@ export function PersonaPlayer({
         }
         return best
       }
-      const worker = async () => {
+      const worker = async (n: number) => {
         while (!signal.aborted && id === batch) {
-          const i = pick()
+          const i = n >= SEQ_DURING_LOOP && loopLoading() ? -1 : pick()
           if (i < 0) {
             await new Promise((r) => setTimeout(r, 200))
             continue
@@ -427,7 +446,7 @@ export function PersonaPlayer({
           if (file && (i % ANCHOR === 0 || Math.abs(i - pos) <= AHEAD)) void decode(i)
         }
       }
-      for (let n = 0; n < 8; n++) void worker()
+      for (let n = 0; n < 8; n++) void worker(n)
     }
 
     /** Turun tingkat: gambar yang ada tetap dipakai sampai penggantinya datang, jadi gerak tidak terputus. */

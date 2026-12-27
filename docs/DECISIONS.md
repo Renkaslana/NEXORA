@@ -143,6 +143,9 @@ Hero (usulan Fahren): laptop tertutup berlogo SPECO di alas
   - **Uji HP sungguhan, 28 Des 2026** (satu HP Android milik Fahren, 375x747 @3.25, lewat hotspot): tingkat `tajam` bertahan sampai
     akhir, 58-62 fps di semua bagian yang terukur, 2 bingkai di atas 34 ms, jeda terpanjang 67 ms (Gamer), 27,8 MB terunduh.
     Bagian pembuka tidak terekam. HP kelas bawah, iPhone, dan unduhan lambat lewat internet belum diuji.
+  - **Unduhan aura, 28 Des 2026:** putaran aura diunduh sejak kamera masih terbang, didahulukan dari bingkai gerak, dan
+    mulai diputar sebelum lengkap bila sisanya cukup cepat tiba. Gambar landing disimpan browser 7 hari (`next.config.ts`);
+    bila dirender ulang, ganti nama foldernya.
   - **Hosting:** tampilan dan `app/api/*` di Vercel (Hobby) dengan domain sendiri, database dan login di Supabase
     (keputusan Fahren, 28 Des 2026). `NEXT_PUBLIC_API_URL` dikosongkan. Kunci service role jangan dipasang sebelum
     `isAuthorized` di `app/api/admin/laptops/route.ts` diperbaiki: sekarang selalu mengizinkan siapa saja.
