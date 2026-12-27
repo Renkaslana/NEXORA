@@ -26,6 +26,8 @@ export interface TakeState {
   text: number
   /** Kamera diam tepat di bagiannya. */
   rest: boolean
+  /** Kamera sudah meninggalkan bingkai pertama. */
+  away: boolean
 }
 
 export function TakePlayer({
@@ -37,6 +39,7 @@ export function TakePlayer({
   firstLoop = 0,
   settle = true,
   paused,
+  held = false,
   onState,
 }: {
   root: RefObject<HTMLDivElement | null>
@@ -51,17 +54,21 @@ export function TakePlayer({
   /** false = halaman pemakainya yang menentukan tempat berhenti; pemutar hanya meluncur mengikuti scroll. */
   settle?: boolean
   paused: boolean
+  /** Diam di bingkai pertama selama panggung sebelumnya belum sampai di ujungnya. */
+  held?: boolean
   onState: (s: TakeState) => void
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const pausedRef = useRef(paused)
+  const heldRef = useRef(held)
   const wake = useRef<() => void>(() => {})
   const last = (stations - 1) * SPAN
 
   useEffect(() => {
     pausedRef.current = paused
+    heldRef.current = held
     wake.current()
-  }, [paused])
+  }, [paused, held])
 
   useEffect(() => {
     const el = canvas.current
@@ -157,35 +164,37 @@ export function TakePlayer({
 
     const report = (k: number, rest: boolean) => {
       const text = Math.abs(pos - k * SPAN) <= TEXT ? k : -1
-      const id = `${text}/${rest}`
+      const away = pos > 0
+      const id = `${text}/${rest}/${away}`
       if (id === sent) return
       sent = id
-      onState({ text, rest })
+      onState({ text, rest, away })
     }
 
     const tick = (now: number) => {
       raf = 0
       const dt = before ? Math.min(0.05, (now - before) / 1000) : 1 / 60
       before = now
+      const to = heldRef.current ? 0 : target
       if (reduced) {
-        pos = Math.round(target / SPAN) * SPAN
+        pos = Math.round(to / SPAN) * SPAN
         speed = 0
       } else {
         // pegas teredam kritis: laju berubah halus, tidak pernah melompat
         const w = gliding ? GLIDE : FOLLOW
-        speed += (w * w * (target - pos) - 2 * w * speed) * dt
+        speed += (w * w * (to - pos) - 2 * w * speed) * dt
         speed = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, speed))
         pos = Math.max(0, Math.min(last, pos + speed * dt))
       }
       const k = Math.round(pos / SPAN)
-      const settled = Math.abs(target - pos) < 0.05 && Math.abs(speed) < 0.3
+      const settled = Math.abs(to - pos) < 0.05 && Math.abs(speed) < 0.3
       if (settled) {
-        pos = target
+        pos = to
         speed = 0
       }
       const rest = settled && pos === k * SPAN
       const box = wrap.getBoundingClientRect()
-      const live = rest && k >= firstLoop && !reduced && box.top < window.innerHeight && box.bottom > 0
+      const live = rest && k >= firstLoop && !reduced && box.top <= 1 && box.bottom > 0
       const ready = live && !pausedRef.current && images.has(ring(k, Math.floor(phase))) && images.has(ring(k, Math.floor(phase) + 1))
       if (live && ready) {
         mix = Math.min(1, mix + dt / 0.6)
@@ -276,7 +285,7 @@ export function TakePlayer({
 
     wake.current = request
     pos = target = goal()
-    onState({ text: -1, rest: false })
+    onState({ text: -1, rest: false, away: pos > 0 })
     resize()
     const size = new ResizeObserver(resize)
     size.observe(el)
@@ -289,11 +298,21 @@ export function TakePlayer({
     }
     window.addEventListener("touchend", release, { passive: true, signal })
     window.addEventListener("touchcancel", release, { passive: true, signal })
-    wide.addEventListener("change", () => void loadAll(), { signal })
-    void loadAll()
+    // Berkas baru diunduh saat panggung ini tinggal beberapa layar lagi, supaya tidak berebut dengan pembukaan.
+    const near = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return
+        near.disconnect()
+        wide.addEventListener("change", () => void loadAll(), { signal })
+        void loadAll()
+      },
+      { rootMargin: "300% 0px" },
+    )
+    near.observe(wrap)
     if (!reduced) idle = setTimeout(finish, IDLE_MS)
     return () => {
       abort.abort()
+      near.disconnect()
       size.disconnect()
       clearTimeout(idle)
       cancelAnimationFrame(raf)

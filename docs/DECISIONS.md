@@ -116,6 +116,10 @@ Hero (usulan Fahren): laptop tertutup berlogo SPECO di alas
   Contoh laptop memakai profil Kantor. Optimasi perangkat (video, uji HP) dikerjakan di akhir. Polesan tampilan: layar
   penutup menampilkan pertanyaan anggaran wizard (`screen-tanya.png`), laptop pilihan punya cahaya hangat sendiri, dan
   cincin anggaran tinggal dua; selebihnya riak air.
+- **Alur baru dipasang di `/dev/landing`, 27 Des 2026** (disetujui Fahren). Pembuka, empat persona, laptop Kantor dibedah,
+  anggaran, CTA. Bagian Rekomendasi, Bandingkan, Anggaran 3D, dan pertanyaan pertama dilepas. `PersonaPlayer` dan
+  `TakePlayer` berbagi satu panggung dan serah-terima di bingkai Kantor yang sama (`held`, `end`, `away`). Mulai
+  Mahasiswa dipakai sekuens `/studio/persona` karena di sana layar Kantor berisi kalendernya sendiri.
 - **Warna dan transisi anggaran ke CTA, 27 Des 2026** (disetujui Fahren). Halaman anggaran krem `#F6EBE1` beralih ke persik
   `#E9B48F`, teks `#1E1410`, kartu `#FFF9F3`, aksen `#FF6A1A` hanya untuk slider dan pilihan aktif. **Pengecualian aturan
   tanpa gradasi**: gradasi ini berfungsi sebagai langit yang menyambung ke CTA. Persik itu lalu menyempit menjadi gerbang

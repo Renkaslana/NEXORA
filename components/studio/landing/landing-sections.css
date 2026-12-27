@@ -12,17 +12,8 @@
   opacity: 1;
   transition: opacity 420ms ease-out 200ms;
 }
-.ls-scene[data-active="true"] :is(a, .ls-slider) {
+.ls-scene[data-active="true"] a {
   pointer-events: auto;
-}
-.ls-dial {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-.ls-dial-desktop {
-  display: none;
 }
 
 .ls-header {
@@ -115,80 +106,6 @@
   border-radius: 6px;
 }
 
-.ls-pick {
-  position: absolute;
-  inset: auto 20px 16px;
-}
-.ls-name {
-  margin-top: 4px;
-  font-size: 22px;
-  font-weight: 500;
-  line-height: 1.2;
-  letter-spacing: -0.015em;
-}
-.ls-price {
-  margin-top: 2px;
-  font-size: 18px;
-  font-variant-numeric: tabular-nums;
-}
-.ls-pick > div + div {
-  margin-top: 12px;
-}
-.ls-specs {
-  margin-top: 2px;
-  font-size: 15px;
-  line-height: 1.4;
-}
-
-.ls-compare {
-  position: absolute;
-  inset: auto 20px 20px;
-}
-.ls-compare table {
-  width: 100%;
-  table-layout: fixed;
-  border-collapse: collapse;
-  font-size: 15px;
-}
-.ls-compare td,
-.ls-compare th {
-  width: 37%;
-  padding: 9px 0;
-  vertical-align: top;
-  font-weight: 400;
-  line-height: 1.3;
-  text-align: left;
-}
-.ls-compare :is(td, th):nth-child(2) {
-  width: 26%;
-  font-size: 14px;
-  text-align: center;
-  color: #c9cbce;
-}
-.ls-compare :is(td, th):last-child {
-  text-align: right;
-}
-.ls-compare thead th {
-  padding-bottom: 12px;
-  text-wrap: balance;
-  font-size: 16px;
-  font-weight: 500;
-}
-.ls-compare thead a:hover {
-  text-decoration: underline;
-}
-.ls-compare td[data-win="true"] {
-  font-weight: 600;
-  color: #ff9a5c;
-}
-.ls-extra {
-  display: none;
-}
-
-.ls-budget {
-  position: absolute;
-  inset: auto 20px 24px;
-}
 .ls-amount {
   margin-top: 2px;
   font-size: 34px;
@@ -197,128 +114,11 @@
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
 }
-.ls-slider {
-  margin-top: 14px;
-}
-.ls-slider [data-slot="slider-track"] {
-  background: #3a3a3e;
-}
-.ls-slider [data-slot="slider-range"] {
-  background: #ff6a1a;
-}
-.ls-slider [data-slot="slider-thumb"] {
-  border-color: #ff6a1a;
-  background: #fff;
-}
-.ls-slider [data-slot="slider-thumb"]:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 3px;
-}
 .ls-range {
   display: flex;
   justify-content: space-between;
   margin-top: 8px;
   font-size: 14px;
-}
-.ls-found {
-  margin-top: 10px;
-  font-size: 15px;
-  line-height: 1.4;
-}
-
-@media (min-width: 768px) {
-  .ls-pick {
-    display: flex;
-    justify-content: space-between;
-  }
-  .ls-pick > div {
-    width: 44%;
-  }
-  .ls-pick > div + div {
-    margin-top: 0;
-    text-align: right;
-  }
-}
-
-/* Layar terakhir. --u = satu piksel tekstur layar (1920 x 1200, screen-tanya*.png) di halaman ini, jadi teks sungguhan
-   jatuh tepat di atas teks pada gambar. */
-.ls-ask {
-  --u: max(100svh / 1200, 216.44vw / 1200);
-  position: absolute;
-  z-index: 10;
-  inset: 0;
-  background: #fafaf9;
-  color: #111;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 160ms ease-in;
-}
-.ls-ask[data-active="true"] {
-  opacity: 1;
-  pointer-events: auto;
-  transition: opacity 260ms ease-out;
-}
-.ls-ask > * {
-  position: absolute;
-  left: 50%;
-  translate: -50% 0;
-}
-.ls-steps {
-  top: calc(50% - 340 * var(--u));
-  display: flex;
-  gap: calc(8 * var(--u));
-}
-.ls-steps span {
-  width: calc(84 * var(--u));
-  height: calc(10 * var(--u));
-  border-radius: 99px;
-  background: #dededa;
-}
-.ls-steps span:first-child {
-  background: #ff6a1a;
-}
-.ls-ask h2 {
-  top: calc(50% - 236 * var(--u));
-  width: min-content;
-  text-align: center;
-  font-size: calc(72 * var(--u));
-  font-weight: 600;
-  line-height: calc(80 * var(--u));
-}
-.ls-ask-amount {
-  top: calc(50% - 40 * var(--u));
-  font-size: calc(48 * var(--u));
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-}
-.ls-ask-slider {
-  top: calc(50% + 97 * var(--u));
-  width: calc(452 * var(--u));
-  margin-top: 0;
-  translate: -50% -50%;
-}
-.ls-ask-slider [data-slot="slider-track"] {
-  background: #dededa;
-}
-.ls-ask-slider [data-slot="slider-thumb"]:focus-visible {
-  outline-color: #111;
-}
-.ls-ask-next {
-  top: calc(50% + 260 * var(--u));
-  display: grid;
-  width: calc(452 * var(--u));
-  height: max(48px, 80 * var(--u));
-  place-items: center;
-  border-radius: 999px;
-  background: #111;
-  color: #fff;
-  font-size: max(16px, 34 * var(--u));
-  font-weight: 600;
-}
-.ls-ask-next:focus-visible {
-  outline: 2px solid #ff6a1a;
-  outline-offset: 3px;
 }
 
 /* Saat halaman dibuka lampu panggung menyala perlahan; teks di atasnya langsung terbaca. */
@@ -384,46 +184,10 @@
 
 /* Tablet tegak memakai susunan HP: gambar desktop terpotong di layar tinggi. */
 @media (min-width: 768px) and (min-aspect-ratio: 1/1) {
-  .ls-ask {
-    --u: max(100svh / 1200, 100vw / 1920);
-  }
-  .ls-steps {
-    top: calc(50% - 350 * var(--u));
-    gap: calc(20 * var(--u));
-  }
-  .ls-steps span {
-    width: calc(104 * var(--u));
-    height: calc(12 * var(--u));
-  }
-  .ls-ask h2 {
-    top: calc(50% - 226 * var(--u));
-    width: max-content;
-    font-size: calc(104 * var(--u));
-    line-height: calc(124 * var(--u));
-  }
-  .ls-ask-amount {
-    top: calc(50% - 60 * var(--u));
-    font-size: calc(60 * var(--u));
-  }
-  .ls-ask-slider {
-    top: calc(50% + 100 * var(--u));
-    width: calc(1000 * var(--u));
-  }
-  .ls-ask-next {
-    width: calc(360 * var(--u));
-    height: calc(110 * var(--u));
-    font-size: calc(44 * var(--u));
-  }
   .ls-stage .ps-pause {
     top: auto;
     right: 20px;
     bottom: 28px;
-  }
-  .ls-dial-desktop {
-    display: block;
-  }
-  .ls-dial-mobile {
-    display: none;
   }
   .ls-stage .ls-header {
     padding: 18px 5.5vw;
@@ -453,64 +217,6 @@
     font-size: 15px;
   }
 
-  .ls-copy.ls-center {
-    inset: 9svh 5.5vw auto;
-    max-width: none;
-    align-items: center;
-    text-align: center;
-  }
-  .ls-center .ls-body {
-    max-width: none;
-    margin-top: 12px;
-  }
-  .ls-center .ls-actions {
-    margin-top: 24px;
-  }
-
-  .ls-pick {
-    inset: auto 5.5vw 5svh;
-  }
-  .ls-pick > div {
-    width: 27vw;
-  }
-  .ls-name {
-    font-size: clamp(22px, 2.1vw, 32px);
-  }
-  .ls-price {
-    font-size: clamp(18px, 1.5vw, 23px);
-  }
-  .ls-pick .ls-specs {
-    margin-top: 6px;
-    font-size: 16px;
-  }
-
-  .ls-compare {
-    inset: 36svh 33vw auto;
-  }
-  .ls-compare td,
-  .ls-compare th {
-    padding: min(1.35svh, 14px) 0;
-  }
-  .ls-compare table {
-    font-size: clamp(15px, 1.2vw, 18px);
-  }
-  .ls-compare thead th {
-    font-size: clamp(17px, 1.45vw, 22px);
-    line-height: 1.2;
-    vertical-align: bottom;
-  }
-  .ls-extra {
-    display: table-row;
-  }
-
-  .ls-anggaran .ls-copy {
-    inset-block-start: 14svh;
-    max-width: 36vw;
-  }
-  .ls-budget {
-    inset: auto auto 9svh 5.5vw;
-    width: min(30vw, 420px);
-  }
   .ls-amount {
     font-size: clamp(36px, 4vw, 60px);
   }
@@ -520,8 +226,25 @@
   .ls-ignite {
     animation: none;
   }
-  .ls-scene,
-  .ls-ask {
+  .ls-scene {
     transition-delay: 0ms !important;
   }
+}
+
+/* Panggung kedua (laptop dibedah): muncul tepat saat kamera pertama sampai di bingkai yang sama. */
+.ls-second {
+  position: absolute;
+  z-index: 8;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 240ms linear;
+}
+.ls-second[data-show="true"] {
+  opacity: 1;
+}
+/* Penanda jatah scroll tiap pemutar; tidak terlihat. */
+.ls-range-mark {
+  position: absolute;
+  inset-inline: 0;
+  pointer-events: none;
 }

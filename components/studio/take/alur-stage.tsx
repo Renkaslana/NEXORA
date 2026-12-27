@@ -18,11 +18,11 @@ import { TEARDOWN_POINTS, type PartId } from "./teardown-points"
  * Draf paruh kedua landing: laptop Kantor dibedah menjadi kebutuhan, bagian web biasa (anggaran) naik
  * menutupinya, lalu halaman itu sendiri menyempit menjadi gerbang senja tempat lapisan yang sama terpasang kembali. Gambar: landing_take.py.
  */
-const FRAMES_SVH = SPAN * 2
+export const FRAMES_SVH = SPAN * 2
 const KANTOR = WORLDS.find((w) => w.id === "kantor")!
-const START: TakeState = { text: -1, rest: false }
+export const START: TakeState = { text: -1, rest: false, away: false }
 
-function PauseButton({ paused, onToggle }: { paused: boolean; onToggle: () => void }) {
+export function PauseButton({ paused, onToggle }: { paused: boolean; onToggle: () => void }) {
   return (
     <button type="button" className="ps-pause" onClick={onToggle} aria-label={paused ? "Putar gerak latar" : "Jeda gerak latar"}>
       {paused ? <PlayIcon size={18} weight="fill" /> : <PauseIcon size={18} weight="fill" />}
@@ -101,7 +101,7 @@ function Callouts({ device, parts, show }: { device: "desktop" | "mobile"; parts
   )
 }
 
-function Bedah({ active, rest, needs }: { active: boolean; rest: boolean; needs: LandingProfile["needs"] }) {
+export function Bedah({ active, rest, needs }: { active: boolean; rest: boolean; needs: LandingProfile["needs"] }) {
   const parts = partsOf(needs)
   return (
     <section aria-label="Isi laptop" inert={!active} data-active={active} className="ls-scene al-bedah">
@@ -175,7 +175,7 @@ function Atas({ profile, children }: { profile: LandingProfile; children: ReactN
 /** Jatah scroll (svh) halaman persik menutup menjadi gerbang, sebelum bingkai CTA pertama. */
 const GATE_SVH = 90
 
-function Bawah() {
+export function Bawah() {
   const root = useRef<HTMLDivElement>(null)
   const [state, setState] = useState<TakeState>(START)
   const [paused, setPaused] = useState(false)

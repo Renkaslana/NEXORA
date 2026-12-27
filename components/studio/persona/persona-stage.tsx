@@ -63,7 +63,7 @@ export function PersonaCopy({ world, profile, active }: { world: (typeof WORLDS)
 export function PersonaStage({ profiles }: { profiles: LandingProfile[] }) {
   const root = useRef<HTMLDivElement>(null)
   const touch = useRef<{ x: number; y: number } | null>(null)
-  const [state, setState] = useState<PlayerState>({ world: 0, text: 0 })
+  const [state, setState] = useState<PlayerState>({ world: 0, text: 0, end: false })
   const { world: active, text } = state
   const [paused, setPaused] = useState(false)
 

@@ -29,6 +29,8 @@ export interface PlayerState {
   world: number
   /** Dunia yang teksnya tampil; -1 saat kamera terbang. */
   text: number
+  /** Kamera sampai di bingkai terakhir: panggung berikutnya boleh mengambil alih. */
+  end: boolean
 }
 
 const IDLE_MS = 180
@@ -55,6 +57,8 @@ export function PersonaPlayer({
   last: LAST,
   opening = false,
   paused,
+  held = false,
+  source,
   onState,
 }: {
   root: RefObject<HTMLDivElement | null>
@@ -70,16 +74,22 @@ export function PersonaPlayer({
   opening?: boolean
   /** Hentikan putaran latar (tombol jeda); transisi karena scroll tetap jalan. */
   paused: boolean
+  /** Diam di bingkai terakhir selama panggung berikutnya belum kembali ke awalnya. */
+  held?: boolean
+  /** Alamat gambar bila tidak semuanya di `base`; harus fungsi tetap (di luar komponen). */
+  source?: (kind: "seq" | "loop", device: string, i: number) => string
   onState: (s: PlayerState) => void
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const pausedRef = useRef(paused)
+  const heldRef = useRef(held)
   const wake = useRef<() => void>(() => {})
 
   useEffect(() => {
     pausedRef.current = paused
+    heldRef.current = held
     wake.current()
-  }, [paused])
+  }, [paused, held])
 
   useEffect(() => {
     const el = canvas.current
@@ -89,6 +99,7 @@ export function PersonaPlayer({
 
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
     const wide = window.matchMedia(WIDE)
+    const url = source ?? ((kind: string, device: string, i: number) => `${base}/${kind}/${device}/${String(i).padStart(4, "0")}.webp`)
     const abort = new AbortController()
     const { signal } = abort
     // Berkas disimpan terkompresi; hanya bingkai di sekitar posisi yang didekode (di luar thread utama), supaya
@@ -121,10 +132,11 @@ export function PersonaPlayer({
       const world = worldOf(goal + SPAN - HOLD - 10)
       const k = worldOf(f + 4)
       const text = f - k * SPAN <= HOLD - 1 || k === worlds - 1 ? k : -1
-      const key = `${world}/${text}`
+      const end = f >= LAST - 0.02
+      const key = `${world}/${text}/${end}`
       if (key === sent) return
       sent = key
-      onState({ world, text })
+      onState({ world, text, end })
     }
 
     const nearest = (i: number) => {
@@ -185,7 +197,7 @@ export function PersonaPlayer({
         Array.from({ length: 6 }, async () => {
           for (const j of next) {
             if (signal.aborted || loop.files !== files) return
-            const res = await fetch(`${base}/loop/${device}/${String(k * LOOP + j).padStart(4, "0")}.webp`, { signal }).catch(() => null)
+            const res = await fetch(url("loop", device, k * LOOP + j), { signal }).catch(() => null)
             if (res?.ok) files[j] = await res.blob().catch(() => null)
           }
         }),
@@ -247,9 +259,10 @@ export function PersonaPlayer({
       // last = 0: baru bergerak lagi setelah diam, anggap satu bingkai layar.
       const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60
       last = now
-      const k = worldOf(target)
+      const to = heldRef.current ? LAST : target
+      const k = worldOf(to)
       const home = homeOf(k)
-      const aim = resting ? home : target
+      const aim = resting ? home : to
       const gap = aim - pos
       const step = gap * (1 - Math.exp(-dt * (resting && Math.abs(gap) <= HOLD ? FOLLOW / 3 : FOLLOW)))
       pos += Math.sign(step) * Math.min(Math.abs(step), (opening && pos < SPAN ? speed * OPENING_PACE : speed) * dt)
@@ -269,16 +282,16 @@ export function PersonaPlayer({
       const play = still && ready && !pausedRef.current && loop.frames.has(Math.floor(loop.at))
       if (play || loop.mix > 0) {
         loop.mix = Math.min(1, Math.max(0, loop.mix + (still ? (play ? dt / 0.6 : 0) : -dt / 0.3)))
-        const to = loop.at + dt * LOOP_FPS
+        const next = loop.at + dt * LOOP_FPS
         // Tunggu bila bingkai berikutnya belum selesai didekode.
-        if (!pausedRef.current && loop.frames.has(Math.floor(to + 1) % LOOP)) loop.at = to % LOOP
+        if (!pausedRef.current && loop.frames.has(Math.floor(next + 1) % LOOP)) loop.at = next % LOOP
         if (loop.mix === 0) loop.at = 0
         pumpLoop()
       }
       pump()
       // Dilukis tiap bingkai layar: putaran hanya 10 gambar per detik, peleburan antar-gambar yang membuatnya mulus.
       paint()
-      report(pos, target)
+      report(pos, to)
       if (!done || (visible && ready && still && !pausedRef.current) || (loop.mix > 0 && !still)) request()
       else last = 0
     }
@@ -316,7 +329,8 @@ export function PersonaPlayer({
         request()
         return
       }
-      jump(f > HOLD + (dir > 0 ? 5 : EXIT - 5) ? worldFrame(k + 1, LAST) : (k * SPAN + HOLD - 4) / LAST)
+      // Usapan pendek di HP pun harus sampai: begitu masuk jatah terbang, arah gerak yang menentukan.
+      jump(dir > 0 || f > HOLD + EXIT - 2 ? worldFrame(k + 1, LAST) : (k * SPAN + HOLD - 4) / LAST)
     }
 
     const onScroll = () => {
@@ -379,7 +393,7 @@ export function PersonaPlayer({
             continue
           }
           asked[i] = 1
-          const res = await fetch(`${base}/seq/${device}/${String(i).padStart(4, "0")}.webp`, { signal }).catch(() => null)
+          const res = await fetch(url("seq", device, i), { signal }).catch(() => null)
           const file = res?.ok ? await res.blob().catch(() => null) : null
           if (signal.aborted || id !== batch) return
           files[i] = file
@@ -418,7 +432,7 @@ export function PersonaPlayer({
       frames.forEach((f) => f?.close())
       clearLoop()
     }
-  }, [root, base, worlds, LAST, opening, onState])
+  }, [root, base, worlds, LAST, opening, source, onState])
 
   return <canvas ref={canvas} aria-hidden="true" className="ps-canvas" />
 }
