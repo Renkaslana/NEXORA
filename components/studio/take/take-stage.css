@@ -1,0 +1,29 @@
+/* Draf alur (awalan tk-). Teks bergeser sedikit searah gerak kamera saat masuk bagiannya. */
+.tk-stage .ls-scene > * {
+  transition: translate 700ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.tk-stage .ls-scene[data-active="false"] > * {
+  translate: var(--from, 0 24px);
+}
+.tk-stage .ls-bandingkan {
+  --from: 28px 0;
+}
+.tk-stage .ls-rekomendasi {
+  --from: 0 -20px;
+}
+/* Garis anggaran menempel di gambar: hanya boleh tampil saat kamera benar-benar diam. */
+.tk-stage .ls-scene > .ls-dial {
+  opacity: 0;
+  translate: none;
+  transition: opacity 120ms ease-in;
+}
+.tk-stage[data-rest="true"] .ls-scene > .ls-dial {
+  opacity: 1;
+  transition: opacity 320ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tk-stage .ls-scene > * {
+    translate: none !important;
+    transition: none;
+  }
+}

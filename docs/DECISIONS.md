@@ -116,6 +116,14 @@ Hero (usulan Fahren): laptop tertutup berlogo SPECO di alas
   Contoh laptop memakai profil Kantor. Optimasi perangkat (video, uji HP) dikerjakan di akhir. Polesan tampilan: layar
   penutup menampilkan pertanyaan anggaran wizard (`screen-tanya.png`), laptop pilihan punya cahaya hangat sendiri, dan
   cincin anggaran tinggal dua; selebihnya riak air.
+- **Draf alur sesudah persona, 27 Des 2026** (`/dev/alur`; arah disetujui Fahren, hasil **belum** disetujui). Hero sampai
+  Kantor tetap memakai zoom. Sesudah itu satu pengambilan gambar tanpa potongan dengan satu laptop yang sama: kamera
+  mundur dan naik (anggaran), turun ke depan sementara laptop lain muncul dari air (rekomendasi), menyamping dan
+  pesaingnya maju (bandingkan), kembali ke tengah (penutup), lalu satu zoom ke pertanyaan pertama. Anggaran dipindah
+  **sebelum** rekomendasi supaya ceritanya sama dengan cara kerja SPECO: kebutuhan, batas, satu yang cocok beserta
+  alasannya, bandingkan, mulai. Kamera mengikuti scroll; scroll yang berhenti diluncurkan ke bagian terdekat. Berkas:
+  `landing_take.py`, `grade_take.py`, `components/studio/take/`. Gambar drafnya (`public/studio/take/`) resolusi rendah
+  dan tidak masuk git.
 - **Contoh "Satu laptop, banyak dunia", 27 Des 2026** (Fahren: "buat contohnya"; **belum** dipakai di `/`, menunggu
   persetujuan arah): `/dev/persona` berisi empat dunia (gamer, kreator, mahasiswa, kantor) dengan laptop dan kamera
   yang sama. (1) Khusus adegan persona, latar gelap dan cahaya berwarna boleh, tetapi hanya sebagai cahaya di dalam

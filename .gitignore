@@ -48,3 +48,6 @@ next-env.d.ts
 
 # konfigurasi lokal alat (editor / AI assistant)
 /.claude/
+
+# Gambar draf resolusi rendah (/dev/alur), dibuat ulang dengan landing_take.py + grade_take.py
+/public/studio/take/

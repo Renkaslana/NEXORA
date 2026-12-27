@@ -48,7 +48,7 @@ def grade(f, dst, mobile, quality, edge=0.49, foot=None, head=None, glow=1.0, te
     if horizon:  # ujung jauh permukaan air dilebur ke hitam, tanpa garis cakrawala
         a, b = (0.205, 0.17) if mobile else (0.0, 0.22)
         m = np.clip((y / h - a) / b, 0, 1)[..., None]
-        out *= 1 - text * (1 - m * m * (3 - 2 * m))
+        out *= 1 - (text if horizon is True else horizon) * (1 - m * m * (3 - 2 * m))
     out = out ** (1 / 2.2)
     out += np.random.default_rng(1).normal(0, 0.0055, (h, w, 1)).astype(np.float32)
     img8 = Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8))

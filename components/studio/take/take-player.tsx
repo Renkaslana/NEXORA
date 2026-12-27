@@ -1,0 +1,271 @@
+"use client"
+
+import { useEffect, useRef, type RefObject } from "react"
+
+/**
+ * Pemutar draf "satu pengambilan gambar": kamera mengikuti scroll langsung, naik maupun turun, dengan pegas supaya
+ * mulai dan berhentinya lunak. Scroll yang berhenti di antara dua bagian diluncurkan ke bagian terdekat searah gerak.
+ * SPAN dan LOOP harus sama dengan scripts/blender/landing_take.py.
+ */
+export const SPAN = 72
+const LOOP = 24
+const LOOP_FPS = 5
+const IDLE_MS = 160
+/** Kekakuan pegas (per detik) saat mengikuti scroll dan saat meluncur ke bagian, serta laju tertinggi (bingkai/detik). */
+const FOLLOW = 9
+const GLIDE = 6.5
+const MAX_SPEED = 75
+/** Geseran di bawah ini (piksel) belum dianggap niat pindah. */
+const NUDGE_PX = 40
+/** Teks tampil bila kamera sedekat ini dari bagiannya. */
+const TEXT = 12
+const KEEP = 24
+
+export interface TakeState {
+  /** Bagian yang teksnya tampil; -1 di perjalanan. */
+  text: number
+  /** Kamera diam tepat di bagiannya. */
+  rest: boolean
+}
+
+export function TakePlayer({ root, stations, paused, onState }: { root: RefObject<HTMLDivElement | null>; stations: number; paused: boolean; onState: (s: TakeState) => void }) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const pausedRef = useRef(paused)
+  const wake = useRef<() => void>(() => {})
+  const last = (stations - 1) * SPAN
+
+  useEffect(() => {
+    pausedRef.current = paused
+    wake.current()
+  }, [paused])
+
+  useEffect(() => {
+    const el = canvas.current
+    const ctx = el?.getContext("2d")
+    const wrap = root.current
+    if (!el || !ctx || !wrap) return
+    const abort = new AbortController()
+    const { signal } = abort
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    const wide = window.matchMedia("(min-width: 768px) and (min-aspect-ratio: 1/1)")
+    const files = new Map<string, Blob>()
+    const images = new Map<string, ImageBitmap>()
+    const busy = new Set<string>()
+    let raf = 0
+    let before = 0
+    let pos = 0
+    let speed = 0
+    let target = 0
+    let gliding = false
+    let auto = false
+    let dir = 1
+    let from = -1
+    let touching = false
+    let idle: ReturnType<typeof setTimeout> | undefined
+    let sent = ""
+    let phase = 0
+    let mix = 0
+
+    const seq = (i: number) => `seq/${wide.matches ? "desktop" : "mobile"}/${String(i).padStart(4, "0")}`
+    const ring = (k: number, j: number) => `loop/${wide.matches ? "desktop" : "mobile"}/${String(k * LOOP + (j % LOOP)).padStart(4, "0")}`
+
+    const load = async (id: string) => {
+      if (files.has(id)) return
+      const res = await fetch(`/studio/take/${id}.webp`, { signal }).catch(() => null)
+      const file = res?.ok ? await res.blob().catch(() => null) : null
+      if (file) files.set(id, file)
+    }
+    const decode = async (id: string) => {
+      const file = files.get(id)
+      if (!file || images.has(id) || busy.has(id)) return
+      busy.add(id)
+      const img = await createImageBitmap(file).catch(() => null)
+      busy.delete(id)
+      if (signal.aborted) return img?.close()
+      if (img) images.set(id, img)
+      request()
+    }
+
+    /** Hanya gambar di sekitar posisi yang didekode; sisanya tetap terkompresi. */
+    const pump = (k: number, near: boolean) => {
+      const at = Math.round(pos)
+      const want = new Set<string>()
+      for (let d = 0; d <= KEEP; d++) {
+        want.add(seq(Math.min(last, at + d)))
+        want.add(seq(Math.max(0, at - d)))
+      }
+      for (let k0 = 0; k0 < stations; k0++) want.add(seq(k0 * SPAN))
+      if (near) for (let d = 0; d < 6; d++) want.add(ring(k, Math.floor(phase) + d))
+      images.forEach((img, id) => {
+        if (want.has(id)) return
+        img.close()
+        images.delete(id)
+      })
+      for (const id of want) {
+        if (busy.size >= 6) break
+        void decode(id)
+      }
+    }
+
+    const draw = (img: ImageBitmap, alpha: number) => {
+      const s = Math.max(el.width / img.width, el.height / img.height)
+      ctx.globalAlpha = alpha
+      ctx.drawImage(img, (el.width - img.width * s) / 2, (el.height - img.height * s) / 2, img.width * s, img.height * s)
+    }
+
+    const paint = (k: number) => {
+      const lo = Math.floor(pos)
+      let a = images.get(seq(lo))
+      const b = a && images.get(seq(Math.min(last, lo + 1)))
+      for (let d = 1; !a && d <= last; d++) a = images.get(seq(Math.max(0, lo - d))) ?? images.get(seq(Math.min(last, lo + d)))
+      if (!a) return
+      draw(a, 1)
+      if (b && pos > lo) draw(b, pos - lo)
+      const j = Math.floor(phase)
+      const from = images.get(ring(k, j))
+      const to = images.get(ring(k, j + 1))
+      if (mix > 0 && from) {
+        draw(from, mix)
+        if (to) draw(to, (phase - j) * mix)
+      }
+      el.dataset.ready = "true"
+    }
+
+    const report = (k: number, rest: boolean) => {
+      const text = Math.abs(pos - k * SPAN) <= TEXT ? k : -1
+      const id = `${text}/${rest}`
+      if (id === sent) return
+      sent = id
+      onState({ text, rest })
+    }
+
+    const tick = (now: number) => {
+      raf = 0
+      const dt = before ? Math.min(0.05, (now - before) / 1000) : 1 / 60
+      before = now
+      if (reduced) {
+        pos = Math.round(target / SPAN) * SPAN
+        speed = 0
+      } else {
+        // pegas teredam kritis: laju berubah halus, tidak pernah melompat
+        const w = gliding ? GLIDE : FOLLOW
+        speed += (w * w * (target - pos) - 2 * w * speed) * dt
+        speed = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, speed))
+        pos = Math.max(0, Math.min(last, pos + speed * dt))
+      }
+      const k = Math.round(pos / SPAN)
+      const settled = Math.abs(target - pos) < 0.05 && Math.abs(speed) < 0.3
+      if (settled) {
+        pos = target
+        speed = 0
+      }
+      const rest = settled && pos === k * SPAN
+      const live = rest && k < stations - 1 && !reduced
+      const ready = live && !pausedRef.current && images.has(ring(k, Math.floor(phase))) && images.has(ring(k, Math.floor(phase) + 1))
+      if (live && ready) {
+        mix = Math.min(1, mix + dt / 0.6)
+        if (images.has(ring(k, Math.floor(phase) + 2))) phase = (phase + dt * LOOP_FPS) % LOOP
+      } else if (!live) {
+        mix = Math.max(0, mix - dt / 0.25)
+        if (mix === 0) phase = 0
+      }
+      pump(k, live || mix > 0)
+      paint(k)
+      report(k, rest)
+      if (!settled || (live && !pausedRef.current) || (mix > 0 && !live)) request()
+      else before = 0
+    }
+    const request = () => {
+      if (!raf && !signal.aborted) raf = requestAnimationFrame(tick)
+    }
+
+    const length = () => wrap.offsetHeight - window.innerHeight
+    const goal = () => Math.min(1, Math.max(0, -wrap.getBoundingClientRect().top / length())) * last
+
+    const finish = () => {
+      if (touching) return
+      const start = from
+      from = -1
+      const k = Math.round(target / SPAN)
+      const home = Math.round(start / SPAN)
+      let to = k
+      // Satu gerakan kecil sudah cukup untuk sampai ke bagian berikutnya, naik maupun turun.
+      if (start >= 0 && k === home && Math.abs(target - home * SPAN) * (length() / last) > NUDGE_PX && Math.sign(target - home * SPAN) === dir) to = home + dir
+      else if (Math.abs(target - k * SPAN) > 2 && k !== home) to = dir > 0 ? Math.ceil(target / SPAN - 0.1) : Math.floor(target / SPAN + 0.1)
+      to = Math.max(0, Math.min(stations - 1, to))
+      gliding = true
+      auto = true
+      target = to * SPAN
+      const top = wrap.getBoundingClientRect().top + window.scrollY
+      window.scrollTo({ top: top + (length() * target) / last, behavior: "instant" })
+      request()
+    }
+
+    const onScroll = () => {
+      const g = goal()
+      if (auto && Math.abs(g - target) < 0.5) {
+        auto = false
+        return
+      }
+      auto = false
+      if (from < 0) from = target
+      if (g !== target) dir = g > target ? 1 : -1
+      target = g
+      gliding = false
+      request()
+      clearTimeout(idle)
+      if (!reduced) idle = setTimeout(finish, IDLE_MS)
+    }
+
+    const resize = () => {
+      const dpr = Math.min(2, window.devicePixelRatio || 1, 1700 / Math.max(el.clientWidth, el.clientHeight, 1))
+      el.width = Math.round(el.clientWidth * dpr)
+      el.height = Math.round(el.clientHeight * dpr)
+      request()
+    }
+
+    /** Bagian yang sedang dilihat dulu, lalu ke luar. */
+    const loadAll = async () => {
+      const near = [...Array(last + 1).keys()].sort((a, b) => Math.abs(a - pos) - Math.abs(b - pos)).map(seq)
+      const rings = reduced ? [] : Array.from({ length: (stations - 1) * LOOP }, (_, i) => ring(Math.floor(i / LOOP), i))
+      const queue = [...Array(stations).keys()].map((k) => seq(k * SPAN)).concat(reduced ? [] : near, rings).values()
+      await Promise.all(
+        Array.from({ length: 8 }, async () => {
+          for (const id of queue) {
+            if (signal.aborted) return
+            await load(id)
+            request()
+          }
+        }),
+      )
+    }
+
+    wake.current = request
+    pos = target = goal()
+    onState({ text: -1, rest: false })
+    resize()
+    const size = new ResizeObserver(resize)
+    size.observe(el)
+    window.addEventListener("scroll", onScroll, { passive: true, signal })
+    window.addEventListener("touchstart", () => (touching = true), { passive: true, signal })
+    const release = () => {
+      touching = false
+      clearTimeout(idle)
+      if (from >= 0 && !reduced) idle = setTimeout(finish, IDLE_MS)
+    }
+    window.addEventListener("touchend", release, { passive: true, signal })
+    window.addEventListener("touchcancel", release, { passive: true, signal })
+    wide.addEventListener("change", () => void loadAll(), { signal })
+    void loadAll()
+    if (!reduced) idle = setTimeout(finish, IDLE_MS)
+    return () => {
+      abort.abort()
+      size.disconnect()
+      clearTimeout(idle)
+      cancelAnimationFrame(raf)
+      images.forEach((img) => img.close())
+    }
+  }, [root, stations, last, onState])
+
+  return <canvas ref={canvas} aria-hidden="true" className="ps-canvas" />
+}
