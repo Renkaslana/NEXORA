@@ -2,7 +2,7 @@
 
 Layar tiap laptop sejak awal menampilkan bagian berikutnya dan kamera terbang masuk ke sana (lihat persona_scenes.py).
 Tanpa pilihan: gambar diam. --anim [--gerbang]: sekuens. --loop: putaran saat berhenti.
---buka: laptop pembuka yang membuka, sebelum bingkai 0 sekuens.
+Pembuka adalah pengecualian: adegannya sama dengan Gamer, laptop membuka lalu langsung menjadi bagian Gamer.
 
 Panggung, bahan, dan cahaya diambil dari persona_scenes.py supaya semuanya satu dunia. Jalankan dari root repo:
 
@@ -30,7 +30,6 @@ OUT = B.ROOT / "scripts" / "blender" / "out" / "landing"
 RES = P.RES
 # (posisi, target, fov vertikal, f-stop) koordinat three.
 CAMERA = {
-    "pembuka": {"desktop": ((0.16, 0.20, 1.12), (-0.150, 0.125, 0), 26, 4), "mobile": ((0.16, 0.36, 1.95), (0.0, 0.235, 0), 29, 4)},
     "rekomendasi": {"desktop": ((0, 0.40, 1.95), (0, 0.205, 0), 26, 2.8), "mobile": ((0, 0.52, 2.35), (0, 0.225, 0), 29, 2.8)},
     "bandingkan": {"desktop": ((0, 0.36, 1.95), (0, 0.175, 0), 26, 5.6), "mobile": ((0, 0.62, 2.95), (0, 0.045, 0), 29, 5.6)},
     "anggaran": {"desktop": ((0.02, 0.86, 1.42), (-0.24, 0.045, 0), 26, 8), "mobile": ((0.0, 1.05, 2.05), (0, 0.10, 0), 29, 8)},
@@ -41,7 +40,6 @@ ARC = (math.radians(200), math.radians(340))  # setengah depan saja: tidak perna
 
 
 PLINTH = 0.046  # tinggi alas laptop pembuka
-LEAD = 72  # bingkai laptop membuka sebelum bingkai 0; sama dengan LEAD di landing-stage.tsx
 CLOSED = 3.6  # sudut tutup saat halaman dibuka: tampak tertutup, celahnya cukup untuk cahaya
 LEAK = 0.36
 FONT = B.ROOT / "node_modules/next/dist/compiled/@vercel/og/Geist-Regular.ttf"
@@ -117,15 +115,17 @@ def pose(loc=(0, 0), yaw=None):
 # ------------------------------------------------------------------ bagian
 
 def pembuka(place):
-    """Laptop tertutup di alas logam bundar, cahaya bara (warna dunia Gamer) bocor dari celah layarnya."""
-    P.dark_laptop()
-    place(z=PLINTH + 0.0022, explode=0, screen="screen-gamer.png", glow=2.6)
-    pose(yaw=-28)
+    """Dunia Gamer sebelum laptopnya dibuka: laptop tertutup di alas logam bundar, cahaya bocor dari celahnya. Tutup
+    membuka, alasnya tenggelam, dan bingkai terakhir menyambung ke bingkai 0 Gamer."""
+    P.gamer(place)
+    span = P.HOLD + P.EXIT
+    P.ANIM[:] = [lambda f, o=0.0, s=s: s(f - span, o) for s in P.ANIM]
     metal = B.mat("alas", "#26262a", rough=0.30, metal=1.0)
-    P.cylinder("alas", 0.232, PLINTH - 0.010, (0, 0, PLINTH / 2 + 0.005), metal, bevel=0.004, seg=192)
-    P.cylinder("alas_kaki", 0.222, 0.012, (0, 0, 0.004), metal, bevel=0.001, seg=192)
+    parts = [P.cylinder("alas", 0.232, PLINTH - 0.010, (0, 0, PLINTH / 2 + 0.005), metal, bevel=0.004, seg=192),
+             P.cylinder("alas_kaki", 0.222, 0.012, (0, 0, 0.004), metal, bevel=0.001, seg=192)]
     ring = [(0.2325 * math.cos(math.tau * i / 128), 0.2325 * math.sin(math.tau * i / 128), 0.0135) for i in range(129)]
-    P.tube("garis_alas", ring, 0.0019, P.emission("garis_alas", "#ff5a0c", 1.5), taper=False)
+    parts.append(P.tube("garis_alas", ring, 0.0019, P.emission("garis_alas", "#ff5a0c", 1.5), taper=False))
+    tops = [o.location.z for o in parts]
 
     lid, laptop = bpy.data.objects["lid"], bpy.data.objects["laptop"]
     # logo timbul di punggung tutup, terbaca dari depan saat laptop tertutup
@@ -145,29 +145,25 @@ def pembuka(place):
     logo.parent = lid
     logo.location = (0, -0.105, B.LID_T + 0.0004)
     open_ = lid.matrix_basis.copy()
+    floor, yaw = laptop.location.z, laptop.rotation_euler.z
     leak = P.area("celah", (0, 0, 0), (0.27, 0.13), LEAK, "#ff3c0a")  # di bawah tutup, menyinari papan ketik
     leak.parent = laptop
-    leak.location = (0, -0.035, B.BASE_H + 0.0035)
     leak.rotation_euler = (0, 0, 0)
 
-    def step(f, o=0.0):  # tutup membuka mengikuti scroll dan selesai sebelum kamera terbang (HOLD)
-        x = min(1, max(0, (f + LEAD - 3) / (LEAD + P.HOLD - 5)))
+    def step(f, o=0.0):
+        x = min(1, max(0, (f - 3) / (span - 10)))  # tutup terbuka penuh sedikit sebelum tiba di Gamer
         a = CLOSED + (108 - CLOSED) * x * x * (3 - 2 * x)
         lid.matrix_basis = open_ @ Matrix.Rotation(math.radians(108 - a), 4, "X")
+        down = P.smooth((f - 12) / (span - 12))
+        laptop.location.z = floor + (PLINTH + 0.0022 - floor) * (1 - down)
+        laptop.rotation_euler.z = yaw + math.radians(-4) * (1 - down)
+        for q, z in zip(parts, tops):  # permukaan alas berakhir 1,2 cm di bawah air
+            q.location.z = z - (PLINTH + 0.012) * down
         leak.data.energy = LEAK * (1 + 0.8 * (1 - math.cos(o)) / 2) * (1 - P.smooth(x * 2.2))
-        leak.location.z = B.BASE_H + 0.0035 + 0.10 * P.smooth(x * 1.5)
+        leak.location = (0, -0.035, B.BASE_H + 0.0035 + 0.10 * P.smooth(x * 1.5))
         bpy.context.view_layer.update()
     step(0)
     P.ANIM.append(step)
-    P.backdrop("#ff8a3c", "#ff3a0a", "#8c0f02", 0.55, center=(0.22, 0.20), seed=3, shaft=0.5)
-    P.water("#060303", rings=0.8)
-    hot = P.silk_material("bara", "#ffb066", "#ff2c04", 1.7, 0.05, 2.4)
-    P.silk("kain", [(-0.16, 0.42, 0.02), (0.04, 0.44, 0.12), (0.20, 0.46, 0.30), (0.42, 0.44, 0.40), (0.62, 0.45, 0.62), (0.80, 0.46, 0.95)], (0.05, 0.10, 0.12, 0.13, 0.12, 0.15), hot, 1, 2.6, 0.05, sway=0.30)
-    P.dust("#ff7a2a", 8, 60, 12, spread=(0.24, 0.10, 0.18), center=(0.26, 0.40, 0.30))
-    P.rim("#ff4a14", "#ffd2b4", 24, 13, 8, 9)
-    P.pulse("rim_kanan", 0.5, (0, -0.24, 0.08))
-    P.pulse("rim_belakang", 0.35, (-0.30, 0, 0))
-    P.world("#120302", 0.25)
 
 
 def rekomendasi(place):
@@ -297,11 +293,10 @@ def main():
     P.WORLDS.update(SECTIONS)
     P.EXPOSURE.update({k: 0.2 for k in SECTIONS})
     P.VIEWS.update(CAMERA)
-    P.BOOST.update(pembuka=3.0, rekomendasi=2.2, bandingkan=2.6)
+    P.BOOST.update(rekomendasi=2.2, bandingkan=2.6)
     P.STILL.add("anggaran")
     P.FINAL = "penutup"
-    P.LEAD["pembuka"] = LEAD
-    P.START["pembuka"] = START
+    P.LEAD["pembuka"] = START
     OUT.mkdir(parents=True, exist_ok=True)
     P.main()
 

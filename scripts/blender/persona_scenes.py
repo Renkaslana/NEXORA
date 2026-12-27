@@ -35,8 +35,9 @@ VIEWS = {}
 BOOST = {}  # terang layar saat diam (bawaan 1.5); turun ke 1 saat kamera masuk
 STILL = set()  # bagian yang kameranya tidak hanyut saat diam (ada garis web yang harus menempel di gambar)
 FINAL = ""  # bagian yang layarnya bukan dunia lain: kamera masuk ke teksturnya sendiri sampai penuh
-START = {}  # kamera awal untuk bingkai LEAD: nama -> perangkat -> (posisi, target); melebur ke kamera biasa di bingkai 0
-LEAD = {}  # bagian yang punya bingkai pembuka sebelum bingkai 0 (--buka): nama -> jumlah; diamnya di bingkai -jumlah
+# Bagian yang menjadi pendahuluan dunia sesudahnya: adegannya sama, bingkai f-nya = bingkai f - SPAN dunia itu, jadi
+# bingkai terakhirnya menyambung tanpa kamera masuk ke layar. nama -> perangkat -> (posisi, target) kamera di bingkai 0.
+LEAD = {}
 NOW, DEVICE = "", "desktop"  # adegan dan perangkat yang sedang dibangun
 YAW = -24
 # Sekuens gerak (--anim): tiap persona = diam bergerak pelan (HOLD), lalu kamera terbang masuk ke layar (EXIT). Layar
@@ -766,13 +767,13 @@ def screen_world(persona, device):
     nt = B.MATS["screen"].node_tree
     out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
     tex, em = nt.nodes.new("ShaderNodeTexImage"), nt.nodes.new("ShaderNodeEmission")
-    tex.image = bpy.data.images.load(str(gate_path(ORDER[ORDER.index(persona) + 1], device)))
+    tex.image = bpy.data.images.load(str(gate_path(ORDER[ORDER.index(persona) + (2 if persona in LEAD else 1)], device)))
     tex.extension = "EXTEND"
     nt.links.new(tex.outputs[0], em.inputs["Color"])
     nt.links.new(em.outputs[0], out.inputs["Surface"])
 
     def update(f):
-        em.inputs["Strength"].default_value = 1 + (BOOST.get(persona, 1.5) - 1) * (1 - smooth(away(f) / 0.8))
+        em.inputs["Strength"].default_value = 1 + (BOOST.get(persona, 1.5) - 1) * (1 if persona in LEAD else 1 - smooth(away(f) / 0.8))
     update(0)
     return update
 
@@ -791,9 +792,10 @@ def fly(cam, device, f):
     """HOLD: kamera mendekat pelan. EXIT: berbelok ke depan layar lalu masuk sampai layar tepat memenuhi bingkai."""
     p0, p1, fov, _ = view(device)
     a, b = B.three_to_blender(p0), B.three_to_blender(p1)
-    if f < 0 and device in START.get(NOW, {}):
-        s0, s1 = START[NOW][device]
-        x = smooth(1 + f / LEAD[NOW])
+    if NOW in LEAD:
+        s0, s1 = LEAD[NOW][device]
+        x = smooth(f / (HOLD + EXIT))
+        f -= HOLD + EXIT
         a, b = B.three_to_blender(s0).lerp(a, x), B.three_to_blender(s1).lerp(b, x)
     drift = 0 if NOW in STILL else f / HOLD
     # laju halus tanpa henti: hanyut pelan terus berjalan, terbang ditambahkan di atasnya
@@ -829,8 +831,8 @@ def shutter(cam, device, f):
     """Kabur gerak kamera saat terbang (rana 0,5 bingkai), seperti kamera sungguhan. Saat diam tidak dipakai."""
     sc = bpy.context.scene
     cam.animation_data_clear()
-    sc.render.use_motion_blur = f > HOLD
-    if f > HOLD:
+    sc.render.use_motion_blur = f > HOLD and NOW not in LEAD
+    if sc.render.use_motion_blur:
         sc.render.motion_blur_shutter = 0.5
         for t, q in ((1, f - 1), (2, f), (3, f + 1)):
             fly(cam, device, q)
@@ -854,31 +856,6 @@ def render_to(path, size):
     print("PERSONA", Path(path).stem, flush=True)
 
 
-def rest_frame(persona):
-    return -LEAD[persona] if persona in LEAD else REST
-
-
-def lead():
-    """Bingkai sebelum bingkai 0 bagian pertama: out/<...>/buka/<perangkat>/0000.png."""
-    want = B.arg("--frames", "")
-    global DEVICE
-    for device in B.DEVICES:
-        DEVICE = device
-        dst = OUT / B.arg("--ke", "buka") / device
-        dst.mkdir(parents=True, exist_ok=True)
-        n = LEAD[ORDER[0]]
-        cam = build(ORDER[0])
-        aim(cam, device, ORDER[0])
-        clear_text_area(cam, device)
-        show = screen_world(ORDER[0], device)
-        for j in [int(x) for x in want.split(",")] if want else range(n):
-            for step in ANIM:
-                step(j - n)
-            show(j - n)
-            shutter(cam, device, j - n)
-            render_to(dst / f"{j:04d}.png", RES[device])
-
-
 def anim():
     """Sekuens: out/persona/seq/<perangkat>/0000.png. --frames a-b,c membatasi nomor bingkai (untuk uji)."""
     want = B.arg("--frames", "")
@@ -895,7 +872,7 @@ def anim():
         dst = OUT / B.arg("--ke", "seq") / device
         dst.mkdir(parents=True, exist_ok=True)
         if "--gerbang" in sys.argv:  # dari belakang: layar tiap dunia memuat dunia sesudahnya
-            for persona in reversed(ORDER[1:]):
+            for persona in reversed([p for p in ORDER[1:] if ORDER[ORDER.index(p) - 1] not in LEAD]):
                 render_gate(persona, device)
         for k, persona in enumerate(ORDER):
             if persona not in PERSONAS:
@@ -933,10 +910,11 @@ def loop():
             aim(cam, device, persona)
             clear_text_area(cam, device)
             screen_world(persona, device)
-            fly(cam, device, rest_frame(persona))
+            rest = 0 if persona in LEAD else REST
+            fly(cam, device, rest)
             for j in picks:
                 for step in ANIM:
-                    step(rest_frame(persona), 2 * math.pi * j / LOOP)
+                    step(rest, 2 * math.pi * j / LOOP)
                 render_to(dst / f"{k * LOOP + j:04d}.png", RES[device])
 
 
@@ -944,8 +922,6 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     if "--anim" in sys.argv:
         return anim()
-    if "--buka" in sys.argv:
-        return lead()
     if "--loop" in sys.argv:
         return loop()
     global DEVICE
@@ -956,11 +932,7 @@ def main():
             screen_world(persona, device)
             aim(cam, device, persona)
             clear_text_area(cam, device)
-            f = -LEAD.get(persona, 0)
-            if f:
-                for step in ANIM:
-                    step(f)
-            fly(cam, device, f)
+            fly(cam, device, 0)
             render_to(OUT / f"{persona}-{device}.png", RES[device])
 
 

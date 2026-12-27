@@ -20,7 +20,7 @@ const LOOP_AHEAD = 7
 
 /** Titik henti sebuah dunia, sebagai bagian 0–1 dari seluruh scroll. */
 const REST = 5
-export const worldFrame = (i: number, last: number, lead = 0) => Math.min(1, (i === 0 ? 0 : lead + i * SPAN + REST) / last)
+export const worldFrame = (i: number, last: number) => Math.min(1, (i === 0 ? 0 : i * SPAN + REST) / last)
 /** Gambar desktop hanya untuk layar melebar; tablet tegak memakai gambar HP. */
 const WIDE = "(min-width: 768px) and (min-aspect-ratio: 1/1)"
 
@@ -35,6 +35,7 @@ const IDLE_MS = 180
 /** Laju kejar per detik, dan batas atasnya supaya lompatan navigasi tetap terbaca sebagai terbang. */
 const FOLLOW = 9
 const MAX_FPS = 60
+const OPENING_PACE = 0.6
 /** Berkas penuh hanya dimuat sejauh ini dari posisi; di luar itu cukup bingkai cadangan. */
 const NEAR = SPAN * 1.5
 /** Bingkai kelipatan ini selalu siap sebagai cadangan; sisanya didekode di sekitar posisi lalu dilepas lagi. */
@@ -48,7 +49,7 @@ export function PersonaPlayer({
   base,
   worlds,
   last: LAST,
-  lead = 0,
+  opening = false,
   paused,
   onState,
 }: {
@@ -56,13 +57,13 @@ export function PersonaPlayer({
   /** Folder berisi seq/ dan loop/. */
   base: string
   worlds: number
-  /** Nomor bingkai terakhir, termasuk lead. */
+  /** Nomor bingkai terakhir. */
   last: number
   /**
-   * Bingkai tambahan sebelum dunia pertama (folder buka/): mengikuti scroll apa adanya, boleh berhenti di tengah dan
-   * diputar balik. Dunia pertama lalu diam di bingkai paling awal.
+   * Dunia pertama adalah pembukaan (laptop membuka lalu menjadi dunia kedua, tanpa terbang masuk ke layar): diam di
+   * bingkai 0, awal bukaannya mengikuti scroll apa adanya, sisanya diselesaikan lebih pelan supaya terlihat.
    */
-  lead?: number
+  opening?: boolean
   /** Hentikan putaran latar (tombol jeda); transisi karena scroll tetap jalan. */
   paused: boolean
   onState: (s: PlayerState) => void
@@ -107,17 +108,14 @@ export function PersonaPlayer({
     let held = false
     const loop = { world: -1, files: [] as (Blob | null)[], frames: new Map<number, ImageBitmap>(), busy: new Set<number>(), at: 0, mix: 0 }
 
-    /** Dunia pada bingkai i; lead termasuk dunia pertama. */
-    const worldOf = (i: number) => Math.min(worlds - 1, Math.max(0, Math.floor((i - lead) / SPAN)))
-    const homeOf = (k: number) => (lead && k === 0 ? 0 : Math.min(LAST, lead + k * SPAN + REST))
-    const url = (i: number, device: string) =>
-      `${base}/${i < lead ? "buka" : "seq"}/${device}/${String(i < lead ? i : i - lead).padStart(4, "0")}.webp`
+    const worldOf = (i: number) => Math.min(worlds - 1, Math.max(0, Math.floor(i / SPAN)))
+    const homeOf = (k: number) => (opening && k === 0 ? 0 : Math.min(LAST, k * SPAN + REST))
 
     const report = (f: number, goal: number) => {
       // Di tengah terbang, dunia terdekat dari tujuan yang ditandai.
       const world = worldOf(goal + SPAN - HOLD - 10)
       const k = worldOf(f + 4)
-      const text = f - lead - k * SPAN <= HOLD - 1 || k === worlds - 1 ? k : -1
+      const text = f - k * SPAN <= HOLD - 1 || k === worlds - 1 ? k : -1
       const key = `${world}/${text}`
       if (key === sent) return
       sent = key
@@ -249,7 +247,7 @@ export function PersonaPlayer({
       const aim = resting ? home : held ? Math.round(target) : target
       const gap = aim - pos
       const step = gap * (1 - Math.exp(-dt * (resting && Math.abs(gap) <= HOLD ? FOLLOW / 3 : FOLLOW)))
-      pos += Math.sign(step) * Math.min(Math.abs(step), speed * dt)
+      pos += Math.sign(step) * Math.min(Math.abs(step), (opening && pos < SPAN ? speed * OPENING_PACE : speed) * dt)
       // Berhenti tepat di satu bingkai utuh: campuran dua bingkai tampak berbayang saat diam.
       const rest = Math.round(aim)
       if (Math.abs(gap) < 0.6) pos += (rest - pos) * (1 - Math.exp(-dt * 14))
@@ -292,15 +290,17 @@ export function PersonaPlayer({
     const finish = () => {
       if (touching) return
       const k = worldOf(target)
-      const f = target - lead - k * SPAN
-      if (k >= worlds - 1 || f <= HOLD) {
-        // Laptop yang sedang membuka tetap di tempat scroll berhenti; hanya sentuhan kecil di awal yang pulang.
-        resting = !(lead && k === 0) || target <= REST
+      const f = target - k * SPAN
+      const intro = opening && k === 0
+      // Pembukaan: begitu teksnya hilang, bukaan selalu diselesaikan; tidak pernah berhenti tanpa teks.
+      if (k >= worlds - 1 || f <= (intro ? HOLD - 2 : HOLD)) {
+        // Awal bukaan tetap di tempat scroll berhenti; hanya sentuhan kecil yang pulang.
+        resting = !intro || target <= REST
         held = !resting
         request()
         return
       }
-      const to = f > HOLD + (dir > 0 ? 5 : EXIT - 5) ? worldFrame(k + 1, LAST, lead) : (lead + k * SPAN + HOLD - 4) / LAST
+      const to = f > HOLD + (dir > 0 ? (intro ? -2 : 5) : EXIT - 5) ? worldFrame(k + 1, LAST) : (k * SPAN + HOLD - 4) / LAST
       const top = wrap.getBoundingClientRect().top + window.scrollY
       window.scrollTo({ top: top + (wrap.offsetHeight - window.innerHeight) * to, behavior: "instant" })
     }
@@ -311,7 +311,7 @@ export function PersonaPlayer({
       target = g
       if (reduced) {
         const k = worldOf(g + SPAN - HOLD)
-        report(lead + k * SPAN, lead + k * SPAN)
+        report(k * SPAN, k * SPAN)
         return
       }
       // Lompatan lebih dari satu dunia dipercepat supaya tidak lebih dari kira-kira dua detik.
@@ -364,7 +364,7 @@ export function PersonaPlayer({
             continue
           }
           asked[i] = 1
-          const res = await fetch(url(i, device), { signal }).catch(() => null)
+          const res = await fetch(`${base}/seq/${device}/${String(i).padStart(4, "0")}.webp`, { signal }).catch(() => null)
           const file = res?.ok ? await res.blob().catch(() => null) : null
           if (signal.aborted || id !== batch) return
           files[i] = file
@@ -403,7 +403,7 @@ export function PersonaPlayer({
       frames.forEach((f) => f?.close())
       clearLoop()
     }
-  }, [root, base, worlds, LAST, lead, onState])
+  }, [root, base, worlds, LAST, opening, onState])
 
   return <canvas ref={canvas} aria-hidden="true" className="ps-canvas" />
 }

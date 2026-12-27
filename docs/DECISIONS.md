@@ -104,8 +104,9 @@ Urutan section: hero → "Satu budget. Banyak kemungkinan." → Cara Kerja → p
   di sekitar posisi, sisanya tiap 8 bingkai. Urutan buat ulang: `make_persona_screens.py`, `landing_scenes.py`
   (`--anim --gerbang`, `--loop`, lalu tanpa pilihan), `grade_persona.py --landing` (juga dengan `--seq` dan `--loop`).
 Hero (usulan Fahren): laptop tertutup berlogo SPECO di alas
-  bundar bergaris oranye solid, dengan cahaya dunia Gamer; 72 bingkai pembuka (`--buka`, `LEAD` di skrip dan
-  `landing-stage.tsx`) mengikuti scroll, boleh berhenti di tengah dan diputar balik, baru sesudahnya kamera terbang.
+  bundar bergaris oranye solid, dengan cahaya dunia Gamer; laptop itu juga laptop
+  Gamer: membuka, alasnya tenggelam ke air, lalu langsung menjadi bagian Gamer **tanpa** zoom masuk ke layar (masukan
+  Fahren; versi dengan zoom ditolak). Zoom baru dipakai dari Gamer ke Kreator dan seterusnya.
   Gambar diam cadangan harus selalu di bawah kanvas (z 8). Air di bagian selain Pembuka dan Gamer masih dari render
   lama yang riaknya diam; ikut diperbaiki saat render akhir.
   Terang di belakang teks ditekan di gambar

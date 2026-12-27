@@ -3,7 +3,7 @@
 Jalankan dari root repo:  python scripts/blender/grade_persona.py
 scripts/blender/out/persona/*.png -> public/studio/persona/*.webp
 Dengan --seq atau --loop [kualitas]: out/persona/<seq|loop>/<perangkat>/*.png -> public/studio/persona/<seq|loop>/<perangkat>/
-Dengan --landing [--seq|--loop|--buka]: out/landing/... -> public/studio/landing/...
+Dengan --landing [--seq|--loop]: out/landing/... -> public/studio/landing/...
 --hanya=<awal>-<akhir> atau --hanya=<bagian>: olah sebagian saja.
 """
 
@@ -92,9 +92,9 @@ if folder:
 elif "--landing" in sys.argv:  # seluruh landing; --landing --seq / --loop untuk bingkainya
     LAND, ROOT = SRC.parent / "landing", DST.parent / "landing"
     jobs = [(f, ROOT, f.stem.endswith("mobile"), 88, *look(f.stem.split("-")[0])) for f in sorted(LAND.glob("*-*.png")) if f.stem.split("-")[0] in NAMES]
-    for kind in ("seq", "loop", "buka"):
+    for kind in ("seq", "loop"):
         if f"--{kind}" in sys.argv:
-            jobs = [(f, ROOT / kind / d, d == "mobile", 76, *(look_at(int(f.stem)) if kind == "seq" else look(NAMES[int(f.stem) // 48 if kind == "loop" else 0])))
+            jobs = [(f, ROOT / kind / d, d == "mobile", 76, *(look_at(int(f.stem)) if kind == "seq" else look(NAMES[int(f.stem) // 48])))
                     for d in ("desktop", "mobile") for f in sorted((LAND / kind / d).glob("*.png"))]
 else:
     jobs = [(f, DST, f.stem.endswith("mobile"), 88) for f in sorted(SRC.glob("*-*.png"))]

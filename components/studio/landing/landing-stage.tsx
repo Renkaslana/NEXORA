@@ -8,7 +8,7 @@ import { PersonaCopy, WORLDS } from "../persona/persona-stage"
 import { Anggaran, Bandingkan, Mulai, Pembuka, Penutup, Rekomendasi } from "./landing-sections"
 
 /**
- * Seluruh landing dalam satu panggung: layar tiap laptop berisi bagian berikutnya dan kamera terbang masuk ke sana.
+ * Seluruh landing dalam satu panggung. Laptop pembuka membuka lalu menjadi bagian Gamer; sesudah itu layar tiap laptop berisi bagian berikutnya dan kamera terbang masuk ke sana.
  * Urutan harus sama dengan ORDER di scripts/blender/landing_scenes.py; "mulai" adalah layar terakhir yang sudah penuh.
  */
 const SECTIONS = ["pembuka", ...WORLDS.map((w) => w.id), "rekomendasi", "bandingkan", "anggaran", "penutup", "mulai"]
@@ -24,9 +24,7 @@ const LABELS: Record<string, string> = {
   penutup: "Mulai",
   mulai: "Pertanyaan pertama",
 }
-/** Bingkai laptop pembuka yang membuka mengikuti scroll; sama dengan LEAD di landing_scenes.py. */
-const LEAD = 72
-const LAST = LEAD + SPAN * (SECTIONS.length - 1)
+const LAST = SPAN * (SECTIONS.length - 1)
 const FRAME_SVH = 2
 
 export function LandingStage({ profiles }: { profiles: LandingProfile[] }) {
@@ -43,7 +41,7 @@ export function LandingStage({ profiles }: { profiles: LandingProfile[] }) {
     if (!el || i < 0 || i >= SECTIONS.length) return
     const top = el.getBoundingClientRect().top + window.scrollY
     // Posisi scroll pindah seketika; pemutar yang mengejarnya dengan laju sendiri, jadi terbangnya selalu terlihat.
-    window.scrollTo({ top: top + (el.offsetHeight - window.innerHeight) * worldFrame(i, LAST, LEAD), behavior: "instant" })
+    window.scrollTo({ top: top + (el.offsetHeight - window.innerHeight) * worldFrame(i, LAST), behavior: "instant" })
   }, [])
 
   return (
@@ -87,7 +85,7 @@ export function LandingStage({ profiles }: { profiles: LandingProfile[] }) {
           ) : null,
         )}
 
-        <PersonaPlayer root={root} base="/studio/landing" worlds={SECTIONS.length} last={LAST} lead={LEAD} paused={paused} onState={setState} />
+        <PersonaPlayer root={root} base="/studio/landing" worlds={SECTIONS.length} last={LAST} opening paused={paused} onState={setState} />
 
         <div aria-hidden className="ls-ignite" />
         <Pembuka active={at === "pembuka"} />
