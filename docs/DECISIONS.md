@@ -129,7 +129,10 @@ Hero (usulan Fahren): laptop tertutup berlogo SPECO di alas
     `ringan`; selain itu `tajam` dan turun sendiri bila gerak tersendat atau unduhan lambat. QA: `?kualitas=ringan|tajam`.
   - **Tablet tegak:** bagian bedah ditampilkan setinggi layar dan sisinya dilebur ke hitam, tanpa render tambahan.
   - **Latar anggaran** memakai gambar 1x512 piksel, bukan `linear-gradient`: gradasi CSS menghentikan GPU sekitar 0,22 detik.
-  - **Belum diputuskan:** tempat menyimpan `public/studio/film/` untuk deploy. Belum diuji di HP sungguhan.
+  - **Uji HP sungguhan, 28 Des 2026** (satu HP Android milik Fahren, 375x747 @3.25, lewat hotspot): tingkat `tajam` bertahan sampai
+    akhir, 58-62 fps di semua bagian yang terukur, 2 bingkai di atas 34 ms, jeda terpanjang 67 ms (Gamer), 27,8 MB terunduh.
+    Bagian pembuka tidak terekam. HP kelas bawah, iPhone, dan unduhan lambat lewat internet belum diuji.
+  - **Belum diputuskan:** tempat menyimpan `public/studio/film/` untuk deploy.
 - **Alur baru dipasang di `/dev/landing`, 27 Des 2026** (disetujui Fahren). Pembuka, empat persona, laptop Kantor dibedah,
   anggaran, CTA. Bagian Rekomendasi, Bandingkan, Anggaran 3D, dan pertanyaan pertama dilepas. `PersonaPlayer` dan
   `TakePlayer` berbagi satu panggung dan serah-terima di bingkai Kantor yang sama (`held`, `end`, `away`). Mulai
