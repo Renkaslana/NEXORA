@@ -107,6 +107,8 @@ Hero (usulan Fahren): laptop tertutup berlogo SPECO di alas
   bundar bergaris oranye solid, dengan cahaya dunia Gamer; laptop itu juga laptop
   Gamer: membuka, alasnya tenggelam ke air, lalu langsung menjadi bagian Gamer **tanpa** zoom masuk ke layar (masukan
   Fahren; versi dengan zoom ditolak). Zoom baru dipakai dari Gamer ke Kreator dan seterusnya.
+  Satu scroll turun menyelesaikan bukaan, satu scroll naik dari Gamer langsung kembali ke laptop tertutup; tidak pernah
+  berhenti setengah terbuka (permintaan Fahren).
   Gambar diam cadangan harus selalu di bawah kanvas (z 8). Air di bagian selain Pembuka dan Gamer masih dari render
   lama yang riaknya diam; ikut diperbaiki saat render akhir.
   Terang di belakang teks ditekan di gambar

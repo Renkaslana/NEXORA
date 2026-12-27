@@ -35,7 +35,11 @@ const IDLE_MS = 180
 /** Laju kejar per detik, dan batas atasnya supaya lompatan navigasi tetap terbaca sebagai terbang. */
 const FOLLOW = 9
 const MAX_FPS = 60
+/** Sisi terpanjang kanvas (piksel). Bingkainya sekitar 1.060 piksel; melukis lebih besar hanya menambah beban. */
+const MAX_SIDE = 1700
 const OPENING_PACE = 0.6
+/** Geseran scroll sekecil ini (bingkai) belum dianggap niat pindah. */
+const NUDGE = 2
 /** Berkas penuh hanya dimuat sejauh ini dari posisi; di luar itu cukup bingkai cadangan. */
 const NEAR = SPAN * 1.5
 /** Bingkai kelipatan ini selalu siap sebagai cadangan; sisanya didekode di sekitar posisi lalu dilepas lagi. */
@@ -61,7 +65,7 @@ export function PersonaPlayer({
   last: number
   /**
    * Dunia pertama adalah pembukaan (laptop membuka lalu menjadi dunia kedua, tanpa terbang masuk ke layar): diam di
-   * bingkai 0, awal bukaannya mengikuti scroll apa adanya, sisanya diselesaikan lebih pelan supaya terlihat.
+   * bingkai 0, satu scroll membuka atau menutupnya sampai selesai, sedikit lebih pelan supaya terlihat.
    */
   opening?: boolean
   /** Hentikan putaran latar (tombol jeda); transisi karena scroll tetap jalan. */
@@ -104,8 +108,9 @@ export function PersonaPlayer({
     let sent = ""
     /** Scroll sudah berhenti di sebuah dunia: posisi pulang pelan ke bingkai REST, lalu putaran diputar. */
     let resting = false
-    /** Scroll berhenti di tengah laptop pembuka: diam tepat di satu bingkai utuh. */
-    let held = false
+    /** Posisi saat satu gerakan scroll dimulai (-1: belum ada), dan penanda scroll yang dibuat pemutar sendiri. */
+    let start = -1
+    let auto = false
     const loop = { world: -1, files: [] as (Blob | null)[], frames: new Map<number, ImageBitmap>(), busy: new Set<number>(), at: 0, mix: 0 }
 
     const worldOf = (i: number) => Math.min(worlds - 1, Math.max(0, Math.floor(i / SPAN)))
@@ -244,7 +249,7 @@ export function PersonaPlayer({
       last = now
       const k = worldOf(target)
       const home = homeOf(k)
-      const aim = resting ? home : held ? Math.round(target) : target
+      const aim = resting ? home : target
       const gap = aim - pos
       const step = gap * (1 - Math.exp(-dt * (resting && Math.abs(gap) <= HOLD ? FOLLOW / 3 : FOLLOW)))
       pos += Math.sign(step) * Math.min(Math.abs(step), (opening && pos < SPAN ? speed * OPENING_PACE : speed) * dt)
@@ -291,22 +296,32 @@ export function PersonaPlayer({
       if (touching) return
       const k = worldOf(target)
       const f = target - k * SPAN
-      const intro = opening && k === 0
-      // Pembukaan: begitu teksnya hilang, bukaan selalu diselesaikan; tidak pernah berhenti tanpa teks.
-      if (k >= worlds - 1 || f <= (intro ? HOLD - 2 : HOLD)) {
-        // Awal bukaan tetap di tempat scroll berhenti; hanya sentuhan kecil yang pulang.
-        resting = !intro || target <= REST
-        held = !resting
+      const jump = (to: number) => {
+        auto = true
+        const top = wrap.getBoundingClientRect().top + window.scrollY
+        window.scrollTo({ top: top + (wrap.offsetHeight - window.innerHeight) * to, behavior: "instant" })
+      }
+      const from = start
+      const settled = auto || Math.abs(target - homeOf(k)) < 0.6
+      start = -1
+      auto = false
+      if (opening && !settled) {
+        // Pembukaan tidak pernah berhenti setengah terbuka: satu scroll naik dari dunia kedua kembali ke laptop
+        // tertutup, satu scroll turun membukanya sampai selesai.
+        if (dir < 0 && (k === 0 || (k === 1 && worldOf(from) === 1 && from - target > NUDGE))) return jump(0)
+        if (dir > 0 && k === 0 && target > NUDGE) return jump(worldFrame(1, LAST))
+      }
+      if (k >= worlds - 1 || f <= HOLD) {
+        resting = true
         request()
         return
       }
-      const to = f > HOLD + (dir > 0 ? (intro ? -2 : 5) : EXIT - 5) ? worldFrame(k + 1, LAST) : (k * SPAN + HOLD - 4) / LAST
-      const top = wrap.getBoundingClientRect().top + window.scrollY
-      window.scrollTo({ top: top + (wrap.offsetHeight - window.innerHeight) * to, behavior: "instant" })
+      jump(f > HOLD + (dir > 0 ? 5 : EXIT - 5) ? worldFrame(k + 1, LAST) : (k * SPAN + HOLD - 4) / LAST)
     }
 
     const onScroll = () => {
       const g = goal()
+      if (start < 0 && !auto) start = target
       if (g !== target) dir = g > target ? 1 : -1
       target = g
       if (reduced) {
@@ -315,7 +330,7 @@ export function PersonaPlayer({
         return
       }
       // Lompatan lebih dari satu dunia dipercepat supaya tidak lebih dari kira-kira dua detik.
-      resting = held = false
+      resting = false
       speed = Math.max(MAX_FPS, Math.abs(target - pos) / 1.8)
       request()
       clearTimeout(idle)
@@ -323,7 +338,7 @@ export function PersonaPlayer({
     }
 
     const resize = () => {
-      const dpr = Math.min(2, window.devicePixelRatio || 1)
+      const dpr = Math.min(2, window.devicePixelRatio || 1, MAX_SIDE / Math.max(el.clientWidth, el.clientHeight, 1))
       el.width = Math.round(el.clientWidth * dpr)
       el.height = Math.round(el.clientHeight * dpr)
       if (pos >= 0) paint()
