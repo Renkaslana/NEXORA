@@ -125,12 +125,12 @@ Hero (usulan Fahren): laptop tertutup berlogo SPECO di alas
   `/katalog` yang tanpa kanvas: itu gangguan alat, bukan website. Panel browser aplikasi Claude membatasi semua animasi ke 45 fps, juga bukan website. Abaikan putaran yang macet dan andalkan `?ukur` di HP.
 - **Landing baru menggantikan `/`, 28 Des 2026** (keputusan Fahren): `/` memakai `LandingStage` + footer (label "Data
   contoh" PRD §27). Landing studio terang (`studio-landing.tsx`) tidak dihapus dan bisa
-  dilihat di `/dev/studio`. `/dev/landing` sama dengan `/`, ditambah alat ukur `?ukur`. **Jangan deploy** sebelum tempat
-  menyimpan `public/studio/film/` diputuskan: gambarnya tidak ada di git, jadi landing akan tampil tanpa gambar.
+  dilihat di `/dev/studio`. `/dev/landing` sama dengan `/`, ditambah alat ukur `?ukur`. Gambarnya
+  (`public/studio/film/`, 73 MB) disimpan di git sejak 28 Des 2026 (keputusan Fahren) supaya ikut ter-deploy.
 - **Font, gambar tajam, dan tingkat kualitas landing, 27-28 Des 2026:**
   - **Font:** Archivo untuk judul (lebar 112%, tebal 600) dan teks, hanya di `/`, `/dev/landing`, `/dev/alur`, `/dev/persona`.
     Tujuh ukuran di kelas `lp-type` (`persona-stage.css`); jangan menambah ukuran baru di luar itu.
-  - **Gambar:** `render_tajam.sh` lalu `grade_film.py --lanjut` menulis `public/studio/film/` (72 MB, tidak masuk git).
+  - **Gambar:** `render_tajam.sh` lalu `grade_film.py --lanjut` menulis `public/studio/film/` (73 MB, disimpan di git; jangan render ulang tanpa perlu karena tiap versi menambah ukuran repo).
     Tingkat `tajam` 1.613 px (HP 900 px); tingkat `ringan` 960 px (HP 540 px) dengan satu gambar tajam saat kamera berhenti.
   - **Perbaikan 28 Des 2026** (Fahren: aura diam sampai ke hero, gerak masih patah): tingkat `ringan` sekarang memutar latar
     tajam yang sama seperti `tajam`; satu gambar diam hanya untuk mode hemat data. Saat bergerak `ringan` memakai separuh
@@ -143,7 +143,9 @@ Hero (usulan Fahren): laptop tertutup berlogo SPECO di alas
   - **Uji HP sungguhan, 28 Des 2026** (satu HP Android milik Fahren, 375x747 @3.25, lewat hotspot): tingkat `tajam` bertahan sampai
     akhir, 58-62 fps di semua bagian yang terukur, 2 bingkai di atas 34 ms, jeda terpanjang 67 ms (Gamer), 27,8 MB terunduh.
     Bagian pembuka tidak terekam. HP kelas bawah, iPhone, dan unduhan lambat lewat internet belum diuji.
-  - **Belum diputuskan:** tempat menyimpan `public/studio/film/` untuk deploy.
+  - **Hosting:** tampilan dan `app/api/*` di Vercel (Hobby) dengan domain sendiri, database dan login di Supabase
+    (keputusan Fahren, 28 Des 2026). `NEXT_PUBLIC_API_URL` dikosongkan. Kunci service role jangan dipasang sebelum
+    `isAuthorized` di `app/api/admin/laptops/route.ts` diperbaiki: sekarang selalu mengizinkan siapa saja.
 - **Alur baru dipasang di `/dev/landing`, 27 Des 2026** (disetujui Fahren). Pembuka, empat persona, laptop Kantor dibedah,
   anggaran, CTA. Bagian Rekomendasi, Bandingkan, Anggaran 3D, dan pertanyaan pertama dilepas. `PersonaPlayer` dan
   `TakePlayer` berbagi satu panggung dan serah-terima di bingkai Kantor yang sama (`held`, `end`, `away`). Mulai
