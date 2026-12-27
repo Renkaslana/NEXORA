@@ -119,8 +119,8 @@ Hero (usulan Fahren): laptop tertutup berlogo SPECO di alas
 - **Navbar dan footer landing, 28 Des 2026** (disetujui Fahren; PRD §13): navbar hanya Katalog, Bandingkan, Cara Kerja, ikon
   akun, dan "Mulai Rekomendasi"; di HP logo + menu satu layar. Transparan di adegan gelap, krem polos di bagian anggaran.
   Hilang saat turun, muncul saat naik, selalu hilang di CTA dan footer (`landing-nav.tsx`). Dokumentasi, GitHub, dan
-  Tentang ada di footer. Dari landing lama tidak dibawa: Simulasi, Kuis, Mitra Brand. Pencarian cepat belum punya
-  pengganti: katalog baru bisa lompat per merek. `/#cara-kerja` menuju bagian isi laptop, `/#tentang` ke footer.
+  Tentang ada di footer. Dari landing lama tidak dibawa: Simulasi, Kuis, Mitra Brand. Pencarian cepat
+  pindah ke `/katalog` (`catalog-browser.tsx`): merek, seri, CPU, GPU, RAM, SSD; kata cari disimpan di `?cari=`. `/#cara-kerja` menuju bagian isi laptop, `/#tentang` ke footer.
   Pengukuran otomatis (Chrome tanpa jendela) kadang macet tepat 1 detik per bingkai, dengan maupun tanpa navbar, dan
   jarang bila Chrome lain ikut menggambar. Penyebab belum dipastikan; ukur halaman kosong bersamaan sebagai pembanding sebelum menyimpulkan.
 - **Landing baru menggantikan `/`, 28 Des 2026** (keputusan Fahren): `/` memakai `LandingStage` + footer (label "Data
