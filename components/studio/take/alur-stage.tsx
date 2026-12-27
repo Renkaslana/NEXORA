@@ -180,7 +180,7 @@ export function Bawah() {
   const [state, setState] = useState<TakeState>(START)
   const [paused, setPaused] = useState(false)
   return (
-    <div ref={root} className="al-below" style={{ height: `${200 + GATE_SVH + FRAMES_SVH}svh` }}>
+    <div ref={root} style={{ height: `${200 + GATE_SVH + FRAMES_SVH}svh` }}>
       <div className="ps-stage ls-stage">
         <TakePlayer root={root} base="/studio/film/{tier}/bawah" stations={2} before={100 + GATE_SVH} firstLoop={1} settle={false} paused={paused} onState={setState} />
         <Cta active={state.text === 1} />
@@ -199,7 +199,9 @@ export function AlurStage({ profiles }: { profiles: LandingProfile[] }) {
       <Atas profile={profile}>
         <AnggaranWeb />
       </Atas>
-      <Bawah />
+      <div className="al-below">
+        <Bawah />
+      </div>
     </>
   )
 }

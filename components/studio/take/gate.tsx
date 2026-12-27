@@ -59,6 +59,7 @@ export function Gate({ root, gateSvh }: { root: RefObject<HTMLDivElement | null>
     let touching = false
     let leaving = false
     let returning = false
+    let under = false // sedang di footer, di bawah CTA
     let idle: ReturnType<typeof setTimeout> | undefined
 
     /** Scroll sejak halaman anggaran seluruhnya lewat, dalam piksel, dan panjang total sampai CTA. */
@@ -129,7 +130,17 @@ export function Gate({ root, gateSvh }: { root: RefObject<HTMLDivElement | null>
     const finish = () => {
       const now = passed()
       const end = total()
-      if (touching || reduced || now >= end - 1) return
+      if (touching || reduced) return
+      if (now >= end - 1) {
+        under = now > end + 1
+        return
+      }
+      // Naik dari footer berhenti dulu di CTA; gerakan berikutnya baru kembali ke halaman anggaran.
+      if (under) {
+        under = false
+        window.scrollTo({ top: window.scrollY + end - now, behavior: "smooth" })
+        return
+      }
       if (now > 1) {
         leaving = false
         returning = dir < 0

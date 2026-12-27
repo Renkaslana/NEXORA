@@ -25,6 +25,7 @@ export function LandingStage({ profiles }: { profiles: LandingProfile[] }) {
   const flight = useRef<HTMLDivElement>(null)
   const teardown = useRef<HTMLDivElement>(null)
   const web = useRef<HTMLDivElement>(null)
+  const below = useRef<HTMLDivElement>(null)
   const touch = useRef<{ x: number; y: number } | null>(null)
   const [{ world, text, end }, setState] = useState<PlayerState>({ world: 0, text: 0, end: false })
   const [take, setTake] = useState<TakeState>(START)
@@ -50,7 +51,8 @@ export function LandingStage({ profiles }: { profiles: LandingProfile[] }) {
     jump(topOf(el) + (el.offsetHeight - window.innerHeight) * worldFrame(i, LAST))
   }, [])
   const goLater = (to: "bedah" | "anggaran" | "mulai") => {
-    if (to === "mulai") jump(document.documentElement.scrollHeight)
+    // Akhir bagian CTA, bukan akhir halaman: di bawahnya masih ada footer.
+    if (to === "mulai" && below.current) jump(topOf(below.current) + below.current.offsetHeight - window.innerHeight)
     else if (to === "anggaran" && web.current) jump(topOf(web.current))
     else if (teardown.current) jump(topOf(teardown.current) + (window.innerHeight * FRAMES_SVH) / 100)
   }
@@ -137,7 +139,9 @@ export function LandingStage({ profiles }: { profiles: LandingProfile[] }) {
       <div ref={web} className="al-web">
         <AnggaranWeb />
       </div>
-      <Bawah />
+      <div ref={below} className="al-below">
+        <Bawah />
+      </div>
     </>
   )
 }

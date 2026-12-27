@@ -1,15 +1,19 @@
 import type { Metadata } from "next";
-import { labFonts } from "@/app/fonts";
-import { StudioLanding } from "@/components/studio/studio-landing";
+import { archivo } from "@/app/fonts";
+import { Footer } from "@/components/layout/footer";
+import { LandingStage } from "@/components/studio/landing/landing-stage";
+import { getLandingProfiles } from "@/lib/api";
 
-// Landing sinematik v3 (docs/redesign/BLUEPRINT_V3.md). Landing lama `components/landing/stitch-landing.tsx`
-// sengaja tidak dihapus (keputusan Fahren, 17 Des 2026): tidak dipakai di `/`.
+// Landing "Satu laptop, banyak dunia" (docs/DECISIONS.md, 28 Des 2026). Landing sebelumnya masih bisa dilihat di /dev/studio.
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 export default function Home() {
   return (
-    <main className={`${labFonts} font-lab bg-alu text-lab-ink`}>
-      <StudioLanding />
-    </main>
+    <>
+      <main className={`${archivo.variable} lp-type bg-[#050506]`}>
+        <LandingStage profiles={getLandingProfiles()} />
+      </main>
+      <Footer />
+    </>
   );
 }

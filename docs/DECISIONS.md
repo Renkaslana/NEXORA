@@ -116,8 +116,12 @@ Hero (usulan Fahren): laptop tertutup berlogo SPECO di alas
   Contoh laptop memakai profil Kantor. Optimasi perangkat (video, uji HP) dikerjakan di akhir. Polesan tampilan: layar
   penutup menampilkan pertanyaan anggaran wizard (`screen-tanya.png`), laptop pilihan punya cahaya hangat sendiri, dan
   cincin anggaran tinggal dua; selebihnya riak air.
+- **Landing baru menggantikan `/`, 28 Des 2026** (keputusan Fahren): `/` memakai `LandingStage` + footer (label "Data
+  contoh" PRD §27). Header hanya ada di pembuka. Landing studio terang (`studio-landing.tsx`) tidak dihapus dan bisa
+  dilihat di `/dev/studio`. `/dev/landing` sama dengan `/`, ditambah alat ukur `?ukur`. **Jangan deploy** sebelum tempat
+  menyimpan `public/studio/film/` diputuskan: gambarnya tidak ada di git, jadi landing akan tampil tanpa gambar.
 - **Font, gambar tajam, dan tingkat kualitas landing, 27-28 Des 2026:**
-  - **Font:** Archivo untuk judul (lebar 112%, tebal 600) dan teks, hanya di `/dev/landing`, `/dev/alur`, `/dev/persona`.
+  - **Font:** Archivo untuk judul (lebar 112%, tebal 600) dan teks, hanya di `/`, `/dev/landing`, `/dev/alur`, `/dev/persona`.
     Tujuh ukuran di kelas `lp-type` (`persona-stage.css`); jangan menambah ukuran baru di luar itu.
   - **Gambar:** `render_tajam.sh` lalu `grade_film.py --lanjut` menulis `public/studio/film/` (72 MB, tidak masuk git).
     Tingkat `tajam` 1.613 px (HP 900 px); tingkat `ringan` 960 px (HP 540 px) dengan satu gambar tajam saat kamera berhenti.
