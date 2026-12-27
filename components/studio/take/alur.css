@@ -85,7 +85,11 @@
   margin-top: -100svh;
   border-radius: 28px 28px 0 0;
   overflow: clip;
-  background: linear-gradient(#f6ebe1 0 45%, var(--sky) 96%);
+  /*
+   * Isinya linear-gradient(#f6ebe1 0 45%, #e9b48f 96%) sebagai gambar 1x512 piksel. Gradasi CSS membuat GPU berhenti
+   * sekitar 0,22 detik saat pertama digambar, tepat ketika laptop mulai dibedah. Warna akhirnya harus sama dengan --sky.
+   */
+  background: #f6ebe1 url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAIACAIAAADMtJFSAAAAcUlEQVR42u2TsQ6AIAxEG/7/J53dXc+hItpAvDQ3OHS4pJDywl3Bjn1rZlYqlX4pNMOj7vvwGmH96kM488HqQpa1YEPIGp41LOcxLDa/y6+I5fOIPZm5Do8Qsm6/EhabH8+a5kf+g9VbQobF5EffS6YTw1mcK80c53oAAAAASUVORK5CYII=") 0 0 / 100% 100% no-repeat;
   color: #1e1410;
 }
 .al-below {

@@ -1,8 +1,9 @@
 """Olah render tajam landing (render_tajam.sh) menjadi dua tingkat gambar web.
 
-Jalankan dari root repo:  python scripts/blender/grade_film.py [--cek]
+Jalankan dari root repo:  python scripts/blender/grade_film.py [--cek] [--lanjut]
 -> public/studio/film/{tajam,ringan}/{terbang,atas,bawah}/{seq,loop}/<perangkat>/ dan film/diam/<bagian>-<perangkat>.webp
 terbang = pembuka (0-71) lalu persona sampai Kantor (72-288). Tingkat ringan tidak punya loop. --cek: olah yang sudah ada saja.
+--lanjut: lewati gambar yang sudah lebih baru dari render mentahnya (sisa berkas kerja = terputus, diolah ulang).
 """
 
 import shutil
@@ -14,9 +15,12 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-CHECK = "--cek" in sys.argv
+CHECK, RESUME = "--cek" in sys.argv, "--lanjut" in sys.argv
+ARGV = sys.argv
 sys.argv = [sys.argv[0], "--landing", "--hanya=tidak-ada"]  # hanya pinjam fungsinya, tanpa mengolah gambar lain
 import grade_persona as G  # noqa: E402
+
+sys.argv = ARGV  # proses pekerja membaca argumen yang sama
 
 OUT, DST = Path("scripts/blender/out"), Path("public/studio/film")
 TAKE = OUT / "landing/take/tajam"
@@ -65,6 +69,10 @@ def one(job):
     if CHECK and not (f.exists() and (room is None or room.exists())):
         return None
     tmp = OUT / "tajam-olah" / part / kind / device / f"{n:04d}.png"
+    tiers = ("tajam", "ringan") if kind == "seq" else ("tajam",)
+    outs = {t: DST / t / part / kind / device / f"{n:04d}.webp" for t in tiers}
+    if RESUME and not tmp.exists() and all(o.exists() and o.stat().st_mtime > f.stat().st_mtime for o in outs.values()):
+        return device, {t: o.stat().st_size for t, o in outs.items()}
     tmp.parent.mkdir(parents=True, exist_ok=True)
     img = rgb(f)
     if room:
@@ -72,14 +80,12 @@ def one(job):
         img = a + (img - a) * smooth((n - FADE[0]) / (FADE[1] - FADE[0]))
     full = Image.fromarray((img + 0.5).astype(np.uint8))
     size = {}
-    for tier in ("tajam", "ringan"):
-        if tier == "ringan" and kind == "loop":
-            continue
+    for tier in tiers:
         (full if tier == "tajam" else full.resize(LIGHT[device], Image.LANCZOS)).save(tmp, compress_level=1)
-        out = DST / tier / part / kind / device
+        out = outs[tier].parent
         out.mkdir(parents=True, exist_ok=True)
         G.grade(tmp, out, device == "mobile", QUALITY[tier], *look)
-        size[tier] = (out / f"{n:04d}.webp").stat().st_size
+        size[tier] = outs[tier].stat().st_size
     tmp.unlink()
     return device, size
 

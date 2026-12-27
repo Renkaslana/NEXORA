@@ -23,7 +23,10 @@ def grade(f, dst, mobile, quality, edge=0.49, foot=None, head=None, glow=1.0, te
     h, w = img.shape[:2]
     lum = img.max(-1, keepdims=True)
     hot = img ** 2.2 * np.clip((lum - 0.55) / 0.45, 0, 1) ** 1.5
-    bloom = sum(k * cv2.GaussianBlur(hot, (0, 0), h * s) for s, k in ((0.006, 0.16), (0.02, 0.12), (0.06, 0.10)))
+    # Pendar lebar dihitung di seperempat ukuran: hasilnya sama, jauh lebih cepat di gambar besar.
+    small = cv2.resize(hot, (w // 4, h // 4), interpolation=cv2.INTER_AREA)
+    wide = sum(k * cv2.GaussianBlur(small, (0, 0), h // 4 * s) for s, k in ((0.02, 0.12), (0.06, 0.10)))
+    bloom = 0.16 * cv2.GaussianBlur(hot, (0, 0), h * 0.006) + cv2.resize(wide, (w, h), interpolation=cv2.INTER_CUBIC)
     bloom *= glow
     out = 1 - (1 - np.clip(img ** 2.2, 0, 1)) * (1 - np.clip(bloom, 0, 1))
     out *= 1 + white * ((250 / 225) ** 2.2 - 1)  # layar terakhir naik ke putih halaman web (#fafaf9)
