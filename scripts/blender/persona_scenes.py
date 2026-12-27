@@ -31,6 +31,10 @@ CAMERA = {
     "mobile": ((0.19, 0.40, 1.95), (0.015, 0.265, 0), 29),
 }
 YAW = -24
+# Sekuens gerak (--anim): tiap persona = diam bergerak pelan (HOLD) lalu terbang masuk ke layar (EXIT).
+ORDER = ["gamer", "kreator", "mahasiswa", "kantor"]
+HOLD, EXIT = 24, 32
+ANIM = []  # fungsi(f) yang memperbarui kain, air, debu, dan kertas; f = nomor bingkai dalam adegan
 
 
 # ------------------------------------------------------------------ alat bantu
@@ -275,9 +279,20 @@ def water(tint="#050506", center=(0, 0), rings=1.0, rough=0.045):
     r = np.hypot(np.clip(np.abs(xr) - 0.10, 0, None), np.clip(np.abs(yr) - 0.06, 0, None))
     warp = (fbm(n, n, 7, 2.2) - 0.5) * 0.05
     amp = np.exp(-np.clip(r - 0.05, 0, None) * 4.2) * rings
-    k = 0.5 + 0.5 * np.sin((r + warp) * 2 * math.pi / 0.052)
-    height = k ** 1.6 * amp * 0.0022 + (fbm(n, n, 8, 2.0) - 0.5) * 0.012
-    img = image_from("riak", np.repeat((height * 60 + 0.5)[..., None], 3, 2), True)
+    swell = (fbm(n, n, 8, 2.0) - 0.5) * 0.012
+
+    def surface(f):  # riak berjalan ke luar
+        k = 0.5 + 0.5 * np.sin((r + warp) * 2 * math.pi / 0.052 - f * 0.20)
+        return np.repeat(((k ** 1.6 * amp * 0.0022 + swell) * 60 + 0.5)[..., None], 3, 2)
+
+    img = image_from("riak", surface(0), True)
+
+    def step(f):
+        px = np.ones((n, n, 4), np.float32)
+        px[..., :3] = surface(f)
+        img.pixels.foreach_set(px.ravel())
+        img.update()
+    ANIM.append(step)
     tex, bp = nt.nodes.new("ShaderNodeTexImage"), nt.nodes.new("ShaderNodeBump")
     tex.image, tex.extension, tex.interpolation = img, "EXTEND", "Cubic"
     bp.inputs["Strength"].default_value = 1.0
@@ -322,7 +337,7 @@ def silk_material(name, edge, body, strength, density=0.10, power=2.6):
     return m
 
 
-def silk(name, pts, width, material, seed=0, folds=3.0, depth=0.05, nu=420, nv=110):
+def silk(name, pts, width, material, seed=0, folds=3.0, depth=0.05, nu=420, nv=110, flow=0.055):
     """Lembar kain mengikuti titik kendali (Catmull-Rom), berlipat ke arah kedalaman, memudar di semua tepinya."""
     P = np.array(pts, np.float32)
     P = np.vstack([2 * P[0] - P[1], P, 2 * P[-1] - P[-2]])
@@ -340,11 +355,16 @@ def silk(name, pts, width, material, seed=0, folds=3.0, depth=0.05, nu=420, nv=1
     U, V = np.meshgrid(u, v, indexing="ij")
     w = np.interp(u, np.linspace(0, 1, len(width)), width)[:, None]
     ph = seed * 1.7
-    f = (np.sin(V * folds * 2.1 + U * 5.0 + ph) + 0.55 * np.sin(V * folds * 4.3 - U * 7.5 + ph * 2.3) + 0.25 * np.sin(V * folds * 8.1 + U * 11 + ph))
-    lat = V * w + 0.10 * w * np.sin(V * folds * 3.0 + U * 6 + ph)
-    pos = C[:, None] + S[:, None] * lat[..., None]
-    pos[..., 1] += f * depth * (0.4 + w / max(width))
-    verts = pos.reshape(-1, 3)
+
+    def shape(q):  # lipatan mengalir sepanjang kain, lembarnya ikut berayun
+        a = q * flow
+        f = (np.sin(V * folds * 2.1 + U * 5.0 + ph - a) + 0.55 * np.sin(V * folds * 4.3 - U * 7.5 + ph * 2.3 + a * 0.7) + 0.25 * np.sin(V * folds * 8.1 + U * 11 + ph - a * 1.4))
+        lat = V * w + 0.10 * w * np.sin(V * folds * 3.0 + U * 6 + ph - a) + 0.16 * w * np.sin(U * 4.2 + ph - a * 0.8) - 0.16 * w * np.sin(U * 4.2 + ph)
+        pos = C[:, None] + S[:, None] * lat[..., None]
+        pos[..., 1] += f * depth * (0.4 + w / max(width))
+        return pos.reshape(-1, 3).astype(np.float32)
+
+    verts = shape(0)
     faces = [(i * nv + j, i * nv + j + 1, (i + 1) * nv + j + 1, (i + 1) * nv + j) for i in range(nu - 1) for j in range(nv - 1)]
     o = mesh_obj(name, verts.tolist(), faces, material)
     smooth = lambda x: np.clip(x, 0, 1) ** 2 * (3 - 2 * np.clip(x, 0, 1))
@@ -354,6 +374,11 @@ def silk(name, pts, width, material, seed=0, folds=3.0, depth=0.05, nu=420, nv=1
     buf[:, :3] = a.reshape(-1, 1)
     col.data.foreach_set("color", buf.ravel())
     o.visible_shadow = False
+
+    def step(q):
+        o.data.vertices.foreach_set("co", shape(q).ravel())
+        o.data.update()
+    ANIM.append(step)
     return o
 
 
@@ -368,6 +393,8 @@ def dust(color, strength, n, seed, spread=(0.32, 0.12, 0.22), center=(0.12, 0.42
         if o.location.z < 0.01:
             o.location.z = 0.01 + rnd.random() * 0.2
         o.data.materials.append(m)
+        base, sway, up = o.location.copy(), rnd.uniform(0, 6.28), rnd.uniform(0.0004, 0.0016)
+        ANIM.append(lambda q, o=o, b=base, a=sway, v=up: setattr(o, "location", b + Vector((0.006 * (math.sin(a + q * 0.06) - math.sin(a)), 0, v * q))))
 
 
 def anodise():
@@ -562,7 +589,12 @@ def mahasiswa(place):
         cylinder("pena", r, h, c, m, bevel=0.0012, rot=q.to_euler())
     sheets = [lined_paper("m_kertas", "#fff6e2", "#a8977c"), lined_paper("m_kertas_b", "#fdeccb", "#a08a5a")]
     for i, (l, r) in enumerate([((0.10, 0.42, 0.44), (1.2, 0.35, 0.4)), ((0.34, 0.50, 0.40), (1.35, -0.35, -0.3)), ((0.50, 0.38, 0.30), (1.1, 0.6, 0.6)), ((-0.12, 0.50, 0.36), (1.3, 0.2, 0.5))]):
-        paper("m_lembar", l, r, sheets[i % 2], w=0.105, h=0.148, curl=0.017, phase=i * 1.3)
+        o = paper("m_lembar", l, r, sheets[i % 2], w=0.105, h=0.148, curl=0.017, phase=i * 1.3)
+
+        def step(q, o=o, i=i, r=Vector(r)):
+            o.location.z = o.get("z_dasar", o.location.z) + 0.0007 * q
+            o.rotation_euler = (r.x + 0.10 * math.sin(q * 0.05 + i), r.y + 0.12 * math.sin(q * 0.045 + i * 2), r.z + 0.006 * q * (1 if i % 2 else -1))
+        ANIM.append(step)
     dust("#ffcf8a", 4, 90, 6)
     rim("#ffb050", "#fff0d8", 26, 8, 6, 9)
     spot("lampu", (0.62, 0.55, 0.95), (0.05, 0.0, 0.0), 42, "#ffbe6a", 62, 0.8, 0.05)
@@ -604,7 +636,7 @@ def kantor(place):
     h.location = cup
     cylinder("tatakan", 0.066, 0.005, (cup.x, cup.y, 0.0028), ceramic, bevel=0.002)
     steam = silk_material("uap", "#dfeaff", "#8fb0ff", 0.5, 0.02, 2.2)
-    silk("uap", [cup + Vector(q) for q in ((0, 0, 0.07), (0.012, 0.01, 0.12), (-0.012, 0.01, 0.18), (0.010, 0.01, 0.25))], (0.010, 0.018, 0.020, 0.014), steam, 2, 1.6, 0.008, 160, 40)
+    silk("uap", [cup + Vector(q) for q in ((0, 0, 0.07), (0.012, 0.01, 0.12), (-0.012, 0.01, 0.18), (0.010, 0.01, 0.25))], (0.010, 0.018, 0.020, 0.014), steam, 2, 1.6, 0.008, 160, 40, 0.11)
     a = math.radians(12)
     box("catatan", (0.13, 0.19, 0.012), (-0.10, -0.235, 0.006), B.mat("kulit", "#0f1422", rough=0.45), (0, 0, a), 0.003)
     cylinder("pena", 0.0042, 0.135, (-0.095, -0.232, 0.0163), B.MATS["steel"], bevel=0.0012, rot=(math.radians(90), 0, math.radians(38)))
@@ -620,6 +652,7 @@ EXPOSURE = {"gamer": 0.2, "kreator": 0.2, "mahasiswa": 0.2, "kantor": 0.2}
 def build(persona):
     B.reset()
     B.MATS.clear()
+    ANIM.clear()
     M = B.build_materials()
     laptop, lid, cover, internals = B.build_laptop(M)
     cam = bpy.data.objects.new("camera", bpy.data.cameras.new("camera"))
@@ -652,29 +685,135 @@ def clear_text_area(cam, device):
             if "z_awal" not in o:
                 o["z_awal"] = o.location.z
             o.location.z = o["z_awal"] - (0.15 if device == "mobile" else 0)
+            o["z_dasar"] = o.location.z
         elif o.name.startswith("k_bola"):
             v = world_to_camera_view(sc, cam, o.location)
             o.hide_render = device == "mobile" and 1 - v.y < 0.40
 
 
-def main():
-    OUT.mkdir(parents=True, exist_ok=True)
-    for persona in PERSONAS:
-        cam = build(persona)
-        sc = bpy.context.scene
-        for device in B.DEVICES:
-            pos, target, fov = CAMERA[device]
-            B.set_camera(cam, pos, target, fov)
-            cam.data.dof.use_dof = True
-            cam.data.dof.focus_distance = (B.three_to_blender(pos) - Vector((0, 0, 0.15))).length
-            cam.data.dof.aperture_fstop = {"kantor": 1.6}.get(persona, 3.2)
-            sc.render.resolution_x, sc.render.resolution_y = RES[device]
-            sc.render.resolution_percentage = B.SCALE
-            sc.render.filepath = str(OUT / f"{persona}-{device}.png")
+def aim(cam, device, persona):
+    pos, target, fov = CAMERA[device]
+    B.set_camera(cam, pos, target, fov)
+    cam.data.dof.use_dof = True
+    cam.data.dof.focus_distance = (B.three_to_blender(pos) - Vector((0, 0, 0.15))).length
+    cam.data.dof.aperture_fstop = {"kantor": 1.6}.get(persona, 3.2)
+
+
+def portal(path):
+    """Layar laptop bisa berubah menjadi dunia berikutnya: gambar linear yang sama persis dengan bingkai pertamanya."""
+    nt = B.MATS["screen"].node_tree
+    out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
+    old = out.inputs["Surface"].links[0].from_socket
+    tex, em, mix = nt.nodes.new("ShaderNodeTexImage"), nt.nodes.new("ShaderNodeEmission"), nt.nodes.new("ShaderNodeMixShader")
+    tex.image = bpy.data.images.load(str(path))
+    tex.extension = "EXTEND"
+    mix.inputs[0].default_value = 0
+    nt.links.new(tex.outputs[0], em.inputs["Color"])
+    nt.links.new(old, mix.inputs[1])
+    nt.links.new(em.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs["Surface"])
+    return mix.inputs[0]
+
+
+def smooth(x):
+    x = min(1, max(0, x))
+    return x * x * x * (x * (6 * x - 15) + 10)
+
+
+def fly(cam, device, f):
+    """HOLD: kamera mendekat pelan. EXIT: berbelok ke depan layar lalu masuk sampai layar tepat memenuhi bingkai."""
+    fov = CAMERA[device][2]
+    a, b = B.three_to_blender(CAMERA[device][0]), B.three_to_blender(CAMERA[device][1])
+    # laju halus tanpa henti: hanyut pelan terus berjalan, terbang ditambahkan di atasnya
+    pos = a + (b - a) * 0.045 * (f / HOLD) + Vector((-0.018 * f / HOLD, 0, 0))
+    q0 = (b - pos).to_track_quat("-Z", "Y")
+    e = smooth((f - HOLD) / EXIT)
+    if e > 0:
+        scr = bpy.data.objects["screen"]
+        co = [scr.matrix_world @ v.co for v in scr.data.vertices]  # 0,1 = atas kiri-kanan; 3,2 = bawah
+        c = sum(co, Vector()) / 4
+        up, right = (co[0] - co[3]).normalized(), (co[1] - co[0]).normalized()
+        n = right.cross(up).normalized()
+        dist = (co[0] - co[3]).length / 2 / math.tan(math.radians(fov) / 2)
+        end = c + n * dist
+        q1 = Matrix((right, up, n)).transposed().to_quaternion()
+        q = q0.slerp(q1, smooth((f - HOLD) / EXIT * 1.15))
+        # jarak ke layar disusutkan secara geometris supaya laju membesarnya rata
+        d0, d1 = (pos - c).length, dist
+        v = (pos - c).normalized().lerp(n, smooth((f - HOLD) / EXIT * 1.15)).normalized()
+        cam.location = c + v * (d0 * (d1 / d0) ** e) if e < 1 else end
+        # layar bergeser dari sisi bingkai ke tengah: koreksi arah mengikuti sisa sudut awal
+        cam.rotation_mode = "QUATERNION"
+        cam.rotation_quaternion = q
+        cam.data.dof.focus_distance = (cam.location - c).length
+    else:
+        cam.location = pos
+        cam.rotation_mode = "QUATERNION"
+        cam.rotation_quaternion = q0
+        cam.data.dof.focus_distance = (pos - Vector((0, 0, 0.15))).length
+
+
+def render_to(path, size, exr=False):
+    sc = bpy.context.scene
+    sc.render.resolution_x, sc.render.resolution_y = size
+    sc.render.resolution_percentage = 100 if exr else B.SCALE
+    st = sc.render.image_settings
+    st.file_format = "OPEN_EXR" if exr else "PNG"
+    if exr:
+        st.color_depth = "16"
+    sc.render.filepath = str(path)
+    bpy.context.view_layer.update()
+    bpy.ops.render.render(write_still=True)
+    print("PERSONA", Path(path).stem, flush=True)
+
+
+def anim():
+    """Sekuens: out/persona/seq/<perangkat>/0000.png. --frames a-b,c membatasi nomor bingkai (untuk uji)."""
+    want = B.arg("--frames", "")
+    picks = None
+    if want:
+        picks = set()
+        for part in want.split(","):
+            lo, _, hi = part.partition("-")
+            picks.update(range(int(lo), int(hi or lo) + 1))
+    span = HOLD + EXIT
+    for device in B.DEVICES:
+        dst = OUT / "seq" / device
+        dst.mkdir(parents=True, exist_ok=True)
+        for k in range(len(ORDER) - 1, -1, -1):  # dari belakang: gerbang dunia berikutnya harus sudah ada
+            persona, last = ORDER[k], k == len(ORDER) - 1
+            frames = [i for i in range(HOLD + 1 if last else span) if picks is None or k * span + i in picks]
+            gate = OUT / "seq" / f"gerbang-{persona}-{device}.exr"
+            need_gate = k > 0 and ("--gates" in sys.argv or not gate.exists())
+            if not frames and not need_gate:
+                continue
+            cam = build(persona)
+            aim(cam, device, persona)
             clear_text_area(cam, device)
             bpy.context.view_layer.update()
-            bpy.ops.render.render(write_still=True)
-            print("PERSONA", persona, device, flush=True)
+            if need_gate:  # bingkai pertama dunia ini selebar layar laptop (16:10), tinggi pandang sama
+                h = round(RES[device][1] * B.SCALE / 100)
+                render_to(gate, (round(h * 0.301 / 0.188), h), exr=True)
+            mix = None if last else portal(OUT / "seq" / f"gerbang-{ORDER[k + 1]}-{device}.exr")
+            for f in frames:
+                for step in ANIM:
+                    step(f)
+                if mix:
+                    mix.default_value = smooth((f - HOLD + 3) / (EXIT * 0.5))
+                fly(cam, device, f)
+                render_to(dst / f"{k * span + f:04d}.png", RES[device])
+
+
+def main():
+    OUT.mkdir(parents=True, exist_ok=True)
+    if "--anim" in sys.argv:
+        return anim()
+    for persona in PERSONAS:
+        cam = build(persona)
+        for device in B.DEVICES:
+            aim(cam, device, persona)
+            clear_text_area(cam, device)
+            render_to(OUT / f"{persona}-{device}.png", RES[device])
 
 
 main()

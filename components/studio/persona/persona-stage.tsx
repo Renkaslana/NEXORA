@@ -1,16 +1,18 @@
 "use client"
 
 import Link from "next/link"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useRef, useState } from "react"
 import type { LandingProfile, LandingProfileId } from "@/lib/api"
+import { PersonaPlayer, SPAN, worldFrame, type PlayerState } from "./persona-player"
 import "./persona-stage.css"
 
 /**
  * Contoh "Satu laptop, banyak dunia": laptop dan kamera sama di tiap persona, dunianya yang berganti.
  *
  * Satu sumber urutan: posisi scroll. Klik nama, tombol panah, dan geser di HP semuanya menggulir ke adegannya.
- * Transisi "masuk ke layar": gambar yang ditinggalkan membesar ke arah layar laptop lalu memudar, dan dunia
- * berikutnya sudah siap di bawahnya, jadi layar tidak pernah kosong. Teks memakai waktu sendiri, tidak ditarik scroll.
+ * Gerak: sekuens render Blender (persona-player). Layar laptop berubah menjadi dunia berikutnya, kamera terbang masuk,
+ * dan bingkai terakhirnya sama dengan bingkai pertama dunia itu. Teks memakai waktu sendiri, tidak ditarik scroll.
+ * prefers-reduced-motion atau sekuens belum siap: gambar diam per dunia yang berganti dengan pudar.
  */
 const WORLDS: { id: LandingProfileId; line: string; dot: string }[] = [
   { id: "gamer", line: "Game berat, frame rate tinggi.", dot: "#ff3d12" },
@@ -19,40 +21,27 @@ const WORLDS: { id: LandingProfileId; line: string; dot: string }[] = [
   { id: "kantor", line: "Laporan seharian, rapat tanpa jeda.", dot: "#4f7cff" },
 ]
 
+/** Tinggi scroll per dunia: diam lalu terbang. */
+const SPAN_SVH = SPAN * 4
+
 const src = (id: string, device: "desktop" | "mobile") => `/studio/persona/${id}-${device}.webp`
 
 export function PersonaStage({ profiles }: { profiles: LandingProfile[] }) {
   const root = useRef<HTMLDivElement>(null)
   const touch = useRef<{ x: number; y: number } | null>(null)
-  const [active, setActive] = useState(0)
-
-  useEffect(() => {
-    const onScroll = () => {
-      const el = root.current
-      if (!el) return
-      const p = -el.getBoundingClientRect().top / (el.offsetHeight - window.innerHeight)
-      setActive(Math.round(Math.min(1, Math.max(0, p)) * (WORLDS.length - 1)))
-    }
-    onScroll()
-    window.addEventListener("scroll", onScroll, { passive: true })
-    window.addEventListener("resize", onScroll)
-    return () => {
-      window.removeEventListener("scroll", onScroll)
-      window.removeEventListener("resize", onScroll)
-    }
-  }, [])
+  const [state, setState] = useState<PlayerState>({ world: 0, text: 0 })
+  const { world: active, text } = state
 
   const goTo = useCallback((i: number) => {
     const el = root.current
     if (!el || i < 0 || i >= WORLDS.length) return
     const top = el.getBoundingClientRect().top + window.scrollY
-    const range = el.offsetHeight - window.innerHeight
-    // Langsung ke posisinya: transisi antar-dunia sudah berjalan sendiri, jadi tidak perlu melewati dunia lain.
-    window.scrollTo({ top: top + (range * i) / (WORLDS.length - 1), behavior: "instant" })
+    // Posisi scroll pindah seketika; pemutar yang mengejarnya dengan laju sendiri, jadi terbangnya selalu terlihat.
+    window.scrollTo({ top: top + (el.offsetHeight - window.innerHeight) * worldFrame(i), behavior: "instant" })
   }, [])
 
   return (
-    <div ref={root} style={{ height: `${WORLDS.length * 100}svh` }}>
+    <div ref={root} style={{ height: `${100 + (WORLDS.length - 1) * SPAN_SVH}svh` }}>
       <div
         className="ps-stage"
         onTouchStart={(e) => {
@@ -80,6 +69,8 @@ export function PersonaStage({ profiles }: { profiles: LandingProfile[] }) {
           </picture>
         ))}
 
+        <PersonaPlayer root={root} worlds={WORLDS.length} onState={setState} />
+
         {WORLDS.map((w, i) => {
           const profile = profiles.find((p) => p.id === w.id)
           if (!profile) return null
@@ -93,9 +84,9 @@ export function PersonaStage({ profiles }: { profiles: LandingProfile[] }) {
             <section
               key={w.id}
               aria-label={`Laptop untuk ${profile.label}`}
-              inert={i !== active}
+              inert={i !== text}
               className="ps-copy"
-              data-active={i === active}
+              data-active={i === text}
             >
               <h2 className="ps-title">
                 <span className="ps-mask">

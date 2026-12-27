@@ -100,9 +100,11 @@ Urutan section: hero → "Satu budget. Banyak kemungkinan." → Cara Kerja → p
   render; tombol dan kartu tetap tanpa glow. (2) Versi kedua di hari yang sama
   (Fahren: "lebih realistis elegan", seperti referensi): panggung gelap bersama, satu warna cahaya dari belakang
   laptop, kabut, kain cahaya tembus, lantai air beriak atau meja kayu/batu; judul Instrument Serif, Geist untuk UI,
-  tombol putih polos. (3) Transisi "masuk ke layar": gambar lama membesar ke layar laptop lalu memudar di atas dunia
-  berikutnya; teks memakai waktu sendiri. (4) Angka kebutuhan ditandai "nilai contoh". Urutan buat ulang:
-  `make_persona_screens.py`, `persona_scenes.py` (Blender), `grade_persona.py`, semuanya di `scripts/blender/`.
+  tombol putih polos. (3) Draf gerak (`persona_scenes.py --anim`, 193 bingkai per
+  perangkat): layar laptop berubah menjadi dunia berikutnya, kamera terbang masuk, dan bingkai terakhirnya sama dengan
+  bingkai pertama dunia itu. `persona-player.tsx` mengikuti scroll dengan laju sendiri; scroll yang berhenti di tengah
+  terbang diselesaikan ke arah geraknya; `HOLD`/`EXIT` di kedua berkas harus sama. Reduced motion: gambar diam. (4) Angka kebutuhan ditandai "nilai contoh". Urutan buat ulang:
+  `make_persona_screens.py`, `persona_scenes.py` (Blender), `grade_persona.py` (`--seq` untuk sekuens), semuanya di `scripts/blender/`.
   CSS Modules tidak jalan di repo ini karena aturan `*.css` Tailwind di `next.config.ts`; pakai CSS biasa berawalan.
 - **Polish visual landing, 17 Des 2026** (keputusan Fahren, mendekati gambar referensi): (1) aksen oranye di objek
   3D berupa garis/cincin oranye **solid tanpa pendar** (tanpa bloom/halo; aturan no-glow tetap); (2) ruang menjadi
