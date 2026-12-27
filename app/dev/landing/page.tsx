@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { instrumentSerif, labFonts } from "@/app/fonts"
+import { archivo } from "@/app/fonts"
 import { LandingStage } from "@/components/studio/landing/landing-stage"
 import { getLandingProfiles } from "@/lib/api"
 
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function LandingDraftPage() {
   return (
-    <main className={`${labFonts} ${instrumentSerif.variable} font-lab bg-[#050506]`}>
+    <main className={`${archivo.variable} lp-type bg-[#050506]`}>
       <LandingStage profiles={getLandingProfiles()} />
     </main>
   )

@@ -1,4 +1,30 @@
 /* CSS biasa berawalan ps-: aturan Tailwind di next.config.ts mematikan CSS Modules. */
+/* Tangga huruf landing: hanya tujuh ukuran. Judul memakai Archivo yang dilebarkan. */
+.lp-type {
+  --t-sm: 14px;
+  --t-base: 16px;
+  --t-lg: clamp(18px, 1.45vw, 22px);
+  --t-num: clamp(20px, 1.8vw, 28px);
+  --t-title: min(8.8vw, 5.4svh);
+  --t-hero: var(--t-title);
+  --t-name: min(15.5vw, 9.6svh);
+  font-family: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+}
+@media (min-width: 768px) and (min-aspect-ratio: 1/1) {
+  .lp-type {
+    --t-title: min(3.5vw, 7svh);
+    --t-hero: min(4.5vw, 8.6svh);
+    --t-name: min(7.7vw, 15svh);
+  }
+}
+.ps-title,
+.ls-title {
+  font-weight: 600;
+  font-stretch: 112%;
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+}
+
 .ps-stage {
   position: sticky;
   top: 0;
@@ -58,11 +84,7 @@
 }
 
 .ps-title {
-  font-family: var(--font-instrument), serif;
-  font-weight: 400;
-  font-size: min(21vw, 13svh);
-  line-height: 0.95;
-  letter-spacing: -0.025em;
+  font-size: var(--t-name);
 }
 .ps-mask {
   display: block;
@@ -99,14 +121,14 @@
 .ps-line {
   --d: 380ms;
   max-width: 30ch;
-  font-size: 18px;
+  font-size: var(--t-lg);
   line-height: 1.4;
   text-wrap: pretty;
 }
 .ps-note {
   --d: 430ms;
   margin-top: 18px;
-  font-size: 14px;
+  font-size: var(--t-sm);
 }
 .ps-specs {
   --d: 460ms;
@@ -119,13 +141,13 @@
   flex-direction: column-reverse;
 }
 .ps-specs dd {
-  font-size: 20px;
+  font-size: var(--t-num);
   font-weight: 500;
   letter-spacing: -0.02em;
   white-space: nowrap;
 }
 .ps-specs dt {
-  font-size: 14px;
+  font-size: var(--t-sm);
 }
 .ps-cta {
   --d: 540ms;
@@ -139,7 +161,7 @@
   border-radius: 999px;
   background: #fff;
   color: #0b0b0d;
-  font-size: 16px;
+  font-size: var(--t-base);
   font-weight: 500;
 }
 .ps-cta:active {
@@ -166,7 +188,7 @@
   gap: 6px;
   padding: 0 9px;
   border-radius: 999px;
-  font-size: 14px;
+  font-size: var(--t-sm);
   font-weight: 500;
   color: #c9cbce;
   transition:
@@ -222,13 +244,9 @@
   .ps-copy {
     inset: 20svh auto auto 5.5vw;
   }
-  .ps-title {
-    font-size: min(10.4vw, 21svh);
-  }
   .ps-line {
     max-width: 22ch;
     margin-top: 6px;
-    font-size: clamp(18px, 1.7vw, 26px);
   }
   .ps-specs {
     gap: 40px;
@@ -236,13 +254,6 @@
   }
   .ps-note {
     margin-top: 32px;
-    font-size: 15px;
-  }
-  .ps-specs dd {
-    font-size: clamp(22px, 1.8vw, 28px);
-  }
-  .ps-specs dt {
-    font-size: 15px;
   }
   .ps-cta {
     align-self: flex-start;
@@ -255,7 +266,7 @@
   }
   .ps-nav button {
     padding: 0 18px;
-    font-size: 15px;
+    font-size: var(--t-base);
   }
   .ps-nav button:hover:not([aria-current="true"]) {
     color: #fff;

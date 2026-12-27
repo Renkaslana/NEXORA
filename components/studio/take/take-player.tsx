@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, type RefObject } from "react"
+import { canvasScale, currentTier, filmBase, grab, onTierChange, reportGap, tiered } from "./film"
 
 /**
  * Pemutar draf "satu pengambilan gambar": kamera mengikuti scroll langsung, naik maupun turun, dengan pegas supaya
@@ -19,7 +20,9 @@ const MAX_SPEED = 75
 const NUDGE_PX = 40
 /** Teks tampil bila kamera sedekat ini dari bagiannya. */
 const TEXT = 12
-const KEEP = 24
+/** Bingkai yang didekode ke arah gerak dan ke belakangnya; satu bingkai tajam sekitar 7 MB. */
+const AHEAD = 14
+const BEHIND = 6
 
 export interface TakeState {
   /** Bagian yang teksnya tampil; -1 di perjalanan. */
@@ -38,12 +41,13 @@ export function TakePlayer({
   after: tail = 0,
   firstLoop = 0,
   settle = true,
+  whole = false,
   paused,
   held = false,
   onState,
 }: {
   root: RefObject<HTMLDivElement | null>
-  /** Folder berisi seq/ dan loop/. */
+  /** Folder berisi seq/ dan loop/; "{tier}" di dalamnya diganti tingkat kualitas (film.ts). */
   base: string
   stations: number
   /** Jarak scroll (svh) panggung diam sebelum bingkai pertama dan sesudah bingkai terakhir: saat bagian lain menutupinya. */
@@ -53,6 +57,8 @@ export function TakePlayer({
   firstLoop?: number
   /** false = halaman pemakainya yang menentukan tempat berhenti; pemutar hanya meluncur mengikuti scroll. */
   settle?: boolean
+  /** Layar tegak yang lebih lebar dari gambar HP (tablet): di bagian terakhir gambar tampil utuh, tidak terpotong. */
+  whole?: boolean
   paused: boolean
   /** Diam di bingkai pertama selama panggung sebelumnya belum sampai di ujungnya. */
   held?: boolean
@@ -97,13 +103,17 @@ export function TakePlayer({
     let phase = 0
     let mix = 0
 
-    const seq = (i: number) => `seq/${wide.matches ? "desktop" : "mobile"}/${String(i).padStart(4, "0")}`
-    const ring = (k: number, j: number) => `loop/${wide.matches ? "desktop" : "mobile"}/${String(k * LOOP + (j % LOOP)).padStart(4, "0")}`
+    let round = 0
+
+    /** Tingkat ringan: satu gambar tajam menggantikan putaran saat berhenti. */
+    const light = () => tiered(base) && currentTier() === "ringan"
+    const seq = (i: number, folder = filmBase(base)) => `${folder}/seq/${wide.matches ? "desktop" : "mobile"}/${String(i).padStart(4, "0")}`
+    const ring = (k: number, j: number) =>
+      light() ? seq(k * SPAN, filmBase(base, "tajam")) : `${filmBase(base)}/loop/${wide.matches ? "desktop" : "mobile"}/${String(k * LOOP + (j % LOOP)).padStart(4, "0")}`
 
     const load = async (id: string) => {
       if (files.has(id)) return
-      const res = await fetch(`${base}/${id}.webp`, { signal }).catch(() => null)
-      const file = res?.ok ? await res.blob().catch(() => null) : null
+      const file = await grab(`${id}.webp`, signal)
       if (file) files.set(id, file)
     }
     const decode = async (id: string) => {
@@ -118,14 +128,16 @@ export function TakePlayer({
     }
 
     /** Hanya gambar di sekitar posisi yang didekode; sisanya tetap terkompresi. */
-    const pump = (k: number, near: boolean) => {
+    const pump = (k: number, near: boolean, shown: boolean) => {
       const at = Math.round(pos)
       const want = new Set<string>()
-      for (let d = 0; d <= KEEP; d++) {
-        want.add(seq(Math.min(last, at + d)))
-        want.add(seq(Math.max(0, at - d)))
+      const way = target >= pos ? 1 : -1
+      // Panggung yang jauh dari layar cukup menyimpan satu bingkai.
+      for (let d = 0; d <= (shown ? AHEAD : 0); d++) {
+        want.add(seq(Math.min(last, Math.max(0, at + d * way))))
+        if (d <= BEHIND) want.add(seq(Math.min(last, Math.max(0, at - d * way))))
       }
-      for (let k0 = 0; k0 < stations; k0++) want.add(seq(k0 * SPAN))
+      if (shown) for (let k0 = 0; k0 < stations; k0++) want.add(seq(k0 * SPAN))
       if (near) for (let d = 0; d < 6; d++) want.add(ring(k, Math.floor(phase) + d))
       images.forEach((img, id) => {
         if (want.has(id)) return
@@ -139,9 +151,40 @@ export function TakePlayer({
     }
 
     const draw = (img: ImageBitmap, alpha: number) => {
-      const s = Math.max(el.width / img.width, el.height / img.height)
+      const cover = Math.max(el.width / img.width, el.height / img.height)
+      const s = cover + (el.height / img.height - cover) * fit()
       ctx.globalAlpha = alpha
       ctx.drawImage(img, (el.width - img.width * s) / 2, (el.height - img.height * s) / 2, img.width * s, img.height * s)
+    }
+
+    /** 0 = penuhi layar, 1 = setinggi layar. */
+    const fit = () => {
+      if (!whole || wide.matches) return 0
+      const x = pos / last
+      return x * x * (3 - 2 * x)
+    }
+
+    /** Sisi gambar yang tidak sampai ke tepi layar dilebur ke hitam panggung. */
+    const feather = (img: ImageBitmap) => {
+      const cover = Math.max(el.width / img.width, el.height / img.height)
+      const w = img.width * (cover + (el.height / img.height - cover) * fit())
+      const side = (el.width - w) / 2
+      if (side < 1) return
+      const soft = w * 0.16
+      ctx.globalAlpha = 1
+      for (const [a, b] of [
+        [side - 1, side + soft],
+        [el.width - side + 1, el.width - side - soft],
+      ]) {
+        const g = ctx.createLinearGradient(a, 0, b, 0)
+        g.addColorStop(0, "#050506")
+        g.addColorStop(1, "rgb(5 5 6 / 0)")
+        ctx.fillStyle = g
+        ctx.fillRect(Math.min(a, b), 0, Math.abs(b - a), el.height)
+      }
+      ctx.fillStyle = "#050506"
+      ctx.fillRect(0, 0, side, el.height)
+      ctx.fillRect(el.width - side, 0, side, el.height)
     }
 
     const paint = (k: number) => {
@@ -159,6 +202,7 @@ export function TakePlayer({
         draw(from, mix)
         if (to) draw(to, (phase - j) * mix)
       }
+      feather(a)
       el.dataset.ready = "true"
     }
 
@@ -174,6 +218,7 @@ export function TakePlayer({
     const tick = (now: number) => {
       raf = 0
       const dt = before ? Math.min(0.05, (now - before) / 1000) : 1 / 60
+      const gap = before ? now - before : 0
       before = now
       const to = heldRef.current ? 0 : target
       if (reduced) {
@@ -191,22 +236,23 @@ export function TakePlayer({
       if (settled) {
         pos = to
         speed = 0
-      }
+      } else if (gap && !reduced) reportGap(gap)
       const rest = settled && pos === k * SPAN
       const box = wrap.getBoundingClientRect()
       const live = rest && k >= firstLoop && !reduced && box.top <= 1 && box.bottom > 0
-      const ready = live && !pausedRef.current && images.has(ring(k, Math.floor(phase))) && images.has(ring(k, Math.floor(phase) + 1))
+      const single = light()
+      const ready = live && (single || !pausedRef.current) && images.has(ring(k, Math.floor(phase))) && images.has(ring(k, Math.floor(phase) + 1))
       if (live && ready) {
         mix = Math.min(1, mix + dt / 0.6)
-        if (images.has(ring(k, Math.floor(phase) + 2))) phase = (phase + dt * LOOP_FPS) % LOOP
+        if (!single && images.has(ring(k, Math.floor(phase) + 2))) phase = (phase + dt * LOOP_FPS) % LOOP
       } else if (!live) {
         mix = Math.max(0, mix - dt / 0.25)
         if (mix === 0) phase = 0
       }
-      pump(k, live || mix > 0)
+      pump(k, live || mix > 0, box.top < window.innerHeight * 2 && box.bottom > -window.innerHeight)
       paint(k)
       report(k, rest)
-      if (!settled || (live && !pausedRef.current) || (mix > 0 && !live)) request()
+      if (!settled || (live && (single ? ready && mix < 1 : !pausedRef.current)) || (mix > 0 && !live)) request()
       else before = 0
     }
     const request = () => {
@@ -261,7 +307,7 @@ export function TakePlayer({
     }
 
     const resize = () => {
-      const dpr = Math.min(2, window.devicePixelRatio || 1, 1700 / Math.max(el.clientWidth, el.clientHeight, 1))
+      const dpr = canvasScale(el)
       el.width = Math.round(el.clientWidth * dpr)
       el.height = Math.round(el.clientHeight * dpr)
       request()
@@ -269,13 +315,18 @@ export function TakePlayer({
 
     /** Bagian yang sedang dilihat dulu, lalu ke luar. */
     const loadAll = async () => {
-      const near = [...Array(last + 1).keys()].sort((a, b) => Math.abs(a - pos) - Math.abs(b - pos)).map(seq)
-      const rings = reduced ? [] : Array.from({ length: (stations - firstLoop) * LOOP }, (_, i) => ring(firstLoop + Math.floor(i / LOOP), i))
+      const mine = ++round
+      const near = [...Array(last + 1).keys()].sort((a, b) => Math.abs(a - pos) - Math.abs(b - pos)).map((i) => seq(i))
+      const rings = reduced
+        ? []
+        : light()
+          ? Array.from({ length: stations - firstLoop }, (_, i) => ring(firstLoop + i, 0))
+          : Array.from({ length: (stations - firstLoop) * LOOP }, (_, i) => ring(firstLoop + Math.floor(i / LOOP), i))
       const queue = [...Array(stations).keys()].map((k) => seq(k * SPAN)).concat(reduced ? [] : near, rings).values()
       await Promise.all(
         Array.from({ length: 8 }, async () => {
           for (const id of queue) {
-            if (signal.aborted) return
+            if (signal.aborted || mine !== round) return
             await load(id)
             request()
           }
@@ -304,6 +355,7 @@ export function TakePlayer({
         if (!e.isIntersecting) return
         near.disconnect()
         wide.addEventListener("change", () => void loadAll(), { signal })
+        if (tiered(base)) signal.addEventListener("abort", onTierChange(() => void loadAll()))
         void loadAll()
       },
       { rootMargin: "300% 0px" },
@@ -318,7 +370,7 @@ export function TakePlayer({
       cancelAnimationFrame(raf)
       images.forEach((img) => img.close())
     }
-  }, [root, base, stations, lead, tail, firstLoop, settle, last, onState])
+  }, [root, base, stations, lead, tail, firstLoop, settle, whole, last, onState])
 
   return <canvas ref={canvas} aria-hidden="true" className="ps-canvas" />
 }

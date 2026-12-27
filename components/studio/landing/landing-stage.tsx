@@ -21,14 +21,6 @@ const KANTOR = SECTIONS.length - 1
 const LAST = SPAN * KANTOR
 const FLIGHT_SVH = LAST * 2
 
-/** Mulai Mahasiswa memakai sekuens /dev/persona: di sana layar Kantor berisi kalendernya sendiri. */
-const PERSONA_FROM = 3
-const source = (kind: "seq" | "loop", device: string, i: number) => {
-  const per = kind === "seq" ? SPAN : 48
-  const persona = i >= PERSONA_FROM * per
-  return `/studio/${persona ? "persona" : "landing"}/${kind}/${device}/${String(persona ? i - per : i).padStart(4, "0")}.webp`
-}
-
 export function LandingStage({ profiles }: { profiles: LandingProfile[] }) {
   const flight = useRef<HTMLDivElement>(null)
   const teardown = useRef<HTMLDivElement>(null)
@@ -110,16 +102,16 @@ export function LandingStage({ profiles }: { profiles: LandingProfile[] }) {
                   // Selalu di bawah kanvas (z 8): di atasnya, gambar diam menutupi animasi.
                   style={{ zIndex: i < world ? 3 : i === world ? 2 : 1 }}
                 >
-                  <source media="(min-width: 768px) and (min-aspect-ratio: 1/1)" srcSet={`/studio/${i ? "persona" : "landing"}/${id}-desktop.webp`} />
+                  <source media="(min-width: 768px) and (min-aspect-ratio: 1/1)" srcSet={`/studio/film/diam/${id}-desktop.webp`} />
                   {/* Sudah WebP per perangkat; pengoptimal gambar hanya menambah kompresi kedua. */}
-                  <img src={`/studio/${i ? "persona" : "landing"}/${id}-mobile.webp`} alt="" fetchPriority={i === 0 ? "high" : "auto"} />
+                  <img src={`/studio/film/diam/${id}-mobile.webp`} alt="" fetchPriority={i === 0 ? "high" : "auto"} />
                 </picture>
               ) : null,
             )}
 
-            <PersonaPlayer root={flight} base="/studio/landing" source={source} worlds={SECTIONS.length} last={LAST} opening paused={paused} held={take.away} onState={setState} />
+            <PersonaPlayer root={flight} base="/studio/film/{tier}/terbang" worlds={SECTIONS.length} last={LAST} opening paused={paused} held={take.away} onState={setState} />
             <div className="ls-second" data-show={second}>
-              <TakePlayer root={teardown} base="/studio/take/atas" stations={2} after={100} paused={paused} held={!end} onState={setTake} />
+              <TakePlayer root={teardown} base="/studio/film/{tier}/atas" stations={2} after={100} whole paused={paused} held={!end} onState={setTake} />
             </div>
 
             <div aria-hidden className="ls-ignite" />

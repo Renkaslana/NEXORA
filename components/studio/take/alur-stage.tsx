@@ -157,7 +157,7 @@ function Atas({ profile, children }: { profile: LandingProfile; children: ReactN
       <div ref={root} style={{ height: `${200 + FRAMES_SVH}svh` }}>
         <div className="ps-stage ls-stage">
           <motion.div className="al-inner" style={{ scale }}>
-            <TakePlayer root={root} base="/studio/take/atas" stations={2} after={100} paused={paused} onState={setState} />
+            <TakePlayer root={root} base="/studio/film/{tier}/atas" stations={2} after={100} whole paused={paused} onState={setState} />
             <PersonaCopy world={KANTOR} profile={profile} active={state.text === 0} />
             <Bedah active={state.text === 1} rest={state.rest} needs={profile.needs} />
             <PauseButton paused={paused} onToggle={() => setPaused((v) => !v)} />
@@ -182,7 +182,7 @@ export function Bawah() {
   return (
     <div ref={root} className="al-below" style={{ height: `${200 + GATE_SVH + FRAMES_SVH}svh` }}>
       <div className="ps-stage ls-stage">
-        <TakePlayer root={root} base="/studio/take/bawah" stations={2} before={100 + GATE_SVH} firstLoop={1} settle={false} paused={paused} onState={setState} />
+        <TakePlayer root={root} base="/studio/film/{tier}/bawah" stations={2} before={100 + GATE_SVH} firstLoop={1} settle={false} paused={paused} onState={setState} />
         <Cta active={state.text === 1} />
         <PauseButton paused={paused} onToggle={() => setPaused((v) => !v)} />
         <Gate root={root} gateSvh={GATE_SVH} />

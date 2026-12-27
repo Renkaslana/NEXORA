@@ -389,7 +389,7 @@ def main():
             P.DEVICE = device
             STEPS.clear()
             cam = P.build(name)
-            dst = OUT / (f"{name}-loop" if "--loop" in sys.argv else name) / device
+            dst = OUT / B.arg("--ke", "") / (f"{name}-loop" if "--loop" in sys.argv else name) / device
             dst.mkdir(parents=True, exist_ok=True)
             for g, o, n in jobs:
                 for step in STEPS:

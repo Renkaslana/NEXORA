@@ -843,6 +843,8 @@ def shutter(cam, device, f):
 
 
 def render_to(path, size):
+    if "--lanjut" in sys.argv and Path(path).exists():  # render panjang yang terputus dilanjutkan, bukan diulang
+        return
     sc = bpy.context.scene
     sc.render.resolution_x, sc.render.resolution_y = size
     sc.render.resolution_percentage = B.SCALE
@@ -901,7 +903,7 @@ def loop():
     global DEVICE
     for device in B.DEVICES:
         DEVICE = device
-        dst = OUT / "loop" / device
+        dst = OUT / B.arg("--ke", "loop") / device
         dst.mkdir(parents=True, exist_ok=True)
         for k, persona in enumerate(ORDER):
             if persona not in PERSONAS:

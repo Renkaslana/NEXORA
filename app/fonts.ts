@@ -1,4 +1,4 @@
-import { Geist, IBM_Plex_Mono, Instrument_Serif } from "next/font/google";
+import { Archivo, Geist, IBM_Plex_Mono, Instrument_Serif } from "next/font/google";
 
 /**
  * Font cerita (redesign sinematik, docs/redesign/CREATIVE_DIRECTION.md §5): serif untuk kata-kata manusia,
@@ -29,3 +29,13 @@ export const plexMono = IBM_Plex_Mono({
 });
 
 export const labFonts = `${geist.variable} ${plexMono.variable}`;
+
+/**
+ * Font landing (dipilih Fahren, 27 Des 2026): satu keluarga untuk judul dan teks. Sumbu lebar dipakai judul (112%)
+ * supaya terasa kokoh seperti tulisan di bodi perangkat. Pasang bersama kelas `lp-type` (persona-stage.css).
+ */
+export const archivo = Archivo({
+  variable: "--font-archivo",
+  subsets: ["latin"],
+  axes: ["wdth"],
+});
