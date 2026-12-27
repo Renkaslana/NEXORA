@@ -14,8 +14,10 @@
 }
 
 /* Isi laptop: garis penunjuk digambar satu per satu saat kamera berhenti. */
-.al-lines {
+.al-lines-desktop {
   display: none;
+}
+.al-lines {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -24,7 +26,7 @@
 .al-lines polyline {
   fill: none;
   stroke: #ff6a1a;
-  stroke-width: 2.5;
+  stroke-width: 3;
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
 }
@@ -40,10 +42,10 @@
 .al-value {
   font-size: 32px;
   font-weight: 500;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
 }
 .al-label {
-  font-size: 22px;
+  font-size: 31px;
 }
 .al-lines[data-show="true"] polyline {
   stroke-dashoffset: 0;
@@ -56,24 +58,9 @@
 .al-lines[data-show="true"] text {
   transition-delay: calc(var(--i) * 110ms + 420ms);
 }
-.al-parts {
-  position: absolute;
-  inset: auto 20px 28px;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px 20px;
-}
-.al-parts > div {
-  display: flex;
-  flex-direction: column-reverse;
-}
-.al-parts dd {
-  font-size: 20px;
-  font-weight: 500;
-  letter-spacing: -0.02em;
-}
-.al-parts dt {
-  font-size: 14px;
+/* HP: penjelasan pindah ke bawah tumpukan, jadi laptop dan labelnya punya ruang. */
+.al-bedah .ls-copy {
+  justify-content: space-between;
 }
 
 /* Bagian web: naik menutupi panggung atas, lalu terangkat dan membuka panggung bawah. */
@@ -198,27 +185,42 @@
   .al-bedah .ls-title {
     font-size: 6.4vw;
   }
-  .al-parts {
-    grid-template-columns: repeat(4, auto);
-    justify-content: space-between;
+  .al-bedah .ls-body {
+    display: none;
+  }
+  .al-lines-mobile .al-value {
+    font-size: 24px;
+  }
+  .al-lines-mobile .al-label {
+    font-size: 20px;
   }
 }
 @media (min-width: 768px) and (min-aspect-ratio: 1/1) {
-  .al-lines {
+  .al-lines-desktop {
     display: block;
   }
-  .al-parts {
+  .al-lines-mobile {
     display: none;
   }
+  .al-lines-desktop .al-value {
+    font-size: 29px;
+  }
+  .al-lines-desktop .al-label {
+    font-size: 22px;
+  }
+  .al-number {
+    font-weight: 400;
+  }
   .al-bedah .ls-copy {
-    max-width: 34vw;
+    inset-block-start: 12svh;
+    justify-content: flex-start;
+    max-width: 28vw;
   }
   .al-cta .ls-copy {
     max-width: 33vw;
   }
-  .al-bedah .ls-title,
-  .al-cta .ls-title {
-    font-size: min(5.4vw, 11svh);
+  .al-bedah .ls-title {
+    font-size: min(4.3vw, 9svh);
   }
   .al-cta .ls-title {
     font-size: min(4.7vw, 11svh);

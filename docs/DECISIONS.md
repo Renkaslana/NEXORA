@@ -122,7 +122,12 @@ Hero (usulan Fahren): laptop tertutup berlogo SPECO di alas
   bagian web terang yang naik menutupi panggung, gambar deretan laptop melebar saat digulir dan layarnya menyala sesuai
   bagian katalog yang masuk anggaran; (3) rekomendasi dan perbandingan digabung menjadi satu bagian web biasa (tafsiran,
   menunggu persetujuan Fahren); (4) **CTA 3D**: lapisan terpasang lagi di tumpuan SPECO, di depan gerbang dengan langit
-  senja. Gambar referensi Fahren hanya konsep; UI dan angkanya tidak ditiru. Ruang Kantor harus selesai dilebur sebelum
+  senja. Gambar referensi Fahren hanya konsep; UI dan angkanya tidak ditiru. Revisi
+  27 Des (Fahren: "jangan miring", seperti bedah di landing lama, dan isi laptop lebih rinci): laptop berputar sampai
+  tepat menghadap depan, lapisan dalam condong ke penonton, dan komponennya dimodelkan ulang di
+  `scripts/blender/laptop_parts.py` (hanya dipakai `/dev/alur`; landing lama tetap memakai versi sederhana). Letak
+  garis penunjuk ada di `teardown-points.ts` dan harus diperbarui bila kamera berubah. Tablet tegak masih memotong
+  bagian bawah tumpukan; perlu render ukuran ketiga di tahap akhir. Ruang Kantor harus selesai dilebur sebelum
   laptop terurai (`FADE` di `grade_take.py`), kalau tidak tampak dua laptop bertumpuk. Versi sebelumnya (satu kamera
   tanpa potongan sampai pertanyaan pertama) ada di commit `54e4432`. Berkas: `landing_take.py`, `grade_take.py`,
   `components/studio/take/`. Gambar drafnya (`public/studio/take/`) resolusi rendah dan tidak masuk git.

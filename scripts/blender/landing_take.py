@@ -6,7 +6,7 @@ Di antara keduanya ada bagian web biasa (anggaran, pilihan) yang memakai gambar 
       --python scripts/blender/landing_take.py -- [--bagian kantor,bedah,cta,gambar] [--devices desktop,mobile] \\
       [--frames 0-72] [--loop] [--samples 16] [--scale 35]
 
-kantor = ruang Kantor dengan kamera dan laptop yang sama (bingkai 0-47), dilebur ke bedah oleh grade_take.py.
+kantor = ruang Kantor dengan kamera dan laptop yang sama (bingkai 0-24), dilebur ke bedah oleh grade_take.py.
 Hasil: scripts/blender/out/landing/take/<bagian>/<perangkat>/, putaran di <bagian>-loop/, gambar diam di gambar/,
 dan titik komponen untuk garis penunjuk di titik.json.
 """
@@ -24,15 +24,16 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_speco_laptop as B  # noqa: E402
 import landing_scenes as L  # noqa: E402
+import laptop_parts as K  # noqa: E402
 import persona_scenes as P  # noqa: E402
 
 OUT = L.OUT / "take"
-SPAN, LOOP, KANTOR_END = 72, 24, 48
+SPAN, LOOP, KANTOR_END = 72, 24, 25
 STEPS = []  # fungsi(g, o)
 # (posisi, target, f-stop) three di bingkai 0 dan SPAN
 BEDAH = {
-    "desktop": ((*P.CAMERA["desktop"][:2], 1.6), ((0.40, 0.64, 1.44), (-0.075, 0.245, 0), 8)),
-    "mobile": ((*P.CAMERA["mobile"][:2], 1.6), ((0.55, 0.98, 2.25), (0.065, 0.335, 0), 8)),
+    "desktop": ((*P.CAMERA["desktop"][:2], 1.6), ((-0.055, 0.92, 1.75), (-0.055, 0.352, 0), 11)),
+    "mobile": ((*P.CAMERA["mobile"][:2], 1.6), ((0.0, 1.103, 2.03), (0.0, 0.443, 0), 11)),
 }
 CTA = {
     "desktop": (((0.12, 0.64, 1.75), (-0.13, 0.27, 0), 5.6), ((-0.24, 0.28, 1.50), (-0.215, 0.225, 0), 5.6)),
@@ -58,7 +59,8 @@ def key(g, *pts):
 
 def fly(cam, views, g):
     (p0, q0, s0), (p1, q1, s1) = views[P.DEVICE]
-    e = ease(g / SPAN)
+    # Bedah: kamera mundur lebih dulu supaya layar laptop yang naik tidak pernah keluar bingkai.
+    e = ease(min(1, g / 58)) if views is BEDAH else ease(g / SPAN)
     pos, tgt = ([a + (b - a) * e for a, b in zip(u, v)] for u, v in ((p0, p1), (q0, q1)))
     B.set_camera(cam, pos, tgt, P.CAMERA[P.DEVICE][2])
     cam.data.dof.use_dof = True
@@ -135,67 +137,71 @@ def ripples(shown):
     STEPS.append(step)
 
 
-def layers():
-    """Pengurai empat lapisan (konsep bedah landing lama, LAYERS_V3): fungsi(e), e = 0 utuh, 1 terurai penuh."""
+# (objek, naik, maju, condong ke penonton) saat terurai penuh. Condong supaya isi tiap lapisan terlihat dari depan.
+STACK = [
+    (B.LAYERS_V3[0][0], 0.405, 0.0, 0, False),
+    (["cooling", "fan_L_blades", "fan_R_blades"], 0.300, 0.075, 40, True),
+    (["mainboard", "cpu_die", "gpu_die", "ram_0", "ram_1", "ssd", "wifi"], 0.196, 0.055, 40, True),
+    (["battery", "speaker_L", "speaker_R"], 0.092, 0.012, 22, False),
+    (["bottom_cover", "rangka"], 0.050, 0.0, 22, False),
+]
+LOOSE = {"ram_0": 0.016, "ram_1": 0.016, "ssd": 0.016, "wifi": 0.016}  # modul lepas dari slotnya
+
+
+def layers(size=1.0):
+    """Pengurai lapisan: fungsi(e, o), e = 0 utuh, 1 terurai penuh; o = fase putaran kipas. size = tinggi tumpukan."""
     laptop, internals = bpy.data.objects["laptop"], bpy.data.objects["internals"]
     keep = laptop.matrix_basis.copy()
     laptop.matrix_basis = Matrix()
-    bpy.context.view_layer.update()
-    plan = [([bpy.data.objects[n] for n in names], lift, flip) for names, lift, flip in B.LAYERS_V3]
-    base = {o: o.matrix_basis.copy() for objs, _, _ in plan for o in objs}
-    mid = [B.layer_center([o.name for o in objs]) for objs, _, _ in plan]
+    K.build()
+    plan = [([bpy.data.objects[n] for n in names], *rest) for names, *rest in STACK]
+    base = {o: o.matrix_basis.copy() for objs, *_ in plan for o in objs}
+    mid = [B.layer_center([o.name for o in objs]) for objs, *_ in plan]
+    mid[3] = mid[4]  # baterai condong pada poros yang sama dengan tutup bawah, jadi tetap sejajar
     laptop.matrix_basis = keep
 
-    def set_to(e):
-        span = 1 - 0.12 * 3
-        for i, ((objs, lift, flip), up_by) in enumerate(zip(plan, (0.255, 0.158, 0.088, 0.030))):
-            t = P.smooth((e - i * 0.12) / span)
-            up = Matrix.Translation(B.three_to_blender((0, up_by, lift[2])) * t)
-            turn = Matrix.Translation(mid[i]) @ Matrix.Rotation(math.pi, 4, "Y") @ Matrix.Translation(-mid[i]) if flip else Matrix()
-            for o in objs:
-                o.matrix_basis = up @ turn @ base[o]
-        for o in [internals, *internals.children_recursive]:
-            o.hide_render = e < 0.02
+    def set_to(e, o=0.0):
+        span = 1 - 0.06 * (len(plan) - 1)
+        for i, (objs, up, front, tilt, flip) in enumerate(plan):
+            t = P.smooth((e - i * 0.06) / span)
+            m = Matrix.Translation(mid[i] + B.three_to_blender((0, up * size, front)) * t) @ Matrix.Rotation(math.radians(tilt) * t, 4, "X")
+            if flip:
+                m = m @ Matrix.Rotation(math.pi, 4, "Y")
+            m = m @ Matrix.Translation(-mid[i])
+            for q in objs:
+                b = base[q]
+                if "blades" in q.name:  # dua jarak bilah tiap putaran, jadi gambar terakhir menyambung ke yang pertama
+                    b = b @ Matrix.Rotation(-2 * o / K.BLADES, 4, "Z")
+                q.matrix_basis = m @ Matrix.Translation((0, 0, -LOOSE.get(q.name, 0) * P.smooth((t - 0.45) / 0.55))) @ b
+        for q in [internals, *internals.children_recursive]:
+            q.hide_render = e < 0.02
     return set_to
 
 
-def inside():
-    """Isi laptop untuk panggung gelap: papan hijau tua, baterai arang, tembaga lebih jenuh."""
-    P.tune("pcb", "#12241d", 0.42)
-    P.tune("battery", "#1b1c1f", 0.42)
-    P.tune("copper", "#c8703a", 0.26, 1.0)
-
-
-def warm_parts(keys):
-    """Prosesor menyala oranye saat terurai: titik perhatian yang sama dengan warna aksen SPECO."""
-    m = B.MATS["silicon"].copy()
-    for n in ("cpu_die", "gpu_die"):
-        bpy.data.objects[n].data.materials[0] = m
-    b = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-    b.inputs["Emission Color"].default_value = B.srgb("#ff6a1a")
-    STEPS.append(lambda g, o: setattr(b.inputs["Emission Strength"], "default_value", 2.4 * key(g, *keys) * (1 + 0.25 * math.sin(o))))
+def turn(laptop, g, o=0.0):
+    """Laptop terangkat dan berputar sampai tepat menghadap penonton. Dipakai juga oleh ruang Kantor sampai dilebur."""
+    laptop.location = (0, 0, 0.0022 + 0.035 * P.smooth((g - 8) / 50) + 0.004 * math.sin(o))
+    laptop.rotation_euler = (0, 0, math.radians(P.YAW * (1 - ease(g / SPAN))))
 
 
 def bedah(place):
     place(z=0.0022, explode=0, screen="screen-kantor.png", glow=1.25)
-    inside()
     ripples(lambda g: key(g, (20, 1.0), (SPAN, 1.6)))
     laptop, set_to = bpy.data.objects["laptop"], layers()
-    warm_parts([(34, 0), (64, 1)])
 
     def step(g, o):
-        set_to(key(g, (22, 0), (SPAN - 2, 1)) if g < SPAN - 2 else 1)
-        laptop.location = (0, 0, 0.0022 + 0.035 * P.smooth((g - 8) / 50) + 0.004 * math.sin(o))
-        laptop.rotation_euler = (0, 0, math.radians(P.YAW - 8 * ease(g / SPAN)))
+        set_to(min(1, max(0, (g - 22) / (SPAN - 24))), o)
+        turn(laptop, g, o)
     STEPS.append(step)
     group(0, [(24, 1), (60, 0)], lambda: P.rim("#4a80ff", "#e6eeff", 30, 9))
 
     def studio():
-        P.backdrop("#ffb27a", "#d2470c", "#4a1503", 0.42, center=(0.05, 0.42), radius=0.40, seed=71, shaft=0.35)
-        P.area("rim_belakang", (0.2, 0.85, 0.75), (1.2, 0.2), 26, "#ff8a4a", target=(0, 0, 0.2))
-        P.area("rim_kiri", (-0.85, 0.15, 0.5), (0.10, 1.0), 9, "#ffe2d0", target=(0, 0, 0.2))
-        P.area("rim_kanan", (0.9, -0.1, 0.45), (0.08, 0.9), 11, "#ffffff", target=(0, 0, 0.18))
-        P.area("depan", (-0.5, -1.2, 0.9), (0.9, 0.6), 13, "#fff6ee", target=(0, 0, 0.12), glossy=False)
+        P.backdrop("#ffb27a", "#d2470c", "#4a1503", 0.34, center=(0.0, 0.46), radius=0.44, seed=71, shaft=0.3)
+        P.area("rim_belakang", (0.0, 0.85, 0.95), (1.4, 0.2), 12, "#ffb58a", target=(0, 0, 0.25))
+        P.area("rim_kiri", (-0.95, 0.0, 0.55), (0.14, 1.2), 13, "#ffffff", target=(0, 0, 0.25))
+        P.area("rim_kanan", (0.95, 0.0, 0.55), (0.14, 1.2), 13, "#ffe6d6", target=(0, 0, 0.25))
+        P.area("depan", (-0.45, -1.25, 1.15), (0.9, 0.6), 30, "#ffffff", target=(0, 0, 0.18), glossy=False)
+        P.area("kilap", (0.0, -0.80, 1.20), (1.3, 0.5), 30, "#fff8f2", target=(0, 0, 0.18))
         P.dust("#ffd2b4", 3, 22, 23, spread=(0.4, 0.15, 0.16), center=(0.05, 0.45, 0.34), size=(0.0003, 0.0009))
     group(SPAN, [(18, 0), (60, 1)], studio)
     P.world("#0a0706", 0.35)
@@ -245,9 +251,7 @@ def text_on_drum(text, size, r, z, material):
 
 def cta(place):
     place(z=0, explode=0, screen="screen-wallpaper.png", glow=1.5)
-    inside()
-    laptop, set_to = bpy.data.objects["laptop"], layers()
-    warm_parts([(10, 1), (50, 0)])
+    laptop, set_to = bpy.data.objects["laptop"], layers(0.72)
     top = 0.088
     metal = B.mat("tumpuan", "#77787c", rough=0.26, metal=1.0)
     P.cylinder("tumpuan_atas", 0.285, 0.058, (0, 0, 0.059), metal, bevel=0.004, seg=192)
@@ -372,9 +376,7 @@ def office(place):
     STEPS.extend(lambda g, o, f=f: f(g, o) for f in list(P.ANIM))
 
     def step(g, o):
-        q = bpy.data.objects["laptop"]
-        q.location = (0, 0, 0.0022 + 0.035 * P.smooth((g - 8) / 50))
-        q.rotation_euler = (0, 0, math.radians(P.YAW - 8 * ease(g / SPAN)))
+        turn(bpy.data.objects["laptop"], g)
     STEPS.append(step)
 
 
@@ -383,7 +385,7 @@ def points(cam, device):
     sc = bpy.context.scene
     w, h = P.RES[device]
     out = {}
-    for name, part in (("ram", "ram_0"), ("ssd", "ssd"), ("prosesor", "cpu_die"), ("baterai", "battery")):
+    for name, part in (("kipas", "fan_L_blades"), ("prosesor", "cpu_die"), ("ram", "ram_0"), ("ssd", "ssd"), ("wifi", "wifi"), ("baterai", "battery"), ("speaker", "speaker_L"), ("speaker_r", "speaker_R"), ("kipas_r", "fan_R_blades"), ("ram_r", "ram_1")):
         o = bpy.data.objects[part]
         v = world_to_camera_view(sc, cam, o.matrix_world @ (sum((Vector(c) for c in o.bound_box), Vector()) / 8))
         out[name] = [round(v.x * w), round((1 - v.y) * h)]

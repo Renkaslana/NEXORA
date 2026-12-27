@@ -11,7 +11,7 @@ import "../persona/persona-stage.css"
 import { AnggaranWeb, PilihanWeb } from "./alur-web"
 import "./alur.css"
 import { SPAN, TakePlayer, type TakeState } from "./take-player"
-import { TEARDOWN_POINTS } from "./teardown-points"
+import { TEARDOWN_POINTS, type PartId } from "./teardown-points"
 
 /**
  * Draf paruh kedua landing: laptop Kantor dibedah menjadi kebutuhan, bagian web biasa (anggaran, pilihan) naik
@@ -29,56 +29,92 @@ function PauseButton({ paused, onToggle }: { paused: boolean; onToggle: () => vo
   )
 }
 
-type Part = { id: keyof typeof TEARDOWN_POINTS; label: string; value: string; why: string }
+type Part = { id: PartId; name: string; value?: string; why: string }
 
+/** Isi laptop. Yang punya `value` berasal dari kebutuhan profil; sisanya hanya menjelaskan fungsinya. */
 function partsOf(needs: LandingProfile["needs"]): Part[] {
   return [
-    { id: "prosesor", label: "Grafis", value: needs.vramGb > 0 ? `${needs.vramGb} GB` : "Bawaan prosesor", why: needs.vramGb > 0 ? "game dan render" : "dokumen dan rapat" },
-    { id: "ram", label: "RAM", value: `${needs.ramGb} GB`, why: "banyak aplikasi terbuka" },
-    { id: "ssd", label: "SSD", value: `${needs.storageGb} GB`, why: "berkas kerja" },
-    { id: "baterai", label: "Baterai", value: `${needs.batteryWh} Wh`, why: "rapat tanpa colokan" },
+    { id: "kipas", name: "Pendingin", why: "kipas dan pipa tembaga" },
+    { id: "ssd", name: "SSD", value: `${needs.storageGb} GB`, why: "berkas kerja" },
+    { id: "speaker", name: "Speaker", why: "suara rapat" },
+    { id: "prosesor", name: "Prosesor", value: needs.vramGb > 0 ? `grafis ${needs.vramGb} GB` : "grafis bawaan", why: needs.vramGb > 0 ? "game dan render" : "dokumen dan rapat" },
+    { id: "wifi", name: "Wi-Fi", why: "koneksi nirkabel" },
+    { id: "ram", name: "RAM", value: `${needs.ramGb} GB`, why: "banyak aplikasi terbuka" },
+    { id: "baterai", name: "Baterai", value: `${needs.batteryWh} Wh`, why: "rapat tanpa colokan" },
   ]
 }
 
-/** Tinggi label (piksel gambar) dan titik belok garisnya, disusun supaya tidak ada garis yang bersilangan. */
-const LINES: Record<Part["id"], { y: number; bend: number }> = {
-  prosesor: { y: 630, bend: 1365 },
-  ram: { y: 745, bend: 1221 },
-  ssd: { y: 860, bend: 1190 },
-  baterai: { y: 975, bend: 1064 },
+/**
+ * Jalur garis dari komponen ke labelnya (piksel gambar, x lalu y bergantian), lewat celah antar-lapisan supaya tidak
+ * melintasi komponen lain. Titik terakhir = tempat label; label di kiri rata kanan di desktop.
+ */
+const PATHS: Record<"desktop" | "mobile", Record<PartId, number[]>> = {
+  desktop: {
+    kipas: [700, 613],
+    ssd: [700, 771],
+    speaker: [700, 943],
+    prosesor: [1132, 666, 1440, 666],
+    wifi: [1440, 771],
+    ram: [1131, 819, 1383, 819, 1440, 876],
+    baterai: [1172, 983, 1440, 983],
+  },
+  mobile: {
+    kipas: [172, 1141],
+    ssd: [172, 1336],
+    speaker: [172, 1548],
+    prosesor: [556, 1216, 728, 1216],
+    wifi: [728, 1336],
+    ram: [555, 1385, 685, 1385, 728, 1428],
+    baterai: [564, 1588, 728, 1588],
+  },
+}
+
+function Callouts({ device, parts, show }: { device: "desktop" | "mobile"; parts: Part[]; show: boolean }) {
+  const wide = device === "desktop"
+  return (
+    <svg aria-hidden viewBox={wide ? "0 0 1920 1200" : "0 0 900 1948"} preserveAspectRatio="xMidYMid slice" className={`al-lines al-lines-${device}`} data-show={show}>
+      {parts.map((p, i) => {
+        const [x, y] = TEARDOWN_POINTS[device][p.id]
+        const path = PATHS[device][p.id]
+        const [ex, ey] = path.slice(-2)
+        const left = ex < x
+        const tx = ex + (left ? -16 : 16)
+        const detail = wide ? p.why : p.value?.replace("grafis ", "")
+        return (
+          <g key={p.id} style={{ "--i": i } as React.CSSProperties} textAnchor={left ? "end" : "start"}>
+            <polyline pathLength={1} points={[x, y, ...path].join(" ")} />
+            <circle cx={x} cy={y} r={wide ? 6 : 7} />
+            <text x={tx} y={ey + (wide ? 2 : 11)} className="al-value">
+              {!wide && p.id === "kipas" ? "Kipas" : p.name}
+              {wide && p.value ? <tspan className="al-number">{` ${p.value}`}</tspan> : null}
+            </text>
+            {detail ? (
+              <text x={tx} y={ey + (wide ? 34 : 47)} className="al-label">
+                {detail}
+              </text>
+            ) : null}
+          </g>
+        )
+      })}
+    </svg>
+  )
 }
 
 function Bedah({ active, rest, needs }: { active: boolean; rest: boolean; needs: LandingProfile["needs"] }) {
   const parts = partsOf(needs)
   return (
     <section aria-label="Isi laptop" inert={!active} data-active={active} className="ls-scene al-bedah">
-      <svg aria-hidden viewBox="0 0 1920 1200" preserveAspectRatio="xMidYMid slice" className="al-lines" data-show={active && rest}>
-        {parts.map((p, i) => {
-          const [x, y] = TEARDOWN_POINTS[p.id]
-          const l = LINES[p.id]
-          return (
-            <g key={p.id} style={{ "--i": i } as React.CSSProperties}>
-              <polyline pathLength={1} points={`${x},${y} ${l.bend},${l.y} 1470,${l.y}`} />
-              <circle cx={x} cy={y} r={7} />
-              <text x={1486} y={l.y + 2} className="al-value">
-                {p.value}
-              </text>
-              <text x={1486} y={l.y + 36} className="al-label">
-                {p.label}, {p.why}
-              </text>
-            </g>
-          )
-        })}
-      </svg>
+      <Callouts device="desktop" parts={parts} show={active && rest} />
+      <Callouts device="mobile" parts={parts} show={active && rest} />
       <div className="ls-copy">
         <h2 className="ls-title">Kebutuhanmu menentukan isinya</h2>
         <p className="ls-body">SPECO menerjemahkan caramu bekerja menjadi komponen. Contoh: profil Kantor.</p>
       </div>
-      <dl className="al-parts">
+      <dl className="sr-only">
         {parts.map((p) => (
           <div key={p.id}>
-            <dt>{p.label}</dt>
-            <dd>{p.value}</dd>
+            <dt>{p.name}</dt>
+            <dd>{p.value ? `${p.value}, ${p.why}` : p.why}</dd>
           </div>
         ))}
       </dl>

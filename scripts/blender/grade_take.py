@@ -19,7 +19,7 @@ SRC, DST = Path("scripts/blender/out/landing/take"), Path("public/studio/take")
 SPAN, LOOP = 72, 24  # sama dengan landing_take.py
 FADE = (4, 23)  # ruang Kantor dilebur sebelum laptop mulai terurai (bingkai 22), jadi tidak ada bayangan ganda
 # batas redup atas (HP), bawah (HP), kekuatan pendar di tiap ujung
-LOOK = {"atas": ((0.49, None, 1.0), (0.40, 0.74, 0.8)), "bawah": ((0, None, 0.5), (0.50, 0.80, 0.5))}
+LOOK = {"atas": ((0.49, None, 1.0), (0.27, 0.86, 0.5)), "bawah": ((0, None, 0.5), (0.50, 0.80, 0.5))}
 
 
 def smooth(x):
