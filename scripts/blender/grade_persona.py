@@ -26,9 +26,9 @@ for f in sorted(SRC.glob("*-*.png")):
         m = np.clip((0.49 - y / h) / 0.10, 0, 1)
         m = (m * m * (3 - 2 * m))[..., None]
         lum = out @ np.array([0.2126, 0.7152, 0.0722], np.float32)[:, None]
-        out *= 1 - m + m * 0.8 / (1 + lum / 0.17)  # terang ditekan mendekati batas 0,14: teks putih tetap di atas 4,5:1
+        out *= 1 - m + m * 0.8 / (1 + lum / 0.32)  # terang ditekan: teks putih tetap di atas 4,5:1
         lum = out @ np.array([0.2126, 0.7152, 0.0722], np.float32)[:, None]
-        out = np.clip(lum + (out - lum) * (1 + 0.7 * m), 0, 1)  # penekanan terang membuat warna keabu-abuan
+        out = np.clip(lum + (out - lum) * (1 + 0.2 * m), 0, 1)  # penekanan terang membuat warna keabu-abuan
     out = out ** (1 / 2.2)
     out += np.random.default_rng(1).normal(0, 0.0055, (h, w, 1)).astype(np.float32)
     img8 = Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8))
