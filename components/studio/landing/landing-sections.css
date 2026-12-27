@@ -1,0 +1,323 @@
+/* Bagian landing baru (awalan ls-). CSS biasa: aturan Tailwind di next.config.ts mematikan CSS Modules. */
+.ls-scene {
+  position: relative;
+  height: 100svh;
+  min-height: 620px;
+  overflow: hidden;
+  isolation: isolate;
+  color: #fff;
+  background: #050506;
+}
+.ls-bg img,
+.ls-dial {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ls-dial-desktop {
+  display: none;
+}
+
+.ls-header {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 20px;
+}
+.ls-header nav {
+  display: flex;
+  gap: 4px;
+}
+.ls-header nav a {
+  display: inline-flex;
+  height: 44px;
+  align-items: center;
+  padding: 0 8px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.ls-copy {
+  position: absolute;
+  inset: 10svh 20px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  pointer-events: none;
+}
+.ls-copy a {
+  pointer-events: auto;
+}
+.ls-title {
+  font-family: var(--font-instrument), serif;
+  font-weight: 400;
+  font-size: min(14vw, 8svh);
+  line-height: 0.98;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.ls-body {
+  max-width: 34ch;
+  margin-top: 14px;
+  font-size: 17px;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.ls-small {
+  font-size: 14px;
+}
+
+.ls-actions {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: 4px;
+  margin-top: auto;
+}
+.ls-cta {
+  display: inline-flex;
+  height: 52px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 28px;
+  border-radius: 999px;
+  background: #fff;
+  color: #0b0b0d;
+  font-size: 16px;
+  font-weight: 500;
+  transition: scale 150ms ease-out;
+}
+.ls-cta:active {
+  scale: 0.97;
+}
+.ls-link {
+  display: inline-flex;
+  height: 48px;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.5);
+  text-underline-offset: 5px;
+}
+.ls-scene a:focus-visible {
+  outline: 2px solid #ff6a1a;
+  outline-offset: 3px;
+}
+.ls-scene a:not(.ls-cta):focus-visible {
+  border-radius: 6px;
+}
+
+.ls-pick {
+  position: absolute;
+  inset: auto 20px 16px;
+}
+.ls-name {
+  margin-top: 4px;
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+.ls-price {
+  margin-top: 2px;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.ls-pick > div + div {
+  margin-top: 12px;
+}
+.ls-specs {
+  margin-top: 2px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.ls-compare {
+  position: absolute;
+  inset: auto 20px 20px;
+}
+.ls-compare table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+.ls-compare td,
+.ls-compare th {
+  width: 37%;
+  padding: 9px 0;
+  vertical-align: top;
+  font-weight: 400;
+  line-height: 1.3;
+  text-align: left;
+}
+.ls-compare :is(td, th):nth-child(2) {
+  width: 26%;
+  font-size: 14px;
+  text-align: center;
+  color: #c9cbce;
+}
+.ls-compare :is(td, th):last-child {
+  text-align: right;
+}
+.ls-compare thead th {
+  padding-bottom: 12px;
+  font-size: 16px;
+  font-weight: 500;
+}
+.ls-compare thead a:hover {
+  text-decoration: underline;
+}
+.ls-compare td[data-win="true"] {
+  font-weight: 600;
+  color: #ff9a5c;
+}
+.ls-extra {
+  display: none;
+}
+
+.ls-budget {
+  position: absolute;
+  inset: auto 20px 24px;
+}
+.ls-amount {
+  margin-top: 2px;
+  font-size: 34px;
+  line-height: 1.2;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.ls-slider {
+  margin-top: 14px;
+}
+.ls-slider [data-slot="slider-track"] {
+  background: #3a3a3e;
+}
+.ls-slider [data-slot="slider-range"] {
+  background: #ff6a1a;
+}
+.ls-slider [data-slot="slider-thumb"] {
+  border-color: #ff6a1a;
+  background: #fff;
+}
+.ls-slider [data-slot="slider-thumb"]:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+.ls-range {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: 14px;
+}
+.ls-found {
+  margin-top: 10px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+/* Tablet tegak memakai susunan HP: gambar desktop terpotong di layar tinggi. */
+@media (min-width: 768px) and (min-aspect-ratio: 1/1) {
+  .ls-dial-desktop {
+    display: block;
+  }
+  .ls-dial-mobile {
+    display: none;
+  }
+  .ls-header {
+    padding: 18px 5.5vw;
+  }
+  .ls-header nav {
+    gap: 20px;
+  }
+  .ls-copy {
+    inset: 22svh auto auto 5.5vw;
+    max-width: 44vw;
+  }
+  .ls-title {
+    font-size: min(6.4vw, 12.5svh);
+  }
+  .ls-body {
+    margin-top: 20px;
+    font-size: clamp(17px, 1.45vw, 22px);
+  }
+  .ls-actions {
+    flex-direction: row;
+    align-items: center;
+    align-self: auto;
+    gap: 24px;
+    margin-top: 32px;
+  }
+  .ls-small {
+    font-size: 15px;
+  }
+
+  .ls-copy.ls-center {
+    inset: 9svh 5.5vw auto;
+    max-width: none;
+    align-items: center;
+    text-align: center;
+  }
+  .ls-center .ls-body {
+    max-width: none;
+    margin-top: 12px;
+  }
+  .ls-center .ls-actions {
+    margin-top: 24px;
+  }
+
+  .ls-pick {
+    inset: auto 5.5vw 5svh;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+  .ls-pick > div {
+    width: 27vw;
+  }
+  .ls-pick > div + div {
+    margin-top: 0;
+    text-align: right;
+  }
+  .ls-name {
+    font-size: clamp(20px, 1.8vw, 28px);
+  }
+  .ls-pick .ls-specs {
+    margin-top: 6px;
+    font-size: 16px;
+  }
+
+  .ls-compare {
+    inset: 37svh 33.5vw auto;
+  }
+  .ls-compare td,
+  .ls-compare th {
+    padding: min(1.25svh, 12px) 0;
+  }
+  .ls-compare thead th {
+    font-size: clamp(16px, 1.25vw, 19px);
+  }
+  .ls-extra {
+    display: table-row;
+  }
+
+  .ls-anggaran .ls-copy {
+    inset-block-start: 14svh;
+    max-width: 36vw;
+  }
+  .ls-budget {
+    inset: auto auto 9svh 5.5vw;
+    width: min(30vw, 420px);
+  }
+  .ls-amount {
+    font-size: clamp(34px, 3.4vw, 52px);
+  }
+}

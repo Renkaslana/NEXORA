@@ -96,4 +96,5 @@ if __name__ == "__main__":
     silk([(255, 140, 30), (236, 24, 84), (255, 92, 48), (190, 16, 70)], 9).save(OUT / "screen-kreator.png")
     mahasiswa().save(OUT / "screen-mahasiswa.png")
     kantor().save(OUT / "screen-kantor.png")
+    Image.new("RGB", (W, H), (250, 250, 249)).save(OUT / "screen-terang.png")
     print("ok", math.prod((W, H)))

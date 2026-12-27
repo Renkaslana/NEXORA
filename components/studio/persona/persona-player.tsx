@@ -235,7 +235,8 @@ export function PersonaPlayer({
       const done = Math.abs(gap) < 0.6 && Math.abs(rest - pos) < 0.02
       if (done) pos = rest
 
-      const visible = wrap.getBoundingClientRect().bottom > 0
+      const box = wrap.getBoundingClientRect()
+      const visible = box.bottom > 0 && box.top < window.innerHeight
       const still = done && resting
       if (still) void openLoop(k)
       // Mulai hanya bila semua berkas putaran ada, supaya tidak tersendat di tengah.

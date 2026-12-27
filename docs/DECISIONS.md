@@ -94,6 +94,12 @@ Urutan section: hero → "Satu budget. Banyak kemungkinan." → Cara Kerja → p
   diam, campuran dua frame dirapatkan ke satu frame utuh (120 ms + 240 ms) supaya tidak berbayang; (3) indeks section
   tampil mulai 1280 px, angkanya mulai 1400 px; (4) judul 03/04 lebih lebar dan mengikuti tinggi layar supaya teks
   tidak menimpa laptop di 1366×768; tabel 04 berlatar kartu di bawah 1280 px.
+- **Landing baru gelap dan bersambung, 27 Des 2026** (disetujui Fahren; draf di `/dev/landing`, `/` belum diganti).
+  Alur: pembuka, persona, rekomendasi, bandingkan, anggaran, penutup putih yang menyatu dengan wizard. Tampilan per
+  bagian mengikuti referensi (satu layar, satu warna), perpindahannya satu gerak tersambung. Bagian di luar persona
+  masih gambar diam dari `landing_scenes.py` + `grade_persona.py --landing`. Terang di belakang teks ditekan di gambar
+  supaya lolos AA. Titik busur anggaran (`dial-arc.ts`) harus disalin ulang dari `busur.json` bila kameranya berubah.
+  Contoh laptop memakai profil Kantor. Optimasi perangkat (video, uji HP) dikerjakan di akhir.
 - **Contoh "Satu laptop, banyak dunia", 27 Des 2026** (Fahren: "buat contohnya"; **belum** dipakai di `/`, menunggu
   persetujuan arah): `/dev/persona` berisi empat dunia (gamer, kreator, mahasiswa, kantor) dengan laptop dan kamera
   yang sama. (1) Khusus adegan persona, latar gelap dan cahaya berwarna boleh, tetapi hanya sebagai cahaya di dalam

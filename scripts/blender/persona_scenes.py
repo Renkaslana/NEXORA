@@ -844,4 +844,5 @@ def main():
             render_to(OUT / f"{persona}-{device}.png", RES[device])
 
 
-main()
+if __name__ == "__main__":  # landing_scenes.py mengimpor berkas ini
+    main()
