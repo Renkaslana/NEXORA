@@ -17,8 +17,9 @@ import grade_persona as G  # noqa: E402
 
 SRC, DST = Path("scripts/blender/out/landing/take"), Path("public/studio/take")
 SPAN, LOOP = 72, 24  # sama dengan landing_take.py
-FADE = (22, 46)  # ruang Kantor dilebur di rentang ini, saat kamera sedang mundur
-NAMES = ["kantor", "anggaran", "rekomendasi", "bandingkan", "penutup", "mulai"]
+FADE = (4, 23)  # ruang Kantor dilebur sebelum laptop mulai terurai (bingkai 22), jadi tidak ada bayangan ganda
+# batas redup atas (HP), bawah (HP), kekuatan pendar di tiap ujung
+LOOK = {"atas": ((0.49, None, 1.0), (0.40, 0.74, 0.8)), "bawah": ((0, None, 0.5), (0.50, 0.80, 0.5))}
 
 
 def smooth(x):
@@ -26,36 +27,45 @@ def smooth(x):
     return x * x * (3 - 2 * x)
 
 
-def look(g):
-    k = min(5, round(g / SPAN))
-    edge, foot, head, _ = G.LOOK.get(NAMES[k], (0.49, None, None, 1.0))
-    text = 1 - smooth((abs(g - k * SPAN) - 14) / 16) if k < 5 else 0
-    glow = 1 - 0.75 * smooth((g - 250) / 38) - 0.25 * smooth((g - 288) / 60)
-    horizon = smooth((g - 30) / 24) * (1 - smooth((g - 92) / 16))
-    return edge, foot, head, glow, text, horizon, smooth((g - 324) / 24)
+def rgb(f):
+    return np.asarray(Image.open(f).convert("RGB"), np.float32)
 
 
 def one(job):
-    kind, device, n = job
-    g = n if kind == "seq" else n // LOOP * SPAN
-    f = SRC / kind / device / f"{n:04d}.png"
-    if kind == "seq" and n < FADE[1]:
-        room = SRC / "kantor" / device / f.name
-        w = smooth((n - FADE[0]) / (FADE[1] - FADE[0]))
-        if w == 0:
-            f = room
-        else:
-            a, b = (np.asarray(Image.open(q).convert("RGB"), np.float32) for q in (room, f))
-            f = SRC / "lebur" / device / f.name
-            f.parent.mkdir(parents=True, exist_ok=True)
-            Image.fromarray((a + (b - a) * w + 0.5).astype(np.uint8)).save(f)
-    out = DST / kind / device
+    part, kind, device, n = job
+    k = n // LOOP if kind == "loop" else int(n > SPAN / 2)
+    if kind == "loop":
+        g = k * SPAN
+        f = SRC / f"{('kantor', 'bedah')[k] if part == 'atas' else 'cta'}-loop" / device / f"{n % LOOP:04d}.png"
+    else:
+        g = n
+        f = SRC / ("bedah" if part == "atas" else "cta") / device / f"{n:04d}.png"
+    tmp = SRC / "lebur" / part / kind / device / f"{n:04d}.png"
+    tmp.parent.mkdir(parents=True, exist_ok=True)
+    img = rgb(f)
+    if kind == "seq" and part == "atas" and n < FADE[1]:
+        room = rgb(SRC / "kantor" / device / f.name)
+        img = room + (img - room) * smooth((n - FADE[0]) / (FADE[1] - FADE[0]))
+    Image.fromarray((img + 0.5).astype(np.uint8)).save(tmp, compress_level=1)
+    edge, foot, glow = LOOK[part][k]
+    text = 1 - smooth((abs(g - k * SPAN) - 12) / 18)
+    out = DST / part / kind / device
     out.mkdir(parents=True, exist_ok=True)
-    G.grade(f, out, device == "mobile", 74, *look(g))
-    return (out / f"{f.stem}.webp").stat().st_size
+    G.grade(tmp, out, device == "mobile", 78, edge, foot, None, glow, text)
+    return (out / f"{tmp.stem}.webp").stat().st_size
 
 
-jobs = [(k, d, n) for d in ("desktop", "mobile") for k, m in (("seq", 361), ("loop", 5 * LOOP)) for n in range(m)]
+jobs = [("atas", "seq", d, n) for d in ("desktop", "mobile") for n in range(SPAN + 1)]
+jobs += [("bawah", "seq", d, n) for d in ("desktop", "mobile") for n in range(SPAN + 1)]
+jobs += [("atas", "loop", d, n) for d in ("desktop", "mobile") for n in range(2 * LOOP)]
+# CTA hanya berputar di akhir; bingkai 0 memakai gambar diamnya
+jobs += [("bawah", "loop", d, n) for d in ("desktop", "mobile") for n in range(LOOP, 2 * LOOP)]
 with ThreadPoolExecutor(6) as pool:
     sizes = list(pool.map(one, jobs))
+(DST / "gambar").mkdir(parents=True, exist_ok=True)
+for f in sorted((SRC / "gambar").glob("*.png")):
+    img = Image.open(f)
+    if img.mode == "RGBA":
+        img = img.crop(img.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox())
+    img.save(DST / "gambar" / f"{f.stem}.webp", quality=84, method=6)
 print(len(sizes), "gambar", round(sum(sizes) / 1e6, 1), "MB")

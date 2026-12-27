@@ -4,14 +4,14 @@ import Link from "next/link"
 import { Fragment, type ReactNode } from "react"
 import { Wordmark } from "@/components/layout/navbar"
 import { Slider } from "@/components/ui/slider"
-import { getBudgetInsight, getShowroomCompare, getShowroomPicks, getWizardOptions } from "@/lib/api"
+import { type CompareLaptop, getBudgetInsight, getShowroomCompare, getShowroomPicks, getWizardOptions } from "@/lib/api"
 import { formatRupiah, formatRupiahShort, rupiahToWords } from "@/lib/format"
 import { useProfileStore } from "@/store/profile"
 import { DIAL_ARC } from "./dial-arc"
 import "./landing-sections.css"
 
 /** Nama laptop hanya boleh patah di spasi, bukan di tanda hubung ("D-Tech"). */
-function LaptopName({ name }: { name: string }) {
+export function LaptopName({ name }: { name: string }) {
   return name.split(" ").map((w, i) => (
     <Fragment key={i}>
       {i > 0 && " "}
@@ -91,10 +91,9 @@ export function Rekomendasi({ active }: { active: boolean }) {
   )
 }
 
-export function Bandingkan({ active }: { active: boolean }) {
-  const [a, b] = getShowroomCompare(getShowroomPicks(PROFILE, 2).map((p) => p.slug))
-  if (!a || !b) return null
-  const rows: { label: string; extra?: true; a: string; b: string; win?: "a" | "b" }[] = [
+/** Baris perbandingan dua laptop; `win` hanya diisi bila salah satunya jelas lebih unggul. */
+export function compareRows(a: CompareLaptop, b: CompareLaptop): { label: string; extra?: true; a: string; b: string; win?: "a" | "b" }[] {
+  return [
     { label: "Harga", a: formatRupiah(a.priceIdr), b: formatRupiah(b.priceIdr), win: a.priceIdr === b.priceIdr ? undefined : a.priceIdr < b.priceIdr ? "a" : "b" },
     { label: "Prosesor", a: a.cpu, b: b.cpu },
     { label: "RAM", a: `${a.ramGb} GB`, b: `${b.ramGb} GB`, win: a.ramGb === b.ramGb ? undefined : a.ramGb > b.ramGb ? "a" : "b" },
@@ -107,6 +106,12 @@ export function Bandingkan({ active }: { active: boolean }) {
       win: a.weightKg === b.weightKg ? undefined : a.weightKg < b.weightKg ? "a" : "b",
     },
   ]
+}
+
+export function Bandingkan({ active }: { active: boolean }) {
+  const [a, b] = getShowroomCompare(getShowroomPicks(PROFILE, 2).map((p) => p.slug))
+  if (!a || !b) return null
+  const rows = compareRows(a, b)
   const cell = (text: string, win: boolean) => (
     <td data-win={win}>
       {text}
@@ -168,7 +173,7 @@ function DialOverlay({ device, t }: { device: "desktop" | "mobile"; t: number })
   )
 }
 
-function BudgetSlider({ labelId, className }: { labelId: string; className: string }) {
+export function BudgetSlider({ labelId, className }: { labelId: string; className: string }) {
   const budget = useProfileStore((s) => s.profile.budget.max)
   const setBudget = useProfileStore((s) => s.setBudget)
   return (

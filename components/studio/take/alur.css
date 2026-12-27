@@ -1,0 +1,276 @@
+/* Draf alur (awalan al-). */
+.al-inner {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 24px;
+}
+.al-shade {
+  position: absolute;
+  z-index: 30;
+  inset: 0;
+  background: #000;
+  pointer-events: none;
+}
+
+/* Isi laptop: garis penunjuk digambar satu per satu saat kamera berhenti. */
+.al-lines {
+  display: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.al-lines polyline {
+  fill: none;
+  stroke: #ff6a1a;
+  stroke-width: 2.5;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+.al-lines circle {
+  fill: #ff6a1a;
+}
+.al-lines :is(circle, text) {
+  opacity: 0;
+}
+.al-lines text {
+  fill: #fff;
+}
+.al-value {
+  font-size: 32px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.al-label {
+  font-size: 22px;
+}
+.al-lines[data-show="true"] polyline {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 600ms cubic-bezier(0.65, 0, 0.35, 1) calc(var(--i) * 110ms);
+}
+.al-lines[data-show="true"] :is(circle, text) {
+  opacity: 1;
+  transition: opacity 300ms ease-out calc(var(--i) * 110ms + 60ms);
+}
+.al-lines[data-show="true"] text {
+  transition-delay: calc(var(--i) * 110ms + 420ms);
+}
+.al-parts {
+  position: absolute;
+  inset: auto 20px 28px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 20px;
+}
+.al-parts > div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.al-parts dd {
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.al-parts dt {
+  font-size: 14px;
+}
+
+/* Bagian web: naik menutupi panggung atas, lalu terangkat dan membuka panggung bawah. */
+.al-web {
+  position: relative;
+  z-index: 20;
+  margin-top: -100svh;
+  border-radius: 28px;
+  overflow: clip;
+  background: #fafaf9;
+  color: #111;
+}
+.al-below {
+  position: relative;
+  z-index: 1;
+  margin-top: -100svh;
+}
+.al-budget-top {
+  display: grid;
+  gap: 32px;
+  padding: 72px 20px 36px;
+}
+.al-slider {
+  margin-top: 16px;
+}
+.al-slider [data-slot="slider-track"] {
+  background: #dededa;
+}
+.al-slider [data-slot="slider-range"] {
+  background: #ff6a1a;
+}
+.al-slider [data-slot="slider-thumb"] {
+  border-color: #ff6a1a;
+  background: #fff;
+}
+.al-slider [data-slot="slider-thumb"]:focus-visible {
+  outline: 2px solid #111;
+  outline-offset: 3px;
+}
+.al-wall {
+  overflow: hidden;
+  background: #0c0c0e;
+}
+.al-wall-desktop {
+  display: none;
+}
+.al-wall-mobile {
+  position: relative;
+}
+.al-wall img {
+  display: block;
+  width: 100%;
+}
+.al-wall img + img {
+  position: absolute;
+  inset: 0;
+  transition: clip-path 500ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.al-pick {
+  padding: 88px 20px 96px;
+}
+.al-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 28px;
+}
+.al-laptop img {
+  width: 100%;
+}
+.al-laptop h3 {
+  margin-top: 4px;
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.al-laptop a:hover {
+  text-decoration: underline;
+}
+.al-laptop a:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid #ff6a1a;
+  outline-offset: 3px;
+}
+.al-laptop p {
+  margin-top: 4px;
+  font-size: 14px;
+}
+.al-laptop + .al-laptop,
+.al-table td:last-child {
+  text-align: right;
+}
+.al-table {
+  margin-top: 28px;
+}
+.al-table table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+.al-table :is(td, th) {
+  padding: 11px 0;
+  vertical-align: top;
+  font-weight: 400;
+  line-height: 1.35;
+}
+.al-table tbody th {
+  width: 28%;
+  font-size: 14px;
+  color: #55565a;
+}
+.al-table td[data-win="true"] {
+  font-weight: 600;
+  color: #b33c00;
+}
+
+@media (min-width: 768px) and (max-aspect-ratio: 1/1) {
+  .al-bedah .ls-title {
+    font-size: 6.4vw;
+  }
+  .al-parts {
+    grid-template-columns: repeat(4, auto);
+    justify-content: space-between;
+  }
+}
+@media (min-width: 768px) and (min-aspect-ratio: 1/1) {
+  .al-lines {
+    display: block;
+  }
+  .al-parts {
+    display: none;
+  }
+  .al-bedah .ls-copy {
+    max-width: 34vw;
+  }
+  .al-cta .ls-copy {
+    max-width: 33vw;
+  }
+  .al-bedah .ls-title,
+  .al-cta .ls-title {
+    font-size: min(5.4vw, 11svh);
+  }
+  .al-cta .ls-title {
+    font-size: min(4.7vw, 11svh);
+  }
+  .al-budget-top {
+    grid-template-columns: 1fr minmax(320px, 34vw);
+    align-items: end;
+    gap: 6vw;
+    padding: min(13svh, 120px) 5.5vw 6svh;
+  }
+  .al-wall-desktop {
+    display: block;
+    position: relative;
+  }
+  .al-wall-mobile {
+    display: none;
+  }
+  .al-pick {
+    padding: 20svh 5.5vw 22svh;
+  }
+  .al-pick-head .ls-body {
+    max-width: 48ch;
+  }
+  .al-pair {
+    gap: 8vw;
+    margin-top: 6svh;
+  }
+  .al-laptop img {
+    max-width: 520px;
+  }
+  .al-laptop + .al-laptop img {
+    margin-left: auto;
+  }
+  .al-laptop h3 {
+    font-size: clamp(22px, 2.1vw, 32px);
+    line-height: 1.15;
+  }
+  .al-laptop p {
+    font-size: 16px;
+  }
+  .al-table table {
+    font-size: 18px;
+  }
+  .al-table :is(td, th) {
+    padding: 14px 0;
+  }
+  .al-table tbody th {
+    font-size: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .al-lines * {
+    transition: none !important;
+  }
+}

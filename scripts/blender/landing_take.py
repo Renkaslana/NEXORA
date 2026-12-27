@@ -1,16 +1,17 @@
-"""Draf paruh kedua landing: satu pengambilan gambar panjang tanpa potongan, dari Kantor sampai pertanyaan pertama.
+"""Draf paruh kedua landing (/dev/alur): Kantor lalu laptopnya dibedah, dan CTA tempat lapisannya terpasang lagi.
 
-Cerita = cara kerja SPECO: kebutuhan (kantor), batas (anggaran), satu yang cocok (rekomendasi), bandingkan, mulai.
-Satu laptop, satu ruang, satu kamera. Kamera tiba di stasiun k tepat pada bingkai k * SPAN.
+Di antara keduanya ada bagian web biasa (anggaran, pilihan) yang memakai gambar diam dari --bagian gambar.
 
-  "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup \
-      --python scripts/blender/landing_take.py -- [--devices desktop,mobile] [--frames 0-360] [--loop] [--kantor] \
-      [--samples 16] [--scale 35]
+  "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup \\
+      --python scripts/blender/landing_take.py -- [--bagian kantor,bedah,cta,gambar] [--devices desktop,mobile] \\
+      [--frames 0-72] [--loop] [--samples 16] [--scale 35]
 
---kantor: ruang Kantor dengan kamera dan laptop yang sama (bingkai 0-47), dilebur ke ruang ini oleh grade_take.py.
-Hasil: scripts/blender/out/landing/take/{seq,kantor,loop}/<perangkat>/
+kantor = ruang Kantor dengan kamera dan laptop yang sama (bingkai 0-47), dilebur ke bedah oleh grade_take.py.
+Hasil: scripts/blender/out/landing/take/<bagian>/<perangkat>/, putaran di <bagian>-loop/, gambar diam di gambar/,
+dan titik komponen untuk garis penunjuk di titik.json.
 """
 
+import json
 import math
 import sys
 from pathlib import Path
@@ -18,7 +19,7 @@ from pathlib import Path
 import bpy
 import numpy as np
 from bpy_extras.object_utils import world_to_camera_view
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_speco_laptop as B  # noqa: E402
@@ -27,18 +28,16 @@ import persona_scenes as P  # noqa: E402
 
 OUT = L.OUT / "take"
 SPAN, LOOP, KANTOR_END = 72, 24, 48
-KANTOR, ANGGARAN, REKOMENDASI, BANDINGKAN, PENUTUP, MULAI = (SPAN * k for k in range(6))
 STEPS = []  # fungsi(g, o)
-
-VIEW = {d: [
-    (*P.CAMERA[d][:2], 1.6),
-    (*L.CAMERA["anggaran"][d][:2], 8),
-    ((0, 0.40, 1.65), (0, 0.205, -0.30), 2.8) if d == "desktop" else ((0, 0.52, 2.05), (0, 0.225, -0.30), 2.8),
-    (*L.CAMERA["bandingkan"][d][:2], 5.6),
-    (*L.CAMERA["penutup"][d][:2], 5.6),
-] for d in ("desktop", "mobile")}
-# lengkung tambahan di tengah tiap perpindahan (three): mundur, turun memutar, menyamping, turun
-BOW = [(0.10, 0.10, 0.45), (0.38, 0.0, 0.15), (-0.30, 0.03, 0.10), (0.22, -0.05, 0.15)]
+# (posisi, target, f-stop) three di bingkai 0 dan SPAN
+BEDAH = {
+    "desktop": ((*P.CAMERA["desktop"][:2], 1.6), ((0.40, 0.64, 1.44), (-0.075, 0.245, 0), 8)),
+    "mobile": ((*P.CAMERA["mobile"][:2], 1.6), ((0.55, 0.98, 2.25), (0.065, 0.335, 0), 8)),
+}
+CTA = {
+    "desktop": (((0.12, 0.64, 1.75), (-0.13, 0.27, 0), 5.6), ((-0.24, 0.28, 1.50), (-0.215, 0.225, 0), 5.6)),
+    "mobile": (((0.25, 0.86, 2.75), (0.0, 0.36, 0), 5.6), ((-0.18, 0.40, 1.95), (0.0, 0.30, 0), 5.6)),
+}
 
 
 def ease(x):
@@ -57,42 +56,15 @@ def key(g, *pts):
     return pts[-1][1]
 
 
-def path(g):
-    """Letak laptop utama: x, y, yaw."""
-    x, yaw = (0.455, 30) if P.DEVICE == "desktop" else (0.158, 16)
-    k = min(3, int(g // SPAN))
-    e = ease(min(1, g / SPAN - k))
-    s = [(0, 0, P.YAW), (0, 0, -14), (0, 0, 0), (-x, 0, yaw), (0, 0, 0)]
-    return [a + (b - a) * e for a, b in zip(s[k], s[k + 1])]
-
-
-def move(cam, g):
-    o = bpy.data.objects["laptop"]
-    x, y, yaw = path(g)
-    o.location = (x, y, 0.0022)
-    o.rotation_euler = (0, 0, math.radians(yaw))
-    bpy.context.view_layer.update()
-    fov = P.CAMERA[P.DEVICE][2]
-    if g > PENUTUP:
-        was, P.NOW = P.NOW, "penutup"
-        P.fly(cam, P.DEVICE, P.HOLD + P.EXIT * (g - PENUTUP) / SPAN)
-        P.NOW = was
-        return
-    k = min(3, int(g // SPAN))
-    t = g / SPAN - k
-    e = ease(t)
-    (p0, q0, s0), (p1, q1, s1) = VIEW[P.DEVICE][k:k + 2]
-    bow = P.smooth(t) * (1 - P.smooth(t)) * 4
-    pos = [a + (b - a) * e + c * bow for a, b, c in zip(p0, p1, BOW[k])]
-    tgt = [a + (b - a) * e for a, b in zip(q0, q1)]
-    cam.rotation_mode = "XYZ"
-    B.set_camera(cam, pos, tgt, fov)
+def fly(cam, views, g):
+    (p0, q0, s0), (p1, q1, s1) = views[P.DEVICE]
+    e = ease(g / SPAN)
+    pos, tgt = ([a + (b - a) * e for a, b in zip(u, v)] for u, v in ((p0, p1), (q0, q1)))
+    B.set_camera(cam, pos, tgt, P.CAMERA[P.DEVICE][2])
     cam.data.dof.use_dof = True
     cam.data.dof.aperture_fstop = s0 * (s1 / s0) ** e
-    cam.data.dof.focus_distance = (B.three_to_blender(pos) - o.location - Vector((0, 0, 0.1))).length
+    cam.data.dof.focus_distance = (B.three_to_blender(pos) - Vector((0, 0, 0.1 + 0.12 * (e if views is BEDAH else 1 - e)))).length
 
-
-# ------------------------------------------------------------------ kelompok yang menyala dan padam bersama
 
 def gain(m):
     """Pengatur terang sebuah bahan bercahaya: fungsi(w), w = 0 tidak terlihat sama sekali."""
@@ -142,8 +114,8 @@ def group(center, keys, make):
     return new
 
 
-def ripples():
-    """Air hitam; riaknya selalu berpusat di laptop utama."""
+def ripples(shown):
+    """Air hitam dengan riak dari laptop. shown(g) = kuat riak."""
     air = P.water("#050506")
     del P.ANIM[-1]
     tex = next(n for n in air.data.materials[0].node_tree.nodes if n.type == "TEX_IMAGE")
@@ -151,203 +123,306 @@ def ripples():
     ax = np.linspace(-w / 2, w / 2, n, dtype=np.float32)
     X, Y = np.meshgrid(ax, ax)
     warp, swell = (P.fbm(n, n, 7, 2.2) - 0.5) * 0.05, (P.fbm(n, n, 8, 2.0) - 0.5) * 0.012
+    c, s = math.cos(math.radians(P.YAW)), math.sin(math.radians(P.YAW))
+    r = np.hypot(np.clip(np.abs(X * c + Y * s) - 0.10, 0, None), np.clip(np.abs(Y * c - X * s) - 0.06, 0, None))
+    fade = np.exp(-np.clip(r - 0.05, 0, None) * 4.2)
 
     def step(g, o):
-        x, y, yaw = path(g)
-        c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
-        xr, yr = (X - x) * c + (Y - y) * s, -(X - x) * s + (Y - y) * c
-        r = np.hypot(np.clip(np.abs(xr) - 0.10, 0, None), np.clip(np.abs(yr) - 0.06, 0, None))
-        amp = np.exp(-np.clip(r - 0.05, 0, None) * 4.2) * key(g, (20, 1.0), (ANGGARAN, 2.6), (REKOMENDASI, 1.2))
         k = 0.5 + 0.5 * np.sin((r + warp) * 2 * math.pi / 0.052 - g * 0.20 - 2 * o)
         old = tex.image
-        tex.image = P.image_from("riak", np.repeat(((k ** 1.6 * amp * 0.0022 + swell) * 60 + 0.5)[..., None], 3, 2), True)
+        tex.image = P.image_from("riak", np.repeat(((k ** 1.6 * fade * shown(g) * 0.0022 + swell) * 60 + 0.5)[..., None], 3, 2), True)
         bpy.data.images.remove(old)
     STEPS.append(step)
 
 
-def glow_of(m):
-    return next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Emission Strength"]
+def layers():
+    """Pengurai empat lapisan (konsep bedah landing lama, LAYERS_V3): fungsi(e), e = 0 utuh, 1 terurai penuh."""
+    laptop, internals = bpy.data.objects["laptop"], bpy.data.objects["internals"]
+    keep = laptop.matrix_basis.copy()
+    laptop.matrix_basis = Matrix()
+    bpy.context.view_layer.update()
+    plan = [([bpy.data.objects[n] for n in names], lift, flip) for names, lift, flip in B.LAYERS_V3]
+    base = {o: o.matrix_basis.copy() for objs, _, _ in plan for o in objs}
+    mid = [B.layer_center([o.name for o in objs]) for objs, _, _ in plan]
+    laptop.matrix_basis = keep
+
+    def set_to(e):
+        span = 1 - 0.12 * 3
+        for i, ((objs, lift, flip), up_by) in enumerate(zip(plan, (0.255, 0.158, 0.088, 0.030))):
+            t = P.smooth((e - i * 0.12) / span)
+            up = Matrix.Translation(B.three_to_blender((0, up_by, lift[2])) * t)
+            turn = Matrix.Translation(mid[i]) @ Matrix.Rotation(math.pi, 4, "Y") @ Matrix.Translation(-mid[i]) if flip else Matrix()
+            for o in objs:
+                o.matrix_basis = up @ turn @ base[o]
+        for o in [internals, *internals.children_recursive]:
+            o.hide_render = e < 0.02
+    return set_to
 
 
-def screen():
-    """Layar laptop utama: kalender, lalu pertanyaan pertama wizard menjelang akhir."""
-    m = B.MATS["screen"]
-    nt = m.node_tree
-    a = next(n for n in nt.nodes if n.type == "TEX_IMAGE")
-    b, mix = nt.nodes.new("ShaderNodeTexImage"), nt.nodes.new("ShaderNodeMix")
-    b.image = bpy.data.images.load(str(B.TEX / ("screen-tanya.png" if P.DEVICE == "desktop" else "screen-tanya-hp.png")))
-    b.extension, b.interpolation = a.extension, a.interpolation
-    if a.inputs["Vector"].links:
-        nt.links.new(a.inputs["Vector"].links[0].from_socket, b.inputs["Vector"])
-    mix.data_type = "RGBA"
-    for ln in list(a.outputs["Color"].links):
-        nt.links.new(mix.outputs[2], ln.to_socket)
-    nt.links.new(a.outputs["Color"], mix.inputs[6])
-    nt.links.new(b.outputs["Color"], mix.inputs[7])
-    glow = glow_of(m)
+def inside():
+    """Isi laptop untuk panggung gelap: papan hijau tua, baterai arang, tembaga lebih jenuh."""
+    P.tune("pcb", "#12241d", 0.42)
+    P.tune("battery", "#1b1c1f", 0.42)
+    P.tune("copper", "#c8703a", 0.26, 1.0)
+
+
+def warm_parts(keys):
+    """Prosesor menyala oranye saat terurai: titik perhatian yang sama dengan warna aksen SPECO."""
+    m = B.MATS["silicon"].copy()
+    for n in ("cpu_die", "gpu_die"):
+        bpy.data.objects[n].data.materials[0] = m
+    b = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    b.inputs["Emission Color"].default_value = B.srgb("#ff6a1a")
+    STEPS.append(lambda g, o: setattr(b.inputs["Emission Strength"], "default_value", 2.4 * key(g, *keys) * (1 + 0.25 * math.sin(o))))
+
+
+def bedah(place):
+    place(z=0.0022, explode=0, screen="screen-kantor.png", glow=1.25)
+    inside()
+    ripples(lambda g: key(g, (20, 1.0), (SPAN, 1.6)))
+    laptop, set_to = bpy.data.objects["laptop"], layers()
+    warm_parts([(34, 0), (64, 1)])
 
     def step(g, o):
-        mix.inputs[0].default_value = key(g, (BANDINGKAN + 26, 0), (BANDINGKAN + 54, 1))
-        glow.default_value = key(g, (0, 1.25), (ANGGARAN, 1.5), (BANDINGKAN, 1.4), (PENUTUP, 1.15), (PENUTUP + 20, 1.15), (MULAI, 1.62))
+        set_to(key(g, (22, 0), (SPAN - 2, 1)) if g < SPAN - 2 else 1)
+        laptop.location = (0, 0, 0.0022 + 0.035 * P.smooth((g - 8) / 50) + 0.004 * math.sin(o))
+        laptop.rotation_euler = (0, 0, math.radians(P.YAW - 8 * ease(g / SPAN)))
     STEPS.append(step)
+    group(0, [(24, 1), (60, 0)], lambda: P.rim("#4a80ff", "#e6eeff", 30, 9))
+
+    def studio():
+        P.backdrop("#ffb27a", "#d2470c", "#4a1503", 0.42, center=(0.05, 0.42), radius=0.40, seed=71, shaft=0.35)
+        P.area("rim_belakang", (0.2, 0.85, 0.75), (1.2, 0.2), 26, "#ff8a4a", target=(0, 0, 0.2))
+        P.area("rim_kiri", (-0.85, 0.15, 0.5), (0.10, 1.0), 9, "#ffe2d0", target=(0, 0, 0.2))
+        P.area("rim_kanan", (0.9, -0.1, 0.45), (0.08, 0.9), 11, "#ffffff", target=(0, 0, 0.18))
+        P.area("depan", (-0.5, -1.2, 0.9), (0.9, 0.6), 13, "#fff6ee", target=(0, 0, 0.12), glossy=False)
+        P.dust("#ffd2b4", 3, 22, 23, spread=(0.4, 0.15, 0.16), center=(0.05, 0.45, 0.34), size=(0.0003, 0.0009))
+    group(SPAN, [(18, 0), (60, 1)], studio)
+    P.world("#0a0706", 0.35)
 
 
-def others():
-    """Laptop lain: muncul dari air sesudah anggaran, meredup, lalu tenggelam. Satu maju menjadi pesaing."""
-    dark = L.body("gelap", "#3a3b3f", 0.30)
-    x, yaw = (0.455, -30) if P.DEVICE == "desktop" else (0.158, -16)
-    for i, (px, py, a, img, dim) in enumerate((
-        (0.43, 0.50, -20, "screen-kreator.png", 0.55), (-0.43, 0.50, 20, "screen-mahasiswa.png", 0.30),
-        (-0.84, 0.80, 30, "screen-gamer.png", 0.35), (0.84, 0.80, -30, "screen-wallpaper.png", 0.55),
-    )):
-        root = L.clone(f"lp{i}", (px, py, 0.004), a, img, 1.0, paint=dark)
-        glow = glow_of(bpy.data.materials[f"layar_lp{i}"])
-        t = ANGGARAN + 12 + 5 * i
-        rival = i == 0
-        parts = [root, *root.children_recursive]
+# ------------------------------------------------------------------ CTA: gerbang senja
 
-        def step(g, o, root=root, glow=glow, t=t, rival=rival, dim=dim, px=px, py=py, a=a, i=i, parts=parts):
-            up = key(g, (t, 0), (t + 34, 1))
-            down = key(g, (BANDINGKAN + 8, 0), (BANDINGKAN + 52, 1)) if rival else key(g, (REKOMENDASI + 12, 0), (REKOMENDASI + 46, 1))
-            z = up * (1 - down)
-            m = key(g, (REKOMENDASI + 8, 0), (BANDINGKAN - 6, 1)) if rival else 0
-            root.location = (px + (x - px) * m, py - py * m + 0.25 * down * rival, 0.004 - 0.30 * (1 - z))
-            root.rotation_euler.z = math.radians(a + (yaw - a) * m)
-            glow.default_value = z * (key(g, (REKOMENDASI - 26, 1.3), (REKOMENDASI - 4, dim), (REKOMENDASI + 12, dim), (BANDINGKAN - 8, 1.5)) if rival else key(g, (REKOMENDASI - 26, 1.3), (REKOMENDASI - 4, dim)))
-            for q in parts:
-                q.hide_render = z < 0.002
-        STEPS.append(step)
+def sunset():
+    """Langit senja di balik gerbang: awan disinari dari bawah, pegunungan berlapis."""
+    H, W = 900, 1500
+    v, u = np.linspace(1, 0, H, dtype=np.float32)[:, None], np.linspace(0, 1, W, dtype=np.float32)[None]
+    stops = [(0.0, "#ffd49a"), (0.22, "#ffb070"), (0.42, "#e8876a"), (0.64, "#94688a"), (1.0, "#3b4470")]
+    sky = np.stack([np.interp(v[:, 0], [a for a, _ in stops], [P.lin(c)[k] for _, c in stops]) for k in range(3)], -1)[:, None].repeat(W, 1).astype(np.float32)
+    n = 0.62 * P.fbm(H, W, 5, 1.9, (1.0, 0.34)) + 0.38 * P.fbm(H, W, 6, 1.5, (1.0, 0.5))
+    n = (n - n.min()) / (n.max() - n.min())
+    c = np.clip((n - 0.47) / 0.22, 0, 1)[..., None]
+    c = c * c * (3 - 2 * c) * np.clip((v - 0.16) / 0.15, 0, 1)[..., None]
+    lit = np.clip((n - np.roll(n, 14, 0)) * 9 + 0.5, 0, 1)[..., None]  # sisi bawah awan terang
+    cloud = P.lin("#7a5674") * (1 - lit) + P.lin("#ffb482") * lit
+    rgb = sky * (1 - 0.82 * c) + cloud * 0.82 * c
+    rgb += P.lin("#ffcf8a") * (np.exp(-((u - 0.60) / 0.16) ** 2 - ((v - 0.20) / 0.10) ** 2) * 0.55)[..., None]
+    for k, (base, amp, col) in enumerate(((0.33, 0.20, "#b0706a"), (0.275, 0.16, "#6d4a60"), (0.215, 0.11, "#33283a"))):
+        line = P.fbm(64, W, 41 + k * 7, 1.75)[20]
+        line = base + amp * (line - line.mean()) / (line.max() - line.min()) * 1.2
+        m = np.clip((line[None] - v) * H / 2, 0, 1)[..., None]
+        rgb = rgb * (1 - m) + P.lin(col) * m
+    return P.image_from("senja", np.flipud(rgb).copy())
 
 
-def take(place):
-    desk = P.DEVICE == "desktop"
-    place(z=0.0022, explode=0, screen="screen-kantor.png", glow=1.25)
-    ripples()
-    others()  # sebelum screen(): salinannya memakai bahan layar yang belum diubah
-    screen()
+def text_on_drum(text, size, r, z, material):
+    cu = bpy.data.curves.new("nama", "FONT")
+    cu.body, cu.size, cu.extrude, cu.align_x, cu.align_y = text, size, 0.0006, "CENTER", "CENTER"
+    cu.font = bpy.data.fonts.load(str(L.FONT))
+    cu.space_character = 1.1
+    o = bpy.data.objects.new("nama_teks", cu)
+    bpy.context.scene.collection.objects.link(o)
+    bpy.context.view_layer.update()
+    mesh = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    bpy.data.objects.remove(o)
+    for q in mesh.vertices:
+        a, d = q.co.x / r, r + q.co.z
+        q.co = (d * math.sin(a), -d * math.cos(a), z + q.co.y)
+    mesh.materials.clear()
+    mesh.materials.append(material)
+    bpy.context.scene.collection.objects.link(bpy.data.objects.new("nama", mesh))
 
-    # Kantor: cahaya yang sama dengan ruang Kantor, supaya leburannya tidak terlihat
-    group(0, [(24, 1), (64, 0)], lambda: P.rim("#4a80ff", "#e6eeff", 30, 9))
 
-    def anggaran():
-        P.backdrop("#ffb27a", "#ff6a1a", "#7a2606", 1.7, center=(0, 0.88), radius=0.56, seed=71, shaft=0.0).visible_camera = False
-        cx, cy, r = L.DIAL[P.DEVICE]
-        lo, hi = L.ARC
-        base, major = P.emission("skala", "#8f8a86", 0.55), P.emission("skala_besar", "#f4ece4", 1.3)
-        for i in range(81):
-            a, big = lo + (hi - lo) * i / 80, i % 10 == 0
-            ln = 0.024 if big else 0.012
-            q = r + 0.016 + ln / 2
-            P.box("skala", (ln, 0.0016 if big else 0.0009, 0.0008), (cx + q * math.cos(a), cy + q * math.sin(a), 0.0022), major if big else base, (0, 0, a), 0)
-        P.tube("jalur", [(cx + r * math.cos(a), cy + r * math.sin(a), 0.002) for a in (lo + (hi - lo) * i / 48 for i in range(49))], 0.0011, base, taper=False)
-        P.rim("#ff8a4a", "#fff0e2", 20, 10, 5, 5)
-    group(ANGGARAN, [(26, 0), (62, 1), (ANGGARAN + 12, 1), (ANGGARAN + 40, 0)], anggaran)
+def cta(place):
+    place(z=0, explode=0, screen="screen-wallpaper.png", glow=1.5)
+    inside()
+    laptop, set_to = bpy.data.objects["laptop"], layers()
+    warm_parts([(10, 1), (50, 0)])
+    top = 0.088
+    metal = B.mat("tumpuan", "#77787c", rough=0.26, metal=1.0)
+    P.cylinder("tumpuan_atas", 0.285, 0.058, (0, 0, 0.059), metal, bevel=0.004, seg=192)
+    P.cylinder("tumpuan_bawah", 0.36, 0.030, (0, 0, 0.015), metal, bevel=0.004, seg=192)
+    led = P.emission("garis", "#ff7a1a", 1.7)
+    for r, z in ((0.287, 0.0345), (0.362, 0.006)):
+        P.tube("garis", [(r * math.cos(math.tau * i / 160), r * math.sin(math.tau * i / 160), z) for i in range(161)], 0.0018, led, taper=False)
+    text_on_drum("SPECO", 0.026, 0.2856, 0.062, B.mat("nama", "#f4eee8", rough=0.5, emit="#fff4ea", emit_strength=0.5))
+    bpy.ops.mesh.primitive_plane_add(size=14)
+    floor = bpy.context.active_object
+    floor.name = "lantai"
+    floor.data.materials.append(B.mat("lantai", "#1b1a1c", rough=0.22, coat=0.4))
+    # dinding gelap berlubang gerbang; bingkai logam dan garis cahaya di tepi dalamnya
+    x, y, r, legs = (0.17, -0.62, 0.50, 0.24) if P.DEVICE == "desktop" else (0.0, -0.62, 0.52, 0.26)
+    wall, satin = B.mat("dinding", "#2b2a2d", rough=0.55, metal=0.3), B.mat("gerbang", "#8d8a8a", rough=0.28, metal=1.0)
+    strip = P.emission("garis_gerbang", "#ffb074", 2.2)
+    for name, a, b, depth, dz, m in (("dinding", 6, r + 0.10, 0.3, -0.3, wall), ("gerbang", r + 0.13, r, 0.34, -0.26, satin), ("garis_gerbang", r + 0.004, r - 0.004, 0.02, 0.05, strip)):
+        v, f = B.extrude_outline(B.arch_outline(a, b, legs, 96), depth)
+        B.obj_from_three(name, [(p + x, q, w + y + dz) for p, q, w in v], f, m, smooth=False)
+    m, nt, out = P.shader("senja")
+    em, tex = nt.nodes.new("ShaderNodeEmission"), nt.nodes.new("ShaderNodeTexImage")
+    tex.image = sunset()
+    em.inputs["Strength"].default_value = 0.95
+    nt.links.new(tex.outputs[0], em.inputs["Color"])
+    nt.links.new(em.outputs[0], out.inputs["Surface"])
+    w, h, d = 4.4, 2.64, 3.2
+    sky = P.mesh_obj("langit", [(-w / 2, d, -0.45), (w / 2, d, -0.45), (w / 2, d, h - 0.45), (-w / 2, d, h - 0.45)], [(0, 1, 2, 3)], m, False)
+    uv = sky.data.uv_layers.new(name="UVMap")
+    for i, c in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
+        uv.data[i].uv = c
+    P.area("rim_senja", (0.35, 0.95, 0.85), (1.0, 0.5), 30, "#ff9a5a", target=(0, 0, 0.15))
+    P.area("rim_kiri", (-1.0, -0.1, 0.7), (0.12, 1.0), 13, "#ffd9bd", target=(0, 0, 0.15))
+    P.area("rim_kanan", (1.1, -0.35, 0.6), (0.12, 1.0), 15, "#ffb27e", target=(0, 0, 0.15))
+    P.area("depan", (-0.4, -1.5, 1.2), (1.2, 0.8), 34, "#ffffff", target=(0, 0, 0.12), glossy=False)
+    group(SPAN, [(0, 1), (SPAN, 1)], lambda: P.dust("#ffd9b0", 2.5, 26, 33, spread=(0.4, 0.2, 0.15), center=(0.1, 0.25, 0.42), size=(0.0003, 0.0009)))
+    lamps = [(bpy.data.objects[n].data, bpy.data.objects[n].data.energy) for n in ("rim_senja", "rim_kiri", "rim_kanan")]
 
-    def rings():
-        r = L.DIAL[P.DEVICE][2]
-        for k, (rr, st) in enumerate(((r + 0.075, 0.5), (r + 0.16, 0.16))):
-            P.tube(f"cincin{k}", [(rr * math.cos(a), rr * math.sin(a), 0.002) for a in (math.tau * i / 96 for i in range(97))], 0.0010, P.emission(f"riak_{k}", "#ff7a2a", st), taper=False)
-    made = group(ANGGARAN, [(22, 0), (56, 1), (ANGGARAN + 12, 1), (ANGGARAN + 48, 0)], rings)
+    def step(g, o):
+        set_to(1 - key(g, (4, 0), (SPAN - 10, 1)))
+        laptop.location = (0, 0, top + 0.0022 + 0.05 * (1 - P.smooth((g - 14) / (SPAN - 16))))
+        laptop.rotation_euler = (0, 0, math.radians(-32 + 10 * ease(g / SPAN)))
+        for i, (q, e) in enumerate(lamps):
+            q.energy = e * (1 + 0.22 * math.sin(o + i * 2.1))
+        tex.texture_mapping.translation.x = 0.004 * math.sin(o)
+    STEPS.append(step)
+    P.world("#2a2022", 0.35)
 
-    def grow(g, o):  # riak laptop melebar menjadi cincin anggaran, lalu terus melebar sampai hilang
-        s = key(g, (18, 0.35), (ANGGARAN - 4, 1), (ANGGARAN + 4, 1), (ANGGARAN + 52, 1.9))
-        for q in made:
-            q.scale = (s, s, 1)
-    STEPS.append(grow)
 
-    def rekomendasi():
-        P.backdrop("#9dbcff", "#2a55c0", "#0a1746", 0.55, center=(0, 0.02), radius=0.34, seed=52, shaft=0.0)
-        band = P.silk_material("pita", "#c4d8ff", "#1f58f0", 1.0, 0.03, 2.6)
-        P.silk("kain", [(-1.50, 1.15, 0.40), (-0.85, 1.10, 0.22), (-0.30, 1.04, 0.17), (0.25, 1.04, 0.24), (0.80, 1.10, 0.20), (1.50, 1.15, 0.42)], (0.12, 0.09, 0.07, 0.08, 0.09, 0.12), band, 4, 2.4, 0.05, nu=560)
-        P.area("rim_belakang", (0, 1.25, 0.62), (2.2, 0.14), 30, "#7fa4ff", target=(0, 0.4, 0.12))
-        P.area("rim_kiri", (-1.35, 0.4, 0.45), (0.08, 0.9), 14, "#6f95ff", target=(-0.4, 0.5, 0.12))
-        P.area("rim_kanan", (1.35, 0.4, 0.45), (0.08, 0.9), 14, "#6f95ff", target=(0.4, 0.5, 0.12))
-        P.dust("#cfe0ff", 3, 18, 13, spread=(0.4, 0.1, 0.06), center=(0, 0.65, 0.22), size=(0.0003, 0.0008))
-    group(REKOMENDASI, [(ANGGARAN + 22, 0), (REKOMENDASI - 14, 1), (REKOMENDASI + 12, 1), (REKOMENDASI + 46, 0)], rekomendasi)
+# ------------------------------------------------------------------ gambar diam untuk bagian web
 
-    def pilihan():  # sorot hangat: jatuh pada satu laptop sesudah semuanya terlihat
-        P.spot("sorot", (0.10, 0.18, 1.5), (0, -0.02, 0.05), 100, "#fff0dc", 16, 0.6, 0.03)
-        warm = P.area("khusus", (0, 0.32, 0.62), (0.34, 0.08), 22, "#ffd0a0", target=(0, 0, 0.14))
-        only = bpy.data.collections.new("pilihan")
-        for o in bpy.data.objects["laptop"].children_recursive:
-            only.objects.link(o)
-        warm.light_linking.receiver_collection = only
-    group(REKOMENDASI, [(REKOMENDASI - 34, 0), (REKOMENDASI - 4, 1), (REKOMENDASI + 10, 1), (REKOMENDASI + 44, 0)], pilihan)
+def still(path, size, transparent=False):
+    sc = bpy.context.scene
+    sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = *size, 100
+    sc.render.film_transparent = transparent
+    st = sc.render.image_settings
+    st.file_format, st.color_mode, st.color_depth = "PNG", "RGBA" if transparent else "RGB", "8"
+    sc.render.filepath = str(path)
+    bpy.context.view_layer.update()
+    bpy.ops.render.render(write_still=True)
+    print("PERSONA", Path(path).stem, flush=True)
 
-    def bandingkan():
-        x = 0.455 if desk else 0.158
-        P.area("rim_belakang", (0, 0.85, 0.60), (1.7, 0.12), 14, "#f2f4ff", target=(0, 0, 0.12))
-        P.area("rim_kiri", (-x - 0.62, 0.32, 0.42), (0.08, 0.8), 18, "#5d8cff", target=(-x, 0, 0.1))
-        P.area("rim_kanan", (x + 0.62, 0.32, 0.42), (0.08, 0.8), 18, "#ff6a3c", target=(x, 0, 0.1))
-        P.area("atas", (0, -0.05, 1.2), (1.3, 0.25), 8, "#ffffff", target=(0, 0, 0))
-        cool = P.silk_material("sejuk", "#bcd6ff", "#1f5cf0", 1.05, 0.04, 2.7)
-        warm = P.silk_material("hangat_kain", "#ffc08a", "#ff3a12", 1.0, 0.04, 2.8)
-        xs = (0.96, 0.84, 0.72, 0.58, 0.40) if desk else (0.44, 0.34, 0.21, 0.09, 0.01)
-        zs = ((0.44, 0.84), (0.44, 0.64), (0.42, 0.45), (0.42, 0.25), (0.44, 0.05)) if desk else ((0.44, 0.62), (0.44, 0.44), (0.42, 0.30), (0.42, 0.14), (0.44, 0.03))
-        for side, m, sd in ((-1, cool, 3), (1, warm, 3)):
-            P.silk("kain", [(side * a, y, z) for a, (y, z) in zip(xs, zs)], (0.10, 0.13, 0.12, 0.08, 0.03), m, sd, 2.4, 0.05)
-    group(BANDINGKAN, [(REKOMENDASI + 26, 0), (BANDINGKAN - 10, 1), (BANDINGKAN + 12, 1), (BANDINGKAN + 44, 0)], bandingkan)
 
-    def penutup():
-        P.backdrop("#ffffff", "#c3cbd8", "#39404c", 0.60, center=(0, 0.08), radius=0.25, seed=81, shaft=0.0)
-        light = P.silk_material("cahaya", "#ffffff", "#8fa0b8", 1.0, 0.03, 2.7)
-        for side in (-1, 1):
-            P.silk("kain", [(0.05 * side, 0.42, 0.04), (0.30 * side, 0.44, 0.12), (0.52 * side, 0.44, 0.30), (0.70 * side, 0.44, 0.46), (1.05 * side, 0.44, 0.72)], (0.02, 0.06, 0.10, 0.11, 0.15), light, 3, 2.4, 0.05)
-        P.rim("#ffffff", "#ffffff", 40, 12, 5, 8)
-        P.dust("#ffffff", 2.5, 14, 16, spread=(0.3, 0.1, 0.05), center=(0, 0.35, 0.14), size=(0.0003, 0.0007))
-    group(PENUTUP, [(BANDINGKAN + 26, 0), (PENUTUP - 10, 1)], penutup)
-    P.world("#07080c", 0.3)
+SCREENS = ["screen-kantor.png", "screen-kreator.png", "screen-mahasiswa.png", "screen-gamer.png", "screen-wallpaper.png"]
 
+
+def shelf(place):
+    """Deretan laptop terbuka di ruang gelap; layarnya menyala atau mati."""
+    place(z=0, explode=0, screen=SCREENS[0], glow=0)
+    bpy.ops.mesh.primitive_plane_add(size=30)
+    bpy.context.active_object.name = "meja"
+    bpy.context.active_object.data.materials.append(B.mat("meja", "#0c0c0e", rough=0.9))
+    P.area("besar", (-3.5, -1.0, 3.0), (2, 3), 700, "#fff2e6", target=(0, 0, 0))
+    P.area("isi", (3.5, 1.5, 2.5), (2, 2), 420, "#c9d6ff", target=(0, 0, 0))
+    P.world("#6a6d75", 0.7)
+
+
+def product(place):
+    place(z=0, explode=0, screen="screen-kantor.png", glow=1.3)
+    P.area("rim_belakang", (0.1, 0.9, 0.9), (1.4, 0.3), 26, "#ffffff", target=(0, 0, 0.1))
+    P.area("rim_kiri", (-0.95, 0.1, 0.5), (0.3, 1.0), 14, "#ffffff")
+    P.area("rim_kanan", (0.95, 0.0, 0.5), (0.3, 1.0), 12, "#ffffff")
+    P.area("depan", (-0.4, -1.3, 0.9), (0.9, 0.6), 14, "#ffffff", glossy=False)
+    P.world("#ffffff", 0.5)
+
+
+def pictures():
+    dst = OUT / "gambar"
+    dst.mkdir(parents=True, exist_ok=True)
+    tilt, px, py = 38, 0.40, 0.46  # kamera ortografis lurus dari depan: tiap kolom tetap tegak, jadi bisa dipotong per kolom
+    for device, cols, rows in (("desktop", 12, 5), ("mobile", 6, 7)):
+        for lit in (False, True):
+            P.DEVICE = "desktop"
+            cam = P.build("shelf")
+            laptop = bpy.data.objects["laptop"]
+            laptop.rotation_euler = (0, 0, 0)
+            for i in range(cols * (rows + 2)):  # dua baris tambahan mengisi tepi atas dan bawah gambar
+                loc = ((i % cols - (cols - 1) / 2) * px, (i // cols - (rows + 1) / 2) * py, 0)
+                L.clone(f"l{i}", loc, 0, SCREENS[(i * 2 + i // cols * (2 if cols == 12 else 4)) % 5], 1.25 if lit else 0.0)
+            for o in [laptop, *laptop.children_recursive]:
+                o.hide_render = True
+            cam.data.type, cam.data.sensor_fit, cam.data.ortho_scale = "ORTHO", "HORIZONTAL", cols * px
+            cam.data.dof.use_dof = False
+            a = math.radians(tilt)
+            cam.rotation_mode, cam.rotation_euler = "XYZ", (math.pi / 2 - a, 0, 0)
+            cam.location = (0, -6 * math.cos(a), 0.09 + 6 * math.sin(a))
+            w = 1920 if device == "desktop" else 900
+            still(dst / f"deret-{device}{'-nyala' if lit else ''}.png", (w, round(w * rows * py * math.sin(a) / (cols * px))))
+    for name, image, dark, yaw in (("pilihan", "screen-kantor.png", False, 24), ("pesaing", "screen-kreator.png", True, -24)):
+        cam = P.build("product")
+        if dark:
+            P.dark_laptop()
+        B.set_screen(image)
+        bpy.data.objects["laptop"].rotation_euler = (0, 0, math.radians(yaw))
+        B.set_camera(cam, (0, 0.24, 1.25), (0, 0.095, 0), 17)
+        still(dst / f"{name}.png", (1100, 760), True)
+
+
+# ------------------------------------------------------------------ jalankan
 
 def office(place):
     P.kantor(place)
     STEPS.extend(lambda g, o, f=f: f(g, o) for f in list(P.ANIM))
 
+    def step(g, o):
+        q = bpy.data.objects["laptop"]
+        q.location = (0, 0, 0.0022 + 0.035 * P.smooth((g - 8) / 50))
+        q.rotation_euler = (0, 0, math.radians(P.YAW - 8 * ease(g / SPAN)))
+    STEPS.append(step)
 
-def build(name, device):
-    P.DEVICE = device
-    STEPS.clear()
-    cam = P.build(name)
+
+def points(cam, device):
+    """Letak komponen di gambar penuh saat terurai, untuk garis penunjuk di web."""
     sc = bpy.context.scene
-    if device == "mobile":  # HP: tidak ada debu di belakang teks (atas bingkai)
-        for o in [o for o in sc.objects if o.name.startswith("k_bola")]:
-            for g in ((0,) if name == "ruang" else (REKOMENDASI, PENUTUP)):
-                move(cam, g)
-                sc.render.resolution_x, sc.render.resolution_y = P.RES[device]
-                bpy.context.view_layer.update()
-                if 1 - world_to_camera_view(sc, cam, o.location).y < 0.40:
-                    o["buang"] = True
-                    o.hide_render = True
-    return cam
+    w, h = P.RES[device]
+    out = {}
+    for name, part in (("ram", "ram_0"), ("ssd", "ssd"), ("prosesor", "cpu_die"), ("baterai", "battery")):
+        o = bpy.data.objects[part]
+        v = world_to_camera_view(sc, cam, o.matrix_world @ (sum((Vector(c) for c in o.bound_box), Vector()) / 8))
+        out[name] = [round(v.x * w), round((1 - v.y) * h)]
+    f = OUT / "titik.json"
+    data = json.loads(f.read_text()) if f.exists() else {}
+    data[device] = out
+    f.write_text(json.dumps(data))
+    print("TITIK", device, out, flush=True)
 
 
 def main():
-    P.VIEWS.update(L.CAMERA)
-    P.VIEWS["take"] = L.CAMERA["penutup"]
-    P.STILL.add("penutup")
-    P.WORLDS.update(take=take, ruang=office)
-    P.EXPOSURE.update(take=0.2, ruang=0.2)
+    P.VIEWS.update(bedah=L.CAMERA["penutup"], cta=L.CAMERA["penutup"], shelf=L.CAMERA["penutup"], product=L.CAMERA["penutup"])
+    P.WORLDS.update(bedah=bedah, cta=cta, kantor=office, shelf=shelf, product=product)
+    P.EXPOSURE.update(bedah=0.2, cta=0.2, shelf=0.0, product=0.0)
+    want = B.arg("--bagian", "kantor,bedah,cta,gambar").split(",")
+    if "gambar" in want and "--loop" not in sys.argv:
+        pictures()
     picks = set()
-    for part in B.arg("--frames", "0-360").split(","):
+    for part in B.arg("--frames", f"0-{SPAN}").split(","):
         lo, _, hi = part.partition("-")
         picks.update(range(int(lo), int(hi or lo) + 1))
-    loops = "--loop" in sys.argv
     for device in B.DEVICES:
-        for name in ("ruang", "take"):
-            if loops:
-                jobs = [(k * SPAN, 2 * math.pi * j / LOOP, "loop", k * LOOP + j) for k in ((0,) if name == "ruang" else (1, 2, 3, 4)) for j in range(LOOP)]
+        for name in [n for n in ("kantor", "bedah", "cta") if n in want]:
+            if "--loop" in sys.argv:
+                jobs = [(0 if name == "kantor" else SPAN, 2 * math.pi * j / LOOP, j) for j in range(LOOP)]
             else:
-                jobs = [(g, 0.0, "kantor" if name == "ruang" else "seq", g) for g in sorted(picks) if (name == "ruang") == ("--kantor" in sys.argv) and (name == "take" or g < KANTOR_END)]
-            if not jobs:
-                continue
-            cam = build(name, device)
-            for g, o, kind, n in jobs:
+                jobs = [(g, 0.0, g) for g in sorted(picks) if name != "kantor" or g < KANTOR_END]
+            P.DEVICE = device
+            STEPS.clear()
+            cam = P.build(name)
+            dst = OUT / (f"{name}-loop" if "--loop" in sys.argv else name) / device
+            dst.mkdir(parents=True, exist_ok=True)
+            for g, o, n in jobs:
                 for step in STEPS:
                     step(g, o)
-                move(cam, g)
-                dst = OUT / kind / device
-                dst.mkdir(parents=True, exist_ok=True)
+                fly(cam, CTA if name == "cta" else BEDAH, g)
                 P.render_to(dst / f"{n:04d}.png", P.RES[device])
+                if name == "bedah" and g == SPAN and o == 0:
+                    points(cam, device)
 
 
 if __name__ == "__main__":

@@ -116,14 +116,16 @@ Hero (usulan Fahren): laptop tertutup berlogo SPECO di alas
   Contoh laptop memakai profil Kantor. Optimasi perangkat (video, uji HP) dikerjakan di akhir. Polesan tampilan: layar
   penutup menampilkan pertanyaan anggaran wizard (`screen-tanya.png`), laptop pilihan punya cahaya hangat sendiri, dan
   cincin anggaran tinggal dua; selebihnya riak air.
-- **Draf alur sesudah persona, 27 Des 2026** (`/dev/alur`; arah disetujui Fahren, hasil **belum** disetujui). Hero sampai
-  Kantor tetap memakai zoom. Sesudah itu satu pengambilan gambar tanpa potongan dengan satu laptop yang sama: kamera
-  mundur dan naik (anggaran), turun ke depan sementara laptop lain muncul dari air (rekomendasi), menyamping dan
-  pesaingnya maju (bandingkan), kembali ke tengah (penutup), lalu satu zoom ke pertanyaan pertama. Anggaran dipindah
-  **sebelum** rekomendasi supaya ceritanya sama dengan cara kerja SPECO: kebutuhan, batas, satu yang cocok beserta
-  alasannya, bandingkan, mulai. Kamera mengikuti scroll; scroll yang berhenti diluncurkan ke bagian terdekat. Berkas:
-  `landing_take.py`, `grade_take.py`, `components/studio/take/`. Gambar drafnya (`public/studio/take/`) resolusi rendah
-  dan tidak masuk git.
+- **Draf alur sesudah persona, 27 Des 2026** (`/dev/alur`; arah dari Fahren, hasil **belum** disetujui). Hero sampai
+  Kantor tetap memakai zoom. Sesudah itu: (1) laptop Kantor yang sama terangkat dan **dibedah** menjadi empat lapisan
+  (konsep `LAYERS_V3` landing lama), dengan garis oranye solid ke kebutuhan profil Kantor; (2) **anggaran tanpa 3D**,
+  bagian web terang yang naik menutupi panggung, gambar deretan laptop melebar saat digulir dan layarnya menyala sesuai
+  bagian katalog yang masuk anggaran; (3) rekomendasi dan perbandingan digabung menjadi satu bagian web biasa (tafsiran,
+  menunggu persetujuan Fahren); (4) **CTA 3D**: lapisan terpasang lagi di tumpuan SPECO, di depan gerbang dengan langit
+  senja. Gambar referensi Fahren hanya konsep; UI dan angkanya tidak ditiru. Ruang Kantor harus selesai dilebur sebelum
+  laptop terurai (`FADE` di `grade_take.py`), kalau tidak tampak dua laptop bertumpuk. Versi sebelumnya (satu kamera
+  tanpa potongan sampai pertanyaan pertama) ada di commit `54e4432`. Berkas: `landing_take.py`, `grade_take.py`,
+  `components/studio/take/`. Gambar drafnya (`public/studio/take/`) resolusi rendah dan tidak masuk git.
 - **Contoh "Satu laptop, banyak dunia", 27 Des 2026** (Fahren: "buat contohnya"; **belum** dipakai di `/`, menunggu
   persetujuan arah): `/dev/persona` berisi empat dunia (gamer, kreator, mahasiswa, kantor) dengan laptop dan kamera
   yang sama. (1) Khusus adegan persona, latar gelap dan cahaya berwarna boleh, tetapi hanya sebagai cahaya di dalam

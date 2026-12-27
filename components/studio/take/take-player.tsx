@@ -28,7 +28,28 @@ export interface TakeState {
   rest: boolean
 }
 
-export function TakePlayer({ root, stations, paused, onState }: { root: RefObject<HTMLDivElement | null>; stations: number; paused: boolean; onState: (s: TakeState) => void }) {
+export function TakePlayer({
+  root,
+  base,
+  stations,
+  before: lead = 0,
+  after: tail = 0,
+  firstLoop = 0,
+  paused,
+  onState,
+}: {
+  root: RefObject<HTMLDivElement | null>
+  /** Folder berisi seq/ dan loop/. */
+  base: string
+  stations: number
+  /** Jarak scroll (svh) panggung diam sebelum bingkai pertama dan sesudah bingkai terakhir: saat bagian lain menutupinya. */
+  before?: number
+  after?: number
+  /** Bagian pertama yang punya gambar berputar; sebelumnya cukup gambar diam. */
+  firstLoop?: number
+  paused: boolean
+  onState: (s: TakeState) => void
+}) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const pausedRef = useRef(paused)
   const wake = useRef<() => void>(() => {})
@@ -71,7 +92,7 @@ export function TakePlayer({ root, stations, paused, onState }: { root: RefObjec
 
     const load = async (id: string) => {
       if (files.has(id)) return
-      const res = await fetch(`/studio/take/${id}.webp`, { signal }).catch(() => null)
+      const res = await fetch(`${base}/${id}.webp`, { signal }).catch(() => null)
       const file = res?.ok ? await res.blob().catch(() => null) : null
       if (file) files.set(id, file)
     }
@@ -160,7 +181,8 @@ export function TakePlayer({ root, stations, paused, onState }: { root: RefObjec
         speed = 0
       }
       const rest = settled && pos === k * SPAN
-      const live = rest && k < stations - 1 && !reduced
+      const box = wrap.getBoundingClientRect()
+      const live = rest && k >= firstLoop && !reduced && box.top < window.innerHeight && box.bottom > 0
       const ready = live && !pausedRef.current && images.has(ring(k, Math.floor(phase))) && images.has(ring(k, Math.floor(phase) + 1))
       if (live && ready) {
         mix = Math.min(1, mix + dt / 0.6)
@@ -179,13 +201,18 @@ export function TakePlayer({ root, stations, paused, onState }: { root: RefObjec
       if (!raf && !signal.aborted) raf = requestAnimationFrame(tick)
     }
 
-    const length = () => wrap.offsetHeight - window.innerHeight
-    const goal = () => Math.min(1, Math.max(0, -wrap.getBoundingClientRect().top / length())) * last
+    const length = () => wrap.offsetHeight - window.innerHeight * (1 + (lead + tail) / 100)
+    const offset = () => (window.innerHeight * lead) / 100
+    /** 0-1 di dalam jatah bingkai; di luar itu panggung sedang ditutupi atau dibuka bagian lain. */
+    const progress = () => (-wrap.getBoundingClientRect().top - offset()) / length()
+    const goal = () => Math.min(1, Math.max(0, progress())) * last
 
     const finish = () => {
       if (touching) return
       const start = from
       from = -1
+      const p = progress()
+      if (p <= 0 || p >= 1) return
       const k = Math.round(target / SPAN)
       const home = Math.round(start / SPAN)
       let to = k
@@ -197,7 +224,7 @@ export function TakePlayer({ root, stations, paused, onState }: { root: RefObjec
       auto = true
       target = to * SPAN
       const top = wrap.getBoundingClientRect().top + window.scrollY
-      window.scrollTo({ top: top + (length() * target) / last, behavior: "instant" })
+      window.scrollTo({ top: top + offset() + (length() * target) / last, behavior: "instant" })
       request()
     }
 
@@ -210,6 +237,10 @@ export function TakePlayer({ root, stations, paused, onState }: { root: RefObjec
       auto = false
       if (from < 0) from = target
       if (g !== target) dir = g > target ? 1 : -1
+      if (g === target && g === pos) {
+        request() // di luar jatah bingkai: cukup bangunkan putaran bila panggung terlihat lagi
+        return
+      }
       target = g
       gliding = false
       request()
@@ -227,7 +258,7 @@ export function TakePlayer({ root, stations, paused, onState }: { root: RefObjec
     /** Bagian yang sedang dilihat dulu, lalu ke luar. */
     const loadAll = async () => {
       const near = [...Array(last + 1).keys()].sort((a, b) => Math.abs(a - pos) - Math.abs(b - pos)).map(seq)
-      const rings = reduced ? [] : Array.from({ length: (stations - 1) * LOOP }, (_, i) => ring(Math.floor(i / LOOP), i))
+      const rings = reduced ? [] : Array.from({ length: (stations - firstLoop) * LOOP }, (_, i) => ring(firstLoop + Math.floor(i / LOOP), i))
       const queue = [...Array(stations).keys()].map((k) => seq(k * SPAN)).concat(reduced ? [] : near, rings).values()
       await Promise.all(
         Array.from({ length: 8 }, async () => {
@@ -265,7 +296,7 @@ export function TakePlayer({ root, stations, paused, onState }: { root: RefObjec
       cancelAnimationFrame(raf)
       images.forEach((img) => img.close())
     }
-  }, [root, stations, last, onState])
+  }, [root, base, stations, lead, tail, firstLoop, last, onState])
 
   return <canvas ref={canvas} aria-hidden="true" className="ps-canvas" />
 }
