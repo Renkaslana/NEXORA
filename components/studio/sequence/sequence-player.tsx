@@ -28,6 +28,9 @@ export function seqFrameSrc(device: "desktop" | "mobile", p: number) {
 }
 
 const STRIDES = [16, 8, 4, 2, 1]
+/** Setelah scroll diam selama ini, campuran dua frame dirapatkan ke satu frame utuh supaya gambar diam tajam. */
+const IDLE_MS = 120
+const SETTLE_MS = 240
 const pad = (n: number, w: number) => String(n).padStart(w, "0")
 
 /** p → posisi frame pecahan; jarak p antar-frame tidak seragam (lihat seq-manifest). */
@@ -89,6 +92,11 @@ export function SequencePlayer({
     if (!el || !ctx) return
     let cancelled = false
     let raf = 0
+    let movedAt = -Infinity
+    let paintedAt = 0
+    /** 0 = campuran penuh (bergerak), 1 = satu frame utuh (diam). */
+    let settle = 1
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
     frames.current = Array(SEQ.frames).fill(null)
     dial.current = Array(SEQ.dialFrames).fill(null)
 
@@ -98,7 +106,14 @@ export function SequencePlayer({
     }
 
     const paint = () => {
+      cancelAnimationFrame(raf)
       raf = 0
+      const now = performance.now()
+      const idle = now - movedAt >= IDLE_MS
+      const step = reduced ? 1 : Math.min(50, now - paintedAt) / SETTLE_MS
+      settle = Math.min(1, Math.max(0, settle + (idle ? step : -step)))
+      paintedAt = now
+      if (settle < 1) request()
       const w = el.width
       const h = el.height
       const p = studioClock.p
@@ -122,7 +137,9 @@ export function SequencePlayer({
         return
       }
       drawCover(ctx, frames.current[lo]!, w, h, 1)
-      drawCover(ctx, frames.current[hi]!, w, h, (x - lo) / (hi - lo))
+      const t = x - lo
+      const alpha = t + (Math.round(t) - t) * settle
+      if (alpha > 0) drawCover(ctx, frames.current[hi]!, w, h, alpha)
     }
     const request = () => {
       if (!raf) raf = requestAnimationFrame(paint)
@@ -138,7 +155,12 @@ export function SequencePlayer({
     resize()
     const ro = new ResizeObserver(resize)
     ro.observe(el)
-    const off = onClock(request)
+    // Jam sudah berdetak di dalam rAF (ticker GSAP), jadi gambar langsung. Menunda ke rAF berikutnya membuat
+    // permintaan kedua diabaikan dan sekuens hanya tergambar tiap dua frame layar.
+    const off = onClock(() => {
+      movedAt = performance.now()
+      paint()
+    })
 
     const src = (i: number) => `${SEQ.base}/${device}/${pad(i, 4)}.webp`
     ;(async () => {

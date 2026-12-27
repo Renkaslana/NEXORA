@@ -89,6 +89,11 @@ Urutan section: hero → "Satu budget. Banyak kemungkinan." → Cara Kerja → p
   (dulu jadi kotak putih); dinding dan lis cahaya menerus, logam lebih gelap, oranye tidak lagi pucat; (5) `scrub`
   0,2 saat Lenis aktif; (6) teks panggung lebih pekat (`STAGE_INK`) supaya lolos AA di atas render. Render akhir
   terpasang 27 Des 2026 di `public/studio/seq` (1600×1000 dan 720×1558, WebP kualitas 78, 12,2 MB total); draf dihapus.
+- **Pemutar & tata letak landing, 27 Des 2026**: (1) `sequence-player.tsx` menggambar langsung di detak jam (sudah di
+  dalam rAF GSAP); versi lama menunda ke rAF berikutnya sehingga hanya tiap dua frame layar tergambar; (2) saat scroll
+  diam, campuran dua frame dirapatkan ke satu frame utuh (120 ms + 240 ms) supaya tidak berbayang; (3) indeks section
+  tampil mulai 1280 px, angkanya mulai 1400 px; (4) judul 03/04 lebih lebar dan mengikuti tinggi layar supaya teks
+  tidak menimpa laptop di 1366×768; tabel 04 berlatar kartu di bawah 1280 px.
 - **Polish visual landing, 17 Des 2026** (keputusan Fahren, mendekati gambar referensi): (1) aksen oranye di objek
   3D berupa garis/cincin oranye **solid tanpa pendar** (tanpa bloom/halo; aturan no-glow tetap); (2) ruang menjadi
   **interior arsitektur** ala referensi (langit-langit melengkung, lengkung, kolom, lantai mengilap), dibuat di

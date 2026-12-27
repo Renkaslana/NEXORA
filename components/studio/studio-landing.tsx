@@ -49,6 +49,16 @@ function Title({ id }: { id: SceneId }) {
 }
 
 /** `accent`: bagian judul berwarna oranye (seperti referensi); untuk hero hanya titiknya. */
+/**
+ * Lebar judul di panggung per section. 03 dan 04 dilonggarkan supaya barisnya lebih sedikit: di layar pendek
+ * (1366×768) baris tambahan mendorong teks isi menimpa layar laptop kiri.
+ */
+const STAGE_TITLE: Partial<Record<SceneId, { box: string; title: string; body: string }>> = {
+  rekomendasi: { box: "md:max-w-[34vw]", title: "md:max-w-[20ch] md:text-balance", body: "xl:max-w-[min(38ch,24vw)]" },
+  bandingkan: { box: "md:max-w-[46vw]", title: "md:max-w-[18ch]", body: "" },
+}
+const STAGE_TITLE_BASE = { box: "md:max-w-[30vw]", title: "", body: "xl:max-w-[min(38ch,24vw)]" }
+
 const COPY: Record<SceneId, { title: string; accent?: string; body: string }> = {
   hero: {
     title: "Temukan laptop yang tepat untukmu",
@@ -319,7 +329,7 @@ function CompareTable({ profileId }: { profileId: LandingProfileId }) {
     { label: "Keunggulan", cell: (l) => l.pro ?? "–" },
   ]
   return (
-    <div className="pointer-events-auto absolute inset-x-5 bottom-[4svh] rounded-2xl bg-plate/95 p-3 text-[13px] md:inset-x-auto md:top-[13svh] md:right-[5.5vw] md:bottom-auto md:max-h-none md:w-[min(34vw,460px)] md:overflow-visible md:bg-transparent md:p-0">
+    <div className="pointer-events-auto absolute inset-x-5 bottom-[4svh] rounded-2xl bg-plate/95 p-3 text-[13px] md:inset-x-auto md:top-[13svh] md:right-[5.5vw] md:bottom-auto md:max-h-none md:w-[40vw] md:overflow-visible xl:w-[min(34vw,460px)] xl:bg-transparent xl:p-0">
       <table className="w-full table-fixed border-collapse md:text-sm">
         <caption className="sr-only">
           Perbandingan {a.name} dan {b.name}
@@ -494,7 +504,7 @@ function LiveStudio({
       <nav
         aria-label="Bagian halaman"
         inert={pastStage}
-        className={`fixed top-1/2 right-[1.6vw] z-30 hidden -translate-y-1/2 flex-col gap-1 transition-opacity duration-300 lg:flex ${pastStage ? "opacity-0" : ""}`}
+        className={`fixed top-1/2 right-[1.6vw] z-30 hidden -translate-y-1/2 flex-col gap-1 transition-opacity duration-300 xl:flex ${pastStage ? "opacity-0" : ""}`}
       >
         {SCENES.map((s, i) => (
           <button
@@ -505,7 +515,10 @@ function LiveStudio({
             className="group flex h-9 items-center justify-end gap-2 rounded-full px-2 font-lab-mono text-xs focus-visible:outline-2 focus-visible:outline-pointer"
           >
             <span className="sr-only">{s.label}</span>
-            <span aria-hidden className={scene === s.id ? "text-lab-ink" : "text-lab-soft group-hover:text-lab-ink"}>
+            <span
+              aria-hidden
+              className={`hidden min-[1400px]:inline ${scene === s.id ? "text-lab-ink" : "text-lab-soft group-hover:text-lab-ink"}`}
+            >
               {String(i + 1).padStart(2, "0")}
             </span>
             <span
@@ -552,11 +565,15 @@ function LiveStudio({
                   <HeroCopy />
                 </div>
               ) : (
-                <div className="absolute inset-x-5 top-[10svh] md:inset-x-auto md:top-[12svh] md:left-[5.5vw] md:max-w-[30vw]">
-                  <h2 className="max-w-[16ch] text-[8.6vw] leading-[1.04] font-bold tracking-[-0.03em] md:text-[min(3.4vw,52px)]">
+                <div className={`absolute inset-x-5 top-[10svh] md:inset-x-auto md:top-[12svh] md:left-[5.5vw] ${(STAGE_TITLE[s.id] ?? STAGE_TITLE_BASE).box}`}>
+                  <h2
+                    className={`max-w-[16ch] text-[8.6vw] leading-[1.04] font-bold tracking-[-0.03em] md:text-[min(3.4vw,52px,5.2svh)] ${(STAGE_TITLE[s.id] ?? STAGE_TITLE_BASE).title}`}
+                  >
                     <Title id={s.id} />
                   </h2>
-                  <p className="mt-3 max-w-[38ch] text-base text-lab-soft md:mt-4 md:max-w-[min(38ch,24vw)]">{COPY[s.id].body}</p>
+                  <p
+                    className={`mt-3 max-w-[38ch] text-base text-lab-soft md:mt-4 md:text-[15px] xl:text-base ${(STAGE_TITLE[s.id] ?? STAGE_TITLE_BASE).body}`}
+                  >{COPY[s.id].body}</p>
                   {s.id === "kebutuhan" ? <ProfilePicker profileId={profileId} onProfile={setProfileId} /> : null}
                   {s.id === "final" ? <FinalActions /> : null}
                 </div>
