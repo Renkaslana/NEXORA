@@ -2,7 +2,6 @@
 
 import Link from "next/link"
 import { Fragment, type ReactNode } from "react"
-import { Wordmark } from "@/components/layout/navbar"
 import { Slider } from "@/components/ui/slider"
 import { getWizardOptions } from "@/lib/api"
 import { rupiahToWords } from "@/lib/format"
@@ -34,13 +33,6 @@ function Scene({ id, label, active, children }: { id: string; label: string; act
 export function Pembuka({ active }: { active: boolean }) {
   return (
     <Scene id="pembuka" label="Pembuka" active={active}>
-      <header className="ls-header">
-        <Wordmark tone="cobalt" />
-        <nav aria-label="Utama">
-          <Link href="/katalog">Katalog</Link>
-          <Link href="/bandingkan">Bandingkan</Link>
-        </nav>
-      </header>
       <div className="ls-copy">
         <h1 className="ls-title">Temukan laptop yang tepat untukmu</h1>
         <p className="ls-body">Ceritakan kebutuhanmu. SPECO mencari laptop yang sesuai dengan aktivitas dan anggaranmu.</p>

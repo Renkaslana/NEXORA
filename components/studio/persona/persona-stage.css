@@ -207,6 +207,16 @@
 .ps-cta:focus-visible {
   outline-color: #ff6a1a;
 }
+@media (max-width: 359px) {
+  .ps-nav {
+    padding: 4px;
+  }
+  .ps-nav button {
+    gap: 4px;
+    padding: 0 6px;
+    letter-spacing: -0.02em;
+  }
+}
 /* HP: kanan atas, sejajar judul; desktop: kanan bawah. */
 .ps-pause {
   position: absolute;

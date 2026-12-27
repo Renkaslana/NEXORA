@@ -8,6 +8,7 @@ import { PersonaCopy, WORLDS } from "../persona/persona-stage"
 import { Bawah, Bedah, FRAMES_SVH, PauseButton, START } from "../take/alur-stage"
 import { AnggaranWeb } from "../take/alur-web"
 import { TakePlayer, type TakeState } from "../take/take-player"
+import { LandingNav } from "./landing-nav"
 import { Pembuka } from "./landing-sections"
 
 /**
@@ -59,9 +60,12 @@ export function LandingStage({ profiles }: { profiles: LandingProfile[] }) {
 
   return (
     <>
+      <LandingNav web={web} />
       <div className="relative" style={{ height: `${200 + FLIGHT_SVH + FRAMES_SVH}svh` }}>
         <div ref={flight} aria-hidden className="ls-range-mark" style={{ top: 0, height: `${100 + FLIGHT_SVH}svh` }} />
         <div ref={teardown} aria-hidden className="ls-range-mark" style={{ top: `${FLIGHT_SVH}svh`, height: `${200 + FRAMES_SVH}svh` }} />
+        {/* Tujuan tautan "Cara Kerja": bagian isi laptop, dengan kamera sudah berhenti. */}
+        <div id="cara-kerja" aria-hidden className="ls-range-mark" style={{ top: `${FLIGHT_SVH + FRAMES_SVH}svh` }} />
         <div
           className="ps-stage ls-stage"
           onTouchStart={(e) => {

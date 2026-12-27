@@ -116,8 +116,13 @@ Hero (usulan Fahren): laptop tertutup berlogo SPECO di alas
   Contoh laptop memakai profil Kantor. Optimasi perangkat (video, uji HP) dikerjakan di akhir. Polesan tampilan: layar
   penutup menampilkan pertanyaan anggaran wizard (`screen-tanya.png`), laptop pilihan punya cahaya hangat sendiri, dan
   cincin anggaran tinggal dua; selebihnya riak air.
+- **Navbar dan footer landing, 28 Des 2026** (disetujui Fahren; PRD §13): navbar hanya Katalog, Bandingkan, Cara Kerja, ikon
+  akun, dan "Mulai Rekomendasi"; di HP logo + menu satu layar. Transparan di adegan gelap, krem polos di bagian anggaran.
+  Hilang saat turun, muncul saat naik, selalu hilang di CTA dan footer (`landing-nav.tsx`). Dokumentasi, GitHub, dan
+  Tentang ada di footer. Dari landing lama tidak dibawa: Simulasi, Kuis, Mitra Brand. Pencarian cepat belum punya
+  pengganti: katalog baru bisa lompat per merek. `/#cara-kerja` menuju bagian isi laptop, `/#tentang` ke footer.
 - **Landing baru menggantikan `/`, 28 Des 2026** (keputusan Fahren): `/` memakai `LandingStage` + footer (label "Data
-  contoh" PRD §27). Header hanya ada di pembuka. Landing studio terang (`studio-landing.tsx`) tidak dihapus dan bisa
+  contoh" PRD §27). Landing studio terang (`studio-landing.tsx`) tidak dihapus dan bisa
   dilihat di `/dev/studio`. `/dev/landing` sama dengan `/`, ditambah alat ukur `?ukur`. **Jangan deploy** sebelum tempat
   menyimpan `public/studio/film/` diputuskan: gambarnya tidak ada di git, jadi landing akan tampil tanpa gambar.
 - **Font, gambar tajam, dan tingkat kualitas landing, 27-28 Des 2026:**
