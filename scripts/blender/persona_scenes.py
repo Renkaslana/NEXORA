@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 import bpy
+import numpy as np
 from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Matrix, Vector
 
@@ -26,8 +27,8 @@ PERSONAS = B.arg("--persona", "gamer,kreator,mahasiswa,kantor").split(",")
 RES = {"desktop": (1920, 1200), "mobile": (900, 1948)}
 # (posisi, target, fov vertikal) koordinat three. Laptop di kanan (desktop) atau separuh bawah (HP).
 CAMERA = {
-    "desktop": ((0.27, 0.34, 1.16), (-0.165, 0.205, 0), 28),
-    "mobile": ((0.20, 0.58, 1.95), (0.02, 0.335, 0), 30),
+    "desktop": ((0.25, 0.235, 1.10), (-0.128, 0.152, 0), 26),
+    "mobile": ((0.19, 0.40, 1.95), (0.015, 0.265, 0), 29),
 }
 YAW = -24
 
@@ -121,31 +122,6 @@ def tube(name, pts, radius, material, taper=True):
     return o
 
 
-def ribbon(name, path, width, material, twist=0.0, thick=0.003, n=90):
-    """Pita: path(t) → posisi, width(t) → lebar, dipuntir sepanjang lintasan."""
-    pts = [Vector(path(i / n)) for i in range(n + 1)]
-    verts, faces = [], []
-    for i, p in enumerate(pts):
-        t = i / n
-        tan = (pts[min(n, i + 1)] - pts[max(0, i - 1)]).normalized()
-        side = tan.cross(Vector((0, 1, 0)))
-        side = side.normalized() if side.length > 1e-4 else Vector((1, 0, 0))
-        side = Matrix.Rotation(twist * t, 3, tan) @ side
-        w = width(t) / 2
-        for k in range(5):
-            verts.append(p + side * w * (k / 2 - 1))
-    for i in range(n):
-        for k in range(4):
-            a = i * 5 + k
-            faces.append((a, a + 1, a + 6, a + 5))
-    o = mesh_obj(name, verts, faces, material)
-    s = o.modifiers.new("tebal", "SOLIDIFY")
-    s.thickness, s.offset = thick, 0
-    b = o.modifiers.new("halus", "SUBSURF")
-    b.levels = b.render_levels = 2
-    return o
-
-
 def area(name, loc, size, power, color, target=(0, 0, 0.12), glossy=True, spread=180):
     ld = bpy.data.lights.new(name, "AREA")
     ld.shape = "RECTANGLE"
@@ -180,119 +156,6 @@ def world(color, strength):
     bg = w.node_tree.nodes.get("Background")
     bg.inputs["Color"].default_value = B.srgb(color)
     bg.inputs["Strength"].default_value = strength
-
-
-def room(wall, floor, wall_y=2.0, r=0.8):
-    """Lantai dan dinding menyambung lewat lengkung, tanpa garis sudut."""
-    prof = [(-6, 0), (wall_y - r, 0)]
-    prof += [(wall_y - r + math.sin(math.radians(a)) * r, r - math.cos(math.radians(a)) * r) for a in range(6, 91, 6)]
-    prof += [(wall_y, 5)]
-    verts = [(x, y, z) for y, z in prof for x in (-9, 9)]
-    faces = [(i * 2, i * 2 + 1, i * 2 + 3, i * 2 + 2) for i in range(len(prof) - 1)]
-    o = mesh_obj("ruang", verts, faces, wall)
-    o.data.materials.append(floor)
-    o.data.polygons[0].material_index = 1
-    return o
-
-
-def wet_floor(name, color, rough, bump=0.0, scale=9.0):
-    m = B.mat(name, color, rough=rough, coat=0.0)
-    if bump:
-        nt = m.node_tree
-        bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
-        tex = nt.nodes.new("ShaderNodeTexNoise")
-        tex.inputs["Scale"].default_value = scale
-        tex.inputs["Detail"].default_value = 3
-        geo = nt.nodes.new("ShaderNodeNewGeometry")
-        nt.links.new(geo.outputs["Position"], tex.inputs["Vector"])
-        bp = nt.nodes.new("ShaderNodeBump")
-        bp.inputs["Strength"].default_value = bump
-        bp.inputs["Distance"].default_value = 0.01
-        nt.links.new(tex.outputs[0], bp.inputs["Height"])
-        nt.links.new(bp.outputs[0], bsdf.inputs["Normal"])
-    return m
-
-
-# ------------------------------------------------------------------ dunia
-
-def gamer(place):
-    """Hitam pekat, laptop terbuka: kipas dan heatpipe terlihat, panas mengalir keluar sebagai garis bara."""
-    for k, c, r in (("alu", "#4a4c52", 0.32), ("alu_pad", "#3c3e44", 0.24), ("alu_dark", "#1a1b1e", 0.35)):
-        tune(k, c, r)
-    tune("key", "#0e0e10", 0.5)
-    tune("fan", "#3a3c41", 0.35, 0.8)
-    tune("battery", "#2a2c31", 0.4)
-    place(hover=0.03, explode=0.62, screen="screen-gamer.png", glow=1.5)
-    room(B.mat("g_wall", "#1a1211", rough=0.85), wet_floor("g_floor", "#050404", 0.09, bump=0.35, scale=5))
-    ped = cylinder("g_alas", 0.27, 0.03, (0, 0, 0.015), B.mat("g_alas", "#303136", rough=0.25, metal=1.0))
-    ped.name = "alas"
-    v, f = B.torus3(0.272, 0.0026, seg=192)
-    mesh_obj("g_cincin", [(x, y, z + 0.012) for x, y, z in v], f, emission("g_cincin", "#ff2e02", 2.6))
-    hot, mid, dim = emission("g_bara", "#ff5a08", 3.2), emission("g_merah", "#ff1e02", 1.6), emission("g_redup", "#d01000", 0.7)
-    rnd = random.Random(12)
-    # Panas: tiga aliran pita tipis dari sirip belakang, naik lalu condong ke kanan, tiap aliran searah.
-    for k, (x0, lean, h, n) in enumerate([(-0.12, 0.16, 0.62, 15), (0.13, 0.30, 0.52, 17), (0.15, 0.52, 0.34, 13)]):
-        for i in range(n):
-            f = i / (n - 1) - 0.5
-            pts = []
-            for j in range(13):
-                t = j / 12
-                wave = math.sin(t * 6.2 + k * 1.7 + f * 1.3)
-                pts.append((x0 + lean * t ** 1.5 + 0.055 * t * wave + f * 0.13 * t,
-                            0.13 + 0.30 * t + f * 0.10 * t,
-                            0.13 + h * t + f * 0.05 * math.sin(t * 5 + k)))
-            tube("g_panas", pts, rnd.uniform(0.0004, 0.0012), rnd.choice((hot, mid, mid, dim, dim)))
-    for _ in range(90):  # percik
-        t = rnd.random()
-        bpy_loc = (rnd.gauss(0.15 + 0.4 * t, 0.22), rnd.uniform(-0.25, 0.7), 0.05 + 0.75 * t + rnd.gauss(0, 0.05))
-        s = rnd.uniform(0.0008, 0.0024)
-        box("g_percik", (s, s, s * rnd.uniform(1, 5)), bpy_loc, hot, rot=(rnd.random(), rnd.random(), rnd.random()), bevel=0)
-    spot("g_dinding", (0.5, 0.4, 0.15), (0.35, 2.0, 0.6), 1100, "#ff2606", angle=125)
-    area("g_kiri", (-1.0, 0.35, 0.65), (0.25, 1.4), 26, "#ff3a10", glossy=False)
-    area("g_kanan", (1.1, 0.1, 0.7), (0.2, 1.4), 24, "#ff6a24")
-    area("g_atas", (0.1, -0.2, 1.7), (0.9, 0.5), 75, "#ffe2d2", glossy=False)
-    area("g_depan", (-0.9, -1.3, 0.55), (0.9, 0.5), 85, "#ffe6da", glossy=False)
-    for k, (x, y, z, w) in enumerate([(-0.9, -0.5, 1.5, 0.5), (0.2, 0.9, 1.3, 1.6)]):  # kilap pada logam gelap, dari atas
-        area(f"g_kilap_{k}", (x, y, z), (w, 0.25), 14, "#ffb090")
-    ld = bpy.data.lights.new("g_inti", "POINT")
-    ld.energy, ld.color, ld.shadow_soft_size = 3.5, B.srgb("#ff5a1e")[:3], 0.04
-    o = bpy.data.objects.new("g_inti", ld)
-    o.location = (0, 0.03, 0.115)
-    bpy.context.scene.collection.objects.link(o)
-    world("#1a0a06", 0.15)
-
-
-def kreator(place):
-    """Studio grafit: warna mengalir keluar dari layar sebagai pita cat."""
-    place(hover=0.05, explode=0, screen="screen-kreator.png", glow=1.7)
-    room(B.mat("k_wall", "#34353b", rough=0.9), wet_floor("k_floor", "#1c1d21", 0.16))
-    cylinder("alas", 0.27, 0.04, (0, 0, 0.02), B.mat("k_alas", "#e9e7e2", rough=0.35))
-    cols = ["#e6296f", "#ffb703", "#2563eb", "#ff4b2e", "#00a896"]
-    paints = [B.mat(f"k_cat_{i}", c, rough=0.16, coat=1.0) for i, c in enumerate(cols)]
-    for i, m in enumerate(paints):
-        f = i / 4 - 0.5
-
-        def path(t, f=f):  # memancar dari belakang layar, mekar ke kanan atas sambil bergelombang
-            fan = 0.35 + 0.65 * min(1, t * 1.6)
-            return (-0.04 + 0.74 * t + 0.02 * i,
-                    0.15 + 0.12 * math.sin(t * 3.0) + f * 0.12,
-                    0.20 + 0.36 * t + 0.10 * math.sin(t * 5.6 - 0.4 + i * 0.35) - f * 0.27 * fan)
-        ribbon("k_pita", path, lambda t, i=i: (0.040, 0.066, 0.034, 0.058, 0.046)[i] * min(1, 0.04 + t * 2.6) ** 0.8, m, twist=0.55 * math.sin(i * 1.9), thick=0.004)
-    rnd = random.Random(4)
-    for _ in range(46):
-        t = rnd.random()
-        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.003 + 0.014 * rnd.random() ** 3, segments=32, ring_count=16,
-                                             location=(rnd.gauss(0.2, 0.28), rnd.uniform(0.12, 0.6), 0.1 + 0.65 * t))
-        o = bpy.context.active_object
-        o.name = "k_bola"
-        o.data.materials.append(rnd.choice(paints))
-        bpy.ops.object.shade_smooth()
-    spot("k_dinding", (0.4, 0.2, 1.4), (0.45, 2.0, 0.55), 130, "#fff1e2", angle=95)
-    area("k_kunci", (-1.0, -1.1, 1.5), (0.9, 0.9), 46, "#fff6ec", glossy=False)
-    area("k_kiri", (-1.1, 0.2, 0.7), (0.25, 1.3), 12, "#ffffff", glossy=False)
-    area("k_kanan", (1.2, -0.1, 0.8), (0.3, 1.4), 22, "#ffffff")
-    area("k_belakang", (0.2, 1.1, 1.2), (1.2, 0.3), 22, "#ffffff", glossy=False)
-    world("#3a3b42", 0.35)
 
 
 def paper(name, loc, rot, material, w=0.12, h=0.168, curl=0.02, phase=0.0):
@@ -338,132 +201,420 @@ def lined_paper(name, base, line):
     return m
 
 
+# ------------------------------------------------------------------ panggung gelap bersama
+
+def fbm(h, w, seed, beta=1.9, stretch=(1.0, 1.0)):
+    """Noise awan lewat spektrum 1/f^beta, dinormalkan 0..1."""
+    rng = np.random.default_rng(seed)
+    fy, fx = np.fft.fftfreq(h)[:, None] * h * stretch[1], np.fft.rfftfreq(w)[None] * w * h / w * stretch[0]
+    r = np.hypot(fx, fy)
+    r[0, 0] = 1
+    n = np.fft.irfft2(np.fft.rfft2(rng.standard_normal((h, w))) / r ** beta, s=(h, w))
+    n = (n - n.mean()) / n.std()
+    return np.clip(0.5 + n * 0.22, 0, 1).astype(np.float32)
+
+
+def lin(hexa):
+    return np.array(B.srgb(hexa)[:3], np.float32)
+
+
+def image_from(name, rgb, data=False):
+    h, w = rgb.shape[:2]
+    img = bpy.data.images.new(name, w, h, float_buffer=True, is_data=data)
+    px = np.ones((h, w, 4), np.float32)
+    px[..., :3] = rgb
+    img.pixels.foreach_set(px.ravel())
+    img.update()
+    return img
+
+
+def backdrop(inner, mid, outer, strength, center=(0.10, 0.27), radius=0.46, shaft=0.5, seed=1, y=1.5):
+    """Kabut bercahaya di belakang laptop: terang di balik layar, gelap total ke tepi (tempat teks)."""
+    W, H, w, h = 1400, 900, 5.6, 3.6
+    X, Z = np.meshgrid(np.linspace(-w / 2, w / 2, W, dtype=np.float32), np.linspace(-1.0, h - 1.0, H, dtype=np.float32))
+    n1, n2 = fbm(H, W, seed), fbm(H, W, seed + 9, 1.6, (1.0, 0.45))
+    d = np.hypot((X - center[0]) / 1.12, Z - center[1]) + (n1 - 0.5) * 0.42
+    core = np.exp(-(np.clip(d, 0, None) / (radius * 0.52)) ** 2)
+    halo = np.exp(-(np.clip(d, 0, None) / radius) ** 1.7)
+    cloud = 0.30 + 0.95 * n2 ** 1.3
+    # berkas cahaya dari kanan atas menuju laptop
+    ax, az = 0.52, 0.854
+    across = (X - center[0]) * az - (Z - center[1]) * ax
+    along = (X - center[0]) * ax + (Z - center[1]) * az
+    beam = np.exp(-(across / (0.10 + 0.16 * np.clip(along, 0, 3))) ** 2) * np.clip(along * 1.6, 0, 1) * np.exp(-np.clip(along, 0, 9) * 0.55)
+    rgb = lin(outer) * (halo * cloud)[..., None] + lin(mid) * (halo ** 1.8 * cloud)[..., None] * 0.9 + lin(inner) * (core * (0.5 + 0.5 * n2))[..., None]
+    rgb = rgb + lin(outer) * (np.exp(-(np.clip(d, 0, None) / 1.5) ** 2) * (0.25 + 0.6 * n2) * 0.16)[..., None]  # sisa kabut tipis di sisi teks
+    rgb = rgb + lin(mid) * (beam * shaft * (0.55 + 0.6 * n2))[..., None]
+    m, nt, out = shader("kabut")
+    em, tex = nt.nodes.new("ShaderNodeEmission"), nt.nodes.new("ShaderNodeTexImage")
+    tex.image = image_from("kabut", rgb)
+    tex.extension = "EXTEND"
+    em.inputs["Strength"].default_value = strength
+    nt.links.new(tex.outputs[0], em.inputs["Color"])
+    nt.links.new(em.outputs[0], out.inputs["Surface"])
+    zc = h / 2 - 1.0
+    o = mesh_obj("kabut", [(-w / 2, y, zc - h / 2), (w / 2, y, zc - h / 2), (w / 2, y, zc + h / 2), (-w / 2, y, zc + h / 2)], [(0, 1, 2, 3)], m, False)
+    uv = o.data.uv_layers.new(name="UVMap")
+    for i, c in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
+        uv.data[i].uv = c
+    return o
+
+
+def water(tint="#050506", center=(0, 0), rings=1.0, rough=0.045):
+    """Lantai air hitam: riak melingkar dari laptop yang melemah ke luar, ditambah gelombang halus tak beraturan."""
+    m = B.mat("air", tint, rough=rough, coat=0.0)
+    nt = m.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    bsdf.inputs["IOR"].default_value = 1.6
+    w, n = 4.4, 1400
+    ax = np.linspace(-w / 2, w / 2, n, dtype=np.float32)
+    X, Y = np.meshgrid(ax, ax)
+    c, sn = math.cos(math.radians(YAW)), math.sin(math.radians(YAW))
+    xr, yr = (X - center[0]) * c + (Y - center[1]) * sn, -(X - center[0]) * sn + (Y - center[1]) * c
+    # jarak dari jejak laptop (persegi panjang membulat), jadi riaknya mengikuti badan laptop lalu makin bundar
+    r = np.hypot(np.clip(np.abs(xr) - 0.10, 0, None), np.clip(np.abs(yr) - 0.06, 0, None))
+    warp = (fbm(n, n, 7, 2.2) - 0.5) * 0.05
+    amp = np.exp(-np.clip(r - 0.05, 0, None) * 4.2) * rings
+    k = 0.5 + 0.5 * np.sin((r + warp) * 2 * math.pi / 0.052)
+    height = k ** 1.6 * amp * 0.0022 + (fbm(n, n, 8, 2.0) - 0.5) * 0.012
+    img = image_from("riak", np.repeat((height * 60 + 0.5)[..., None], 3, 2), True)
+    tex, bp = nt.nodes.new("ShaderNodeTexImage"), nt.nodes.new("ShaderNodeBump")
+    tex.image, tex.extension, tex.interpolation = img, "EXTEND", "Cubic"
+    bp.inputs["Strength"].default_value = 1.0
+    bp.inputs["Distance"].default_value = 1 / 60
+    nt.links.new(tex.outputs[0], bp.inputs["Height"])
+    nt.links.new(bp.outputs[0], bsdf.inputs["Normal"])
+    s = w / 2
+    o = mesh_obj("air", [(-s, -s, 0), (s, -s, 0), (s, s, 0), (-s, s, 0)], [(0, 1, 2, 3)], m, False)
+    uv = o.data.uv_layers.new(name="UVMap")
+    for i, q in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
+        uv.data[i].uv = q
+    return o
+
+
+def silk_material(name, edge, body, strength, density=0.10, power=2.6):
+    """Kain cahaya: hampir tembus saat dilihat lurus, menyala di lipatan (sudut miring)."""
+    m, nt, out = shader(name)
+    lw, pw, add = nt.nodes.new("ShaderNodeLayerWeight"), nt.nodes.new("ShaderNodeMath"), nt.nodes.new("ShaderNodeMath")
+    lw.inputs["Blend"].default_value = 0.5
+    pw.operation, add.operation = "POWER", "MULTIPLY_ADD"
+    pw.inputs[1].default_value = power
+    att = nt.nodes.new("ShaderNodeVertexColor")
+    att.layer_name = "tepi"
+    mixc = nt.nodes.new("ShaderNodeMix")
+    mixc.data_type = "RGBA"
+    mixc.inputs[6].default_value, mixc.inputs[7].default_value = B.srgb(body), B.srgb(edge)
+    em, tr, mx = nt.nodes.new("ShaderNodeEmission"), nt.nodes.new("ShaderNodeBsdfTransparent"), nt.nodes.new("ShaderNodeMixShader")
+    em.inputs["Strength"].default_value = strength
+    fade = nt.nodes.new("ShaderNodeMath")
+    fade.operation = "MULTIPLY"
+    nt.links.new(lw.outputs["Facing"], pw.inputs[0])
+    nt.links.new(pw.outputs[0], add.inputs[0])
+    add.inputs[1].default_value, add.inputs[2].default_value = 0.85, density
+    nt.links.new(add.outputs[0], fade.inputs[0])
+    nt.links.new(att.outputs["Color"], fade.inputs[1])
+    nt.links.new(pw.outputs[0], mixc.inputs[0])
+    nt.links.new(mixc.outputs[2], em.inputs["Color"])
+    nt.links.new(fade.outputs[0], mx.inputs[0])
+    nt.links.new(tr.outputs[0], mx.inputs[1])
+    nt.links.new(em.outputs[0], mx.inputs[2])
+    nt.links.new(mx.outputs[0], out.inputs["Surface"])
+    return m
+
+
+def silk(name, pts, width, material, seed=0, folds=3.0, depth=0.05, nu=420, nv=110):
+    """Lembar kain mengikuti titik kendali (Catmull-Rom), berlipat ke arah kedalaman, memudar di semua tepinya."""
+    P = np.array(pts, np.float32)
+    P = np.vstack([2 * P[0] - P[1], P, 2 * P[-1] - P[-2]])
+    n = len(P) - 3
+    u = np.linspace(0, 1, nu)
+    seg = np.minimum((u * n).astype(int), n - 1)
+    t = (u * n - seg)[:, None]
+    p0, p1, p2, p3 = P[seg], P[seg + 1], P[seg + 2], P[seg + 3]
+    C = 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t ** 2 + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3)
+    T = np.gradient(C, axis=0)
+    T /= np.linalg.norm(T, axis=1, keepdims=True)
+    S = np.cross(T, (0, 1, 0))
+    S /= np.linalg.norm(S, axis=1, keepdims=True) + 1e-6
+    v = np.linspace(-1, 1, nv)
+    U, V = np.meshgrid(u, v, indexing="ij")
+    w = np.interp(u, np.linspace(0, 1, len(width)), width)[:, None]
+    ph = seed * 1.7
+    f = (np.sin(V * folds * 2.1 + U * 5.0 + ph) + 0.55 * np.sin(V * folds * 4.3 - U * 7.5 + ph * 2.3) + 0.25 * np.sin(V * folds * 8.1 + U * 11 + ph))
+    lat = V * w + 0.10 * w * np.sin(V * folds * 3.0 + U * 6 + ph)
+    pos = C[:, None] + S[:, None] * lat[..., None]
+    pos[..., 1] += f * depth * (0.4 + w / max(width))
+    verts = pos.reshape(-1, 3)
+    faces = [(i * nv + j, i * nv + j + 1, (i + 1) * nv + j + 1, (i + 1) * nv + j) for i in range(nu - 1) for j in range(nv - 1)]
+    o = mesh_obj(name, verts.tolist(), faces, material)
+    smooth = lambda x: np.clip(x, 0, 1) ** 2 * (3 - 2 * np.clip(x, 0, 1))
+    a = smooth(U / 0.22) * smooth((1 - U) / 0.22) * smooth((1 - np.abs(V)) / 0.45)
+    col = o.data.color_attributes.new("tepi", "FLOAT_COLOR", "POINT")
+    buf = np.ones((nu * nv, 4), np.float32)
+    buf[:, :3] = a.reshape(-1, 1)
+    col.data.foreach_set("color", buf.ravel())
+    o.visible_shadow = False
+    return o
+
+
+def dust(color, strength, n, seed, spread=(0.32, 0.12, 0.22), center=(0.12, 0.42, 0.30), size=(0.0003, 0.0011)):
+    rnd = random.Random(seed)
+    m = emission("debu", color, strength)
+    for _ in range(n):
+        r = size[0] + (size[1] - size[0]) * rnd.random() ** 3
+        bpy.ops.mesh.primitive_ico_sphere_add(radius=r, subdivisions=3, location=tuple(rnd.gauss(c, s) for c, s in zip(center, spread)))
+        o = bpy.context.active_object
+        o.name = "k_bola"
+        if o.location.z < 0.01:
+            o.location.z = 0.01 + rnd.random() * 0.2
+        o.data.materials.append(m)
+
+
+def anodise():
+    """Butiran halus dan kilap tak rata pada aluminium, supaya tidak terlihat seperti plastik licin."""
+    for key, scale in (("alu", 900), ("alu_pad", 1400), ("alu_dark", 900), ("key", 1600)):
+        nt = B.MATS[key].node_tree
+        bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+        geo = nt.nodes.new("ShaderNodeTexCoord")
+        fine, broad = nt.nodes.new("ShaderNodeTexNoise"), nt.nodes.new("ShaderNodeTexNoise")
+        fine.inputs["Scale"].default_value, broad.inputs["Scale"].default_value = scale, 14
+        broad.inputs["Detail"].default_value = 6
+        for t in (fine, broad):
+            nt.links.new(geo.outputs["Object"], t.inputs["Vector"])
+        bp = nt.nodes.new("ShaderNodeBump")
+        bp.inputs["Strength"].default_value, bp.inputs["Distance"].default_value = 0.10, 0.0002
+        nt.links.new(fine.outputs[0], bp.inputs["Height"])
+        nt.links.new(bp.outputs[0], bsdf.inputs["Normal"])
+        base = bsdf.inputs["Roughness"].default_value
+        mr = nt.nodes.new("ShaderNodeMapRange")
+        mr.inputs["To Min"].default_value, mr.inputs["To Max"].default_value = base - 0.05, base + 0.09
+        nt.links.new(broad.outputs[0], mr.inputs["Value"])
+        nt.links.new(mr.outputs[0], bsdf.inputs["Roughness"])
+
+
+def light_only(names):
+    """Lampu studio hanya mengenai laptop dan properti; lantai tidak memantulkan bentuk lampunya."""
+    sc = bpy.context.scene
+    col = bpy.data.collections.new("penerima")
+    skip = ("air", "meja", "kabut", "kain", "uap", "k_bola", "bokeh")
+    for o in sc.objects:
+        if o.type in ("MESH", "CURVE") and not o.name.startswith(skip):
+            col.objects.link(o)
+    for o in sc.objects:
+        if o.type == "LIGHT" and o.name.startswith(names):
+            o.light_linking.receiver_collection = col
+
+
+def rim(color, key="#ffffff", back=30, side=10, front=5, top=8):
+    """Cahaya produk: garis tepi berwarna dari belakang, lampu strip untuk kilap bingkai, isi depan tipis."""
+    area("rim_belakang", (0.15, 0.75, 0.62), (1.1, 0.16), back, color, target=(0, 0, 0.12))
+    area("rim_kiri", (-0.75, 0.30, 0.42), (0.07, 0.8), side, color)
+    area("rim_kanan", (0.80, 0.02, 0.40), (0.07, 0.8), side, key)
+    area("atas", (-0.05, -0.05, 1.15), (0.55, 0.30), top, key, target=(0, -0.03, 0))
+    area("depan", (-0.65, -1.15, 0.55), (0.5, 0.35), front, key, target=(0, -0.05, 0.08), glossy=False)
+
+
+def dark_laptop():
+    for k, c, r in (("alu", "#3a3b3f", 0.30), ("alu_pad", "#313236", 0.24), ("alu_dark", "#1d1e21", 0.36)):
+        tune(k, c, r)
+    tune("key", "#0b0b0d", 0.46)
+
+
+# ------------------------------------------------------------------ dunia
+
+def gamer(place):
+    """Bara: kabut merah di balik layar, kain api tembus, lantai air memantulkan semuanya."""
+    dark_laptop()
+    place(z=0.004, explode=0, screen="screen-gamer.png", glow=1.7)
+    backdrop("#ff8a3c", "#ff3a0a", "#8c0f02", 0.62, seed=3, shaft=0.55)
+    water("#060303")
+    hot = silk_material("bara", "#ffb066", "#ff2c04", 2.0, 0.05, 2.4)
+    silk("kain", [(0.05, 0.30, 0.02), (0.24, 0.34, 0.16), (0.34, 0.36, 0.36), (0.50, 0.34, 0.52), (0.72, 0.36, 0.86)], (0.03, 0.10, 0.13, 0.11, 0.14), hot, 1, 2.6)
+    silk("kain", [(-0.36, 0.40, 0.03), (-0.20, 0.42, 0.13), (-0.06, 0.44, 0.33), (0.06, 0.44, 0.52), (0.02, 0.46, 0.80)], (0.02, 0.05, 0.08, 0.07, 0.05), silk_material("bara2", "#ff7a30", "#d01a02", 1.3, 0.03, 2.8), 4, 2.2)
+    dust("#ff7a2a", 9, 110, 5)
+    rim("#ff4a14", "#ffd2b4", 40, 14, 14, 10)
+    world("#120302", 0.25)
+
+
+def kreator(place):
+    """Pigmen: kain magenta, jingga, dan biru bertemu di balik layar."""
+    dark_laptop()
+    place(z=0.004, explode=0, screen="screen-kreator.png", glow=1.7)
+    backdrop("#ffa07a", "#e8245c", "#6a0820", 0.50, seed=12, shaft=0.35)
+    water("#050306")
+    mag, org, blu = (silk_material(*a) for a in (("magenta", "#ff9db4", "#ff1450", 1.5, 0.10, 2.0), ("jingga", "#ffe0a8", "#ff6a08", 1.7, 0.08, 2.1), ("biru", "#8fd0ff", "#0a62d8", 1.4, 0.08, 2.1)))
+    silk("kain", [(-0.30, 0.34, 0.05), (-0.08, 0.36, 0.26), (0.16, 0.36, 0.42), (0.40, 0.34, 0.44), (0.80, 0.34, 0.66)], (0.03, 0.10, 0.15, 0.13, 0.16), mag, 2, 2.6, 0.06)
+    silk("kain", [(0.02, 0.26, 0.03), (0.26, 0.28, 0.10), (0.42, 0.28, 0.24), (0.50, 0.30, 0.42), (0.82, 0.30, 0.50)], (0.02, 0.07, 0.10, 0.09, 0.12), org, 5, 2.4, 0.05)
+    silk("kain", [(-0.46, 0.44, 0.04), (-0.26, 0.46, 0.18), (-0.10, 0.48, 0.44), (0.10, 0.48, 0.58), (0.30, 0.48, 0.86)], (0.03, 0.08, 0.10, 0.09, 0.10), blu, 8, 2.4, 0.05)
+    dust("#ffd0dc", 6, 60, 8)
+    rim("#ff4a6a", "#ffe9e4", 36, 14, 14, 10)
+    world("#0e0408", 0.25)
+
+
+def cloth(name, color):
+    """Sampul buku kain: anyaman halus."""
+    m = B.mat(name, color, rough=0.82)
+    nt = m.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    a, b = nt.nodes.new("ShaderNodeTexWave"), nt.nodes.new("ShaderNodeTexWave")
+    a.bands_direction, b.bands_direction = "X", "Y"
+    add = nt.nodes.new("ShaderNodeMath")
+    for t in (a, b):
+        t.inputs["Scale"].default_value = 260
+        t.inputs["Distortion"].default_value = 1.2
+        nt.links.new(tc.outputs["Object"], t.inputs["Vector"])
+    nt.links.new(a.outputs[1], add.inputs[0])
+    nt.links.new(b.outputs[1], add.inputs[1])
+    bp = nt.nodes.new("ShaderNodeBump")
+    bp.inputs["Strength"].default_value, bp.inputs["Distance"].default_value = 0.35, 0.0004
+    nt.links.new(add.outputs[0], bp.inputs["Height"])
+    nt.links.new(bp.outputs[0], bsdf.inputs["Normal"])
+    return m
+
+
+def book(loc, size, angle, cover, pages, foil):
+    """Buku bersampul keras: punggung membulat, blok halaman masuk ke dalam, alur engsel, garis foil."""
+    w, d, h = size
+    M = Matrix.Translation(loc) @ Matrix.Rotation(math.radians(angle), 4, "Z")
+    parts = []
+    t = 0.0028
+    parts.append(box("b_bawah", (w, d, t), (0, 0, t / 2), cover, bevel=0.0009))
+    parts.append(box("b_atas", (w, d, t), (0, 0, h - t / 2), cover, bevel=0.0009))
+    n, r = 20, h / 2
+    prof = [(-d / 2 - math.sin(math.pi * i / n) * 0.007, h * i / n) for i in range(n + 1)]
+    v = [(x, y, z) for y, z in prof for x in (-w / 2, w / 2)]
+    parts.append(mesh_obj("b_punggung", v, [(i * 2, i * 2 + 1, i * 2 + 3, i * 2 + 2) for i in range(n)], cover))
+    s = parts[-1].modifiers.new("tebal", "SOLIDIFY")
+    s.thickness, s.offset = 0.0022, -1
+    sheets = max(18, int((h - 2 * t) / 0.0007))
+    rnd = random.Random(int(w * 1e4))
+    vs, fs = [], []
+    for i in range(sheets):  # halaman satu per satu: tepinya tidak rata sempurna
+        z0 = t + (h - 2 * t) * i / sheets
+        z1 = z0 + (h - 2 * t) / sheets * 0.82
+        e, g = 0.004 + rnd.random() * 0.0007, 0.004 + rnd.random() * 0.0007
+        k = len(vs)
+        for z in (z0, z1):
+            vs += [(-w / 2 + e, -d / 2 + 0.002, z), (w / 2 - e, -d / 2 + 0.002, z), (w / 2 - e, d / 2 - g, z), (-w / 2 + e, d / 2 - g, z)]
+        fs += [(k, k + 3, k + 2, k + 1), (k + 4, k + 5, k + 6, k + 7)] + [(k + a, k + (a + 1) % 4, k + 4 + (a + 1) % 4, k + 4 + a) for a in range(4)]
+    parts.append(mesh_obj("b_isi", vs, fs, pages, False))
+    for x in (-w * 0.36, -w * 0.33, w * 0.33, w * 0.36):
+        parts.append(box("b_foil", (0.0012, 0.0006, h * 0.86), (x, -d / 2 - 0.0066, h / 2), foil, bevel=0))
+    for o in parts:
+        o.matrix_world = M @ o.matrix_world
+
+
+def wood(name, dark, light):
+    m = B.mat(name, dark, rough=0.24, coat=0.35)
+    nt = m.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    geo, mp = nt.nodes.new("ShaderNodeNewGeometry"), nt.nodes.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = (1.1, 15, 1)
+    mp.inputs["Rotation"].default_value = (0, 0, math.radians(4))
+    n1, n2 = nt.nodes.new("ShaderNodeTexNoise"), nt.nodes.new("ShaderNodeTexNoise")
+    for n, sc, det, dis in ((n1, 2.2, 8, 1.4), (n2, 26, 4, 0.3)):
+        n.inputs["Scale"].default_value, n.inputs["Detail"].default_value, n.inputs["Distortion"].default_value = sc, det, dis
+        nt.links.new(mp.outputs[0], n.inputs["Vector"])
+    nt.links.new(geo.outputs["Position"], mp.inputs["Vector"])
+    mixn, ramp = nt.nodes.new("ShaderNodeMath"), nt.nodes.new("ShaderNodeValToRGB")
+    mixn.operation = "MULTIPLY_ADD"
+    mixn.inputs[1].default_value = 0.35
+    nt.links.new(n2.outputs[0], mixn.inputs[0])
+    nt.links.new(n1.outputs[0], mixn.inputs[2])
+    ramp.color_ramp.elements[0].position, ramp.color_ramp.elements[0].color = 0.48, B.srgb(dark)
+    ramp.color_ramp.elements[1].position, ramp.color_ramp.elements[1].color = 0.84, B.srgb(light)
+    nt.links.new(mixn.outputs[0], ramp.inputs[0])
+    nt.links.new(ramp.outputs[0], bsdf.inputs["Base Color"])
+    bp = nt.nodes.new("ShaderNodeBump")
+    bp.inputs["Strength"].default_value, bp.inputs["Distance"].default_value = 0.25, 0.0006
+    nt.links.new(mixn.outputs[0], bp.inputs["Height"])
+    nt.links.new(bp.outputs[0], bsdf.inputs["Normal"])
+    return m
+
+
+def bokeh(colors, n, seed, x=(-1.6, 2.2), z=(0.05, 1.0), y=(3.0, 5.0), strength=6):
+    rnd = random.Random(seed)
+    ms = [emission(f"bokeh_{i}", c, strength) for i, c in enumerate(colors)]
+    for _ in range(n):
+        bpy.ops.mesh.primitive_ico_sphere_add(radius=rnd.uniform(0.004, 0.011), subdivisions=2, location=(rnd.uniform(*x), rnd.uniform(*y), rnd.uniform(*z)))
+        bpy.context.active_object.data.materials.append(rnd.choice(ms))
+
+
 def mahasiswa(place):
-    """Pagi hangat: laptop di atas tumpukan buku, kertas dan catatan melayang, bayangan jendela di dinding."""
-    books = [("#2f5d50", 0.40, 0.29, 0.034, 5), ("#d9572b", 0.375, 0.275, 0.026, -4), ("#f0b429", 0.36, 0.262, 0.022, 3)]
-    pages = B.mat("m_halaman", "#f4ead4", rough=0.9)
-    z = 0.0
-    for i, (c, w, d, h, r) in enumerate(books):
-        cover = B.mat(f"m_sampul_{i}", c, rough=0.6)
-        rot = (0, 0, math.radians(YAW + r))
-        m = Matrix.Rotation(rot[2], 3, "Z")
-        box("m_bawah", (w, d, 0.003), (0, 0, z + 0.0015), cover, rot, 0.001)
-        box("m_isi", (w - 0.012, d - 0.012, h - 0.006), m @ Vector((0, 0, z + h / 2)), pages, rot, 0.001)
-        box("m_atas", (w, d, 0.003), (0, 0, z + h - 0.0015), cover, rot, 0.001)
-        box("m_punggung", (w, 0.003, h), m @ Vector((0, -d / 2 + 0.0015, z + h / 2)), cover, rot, 0.001)
-        z += h
-    place(z=z + 0.0022, explode=0, screen="screen-mahasiswa.png", glow=1.7)
-    room(B.mat("m_wall", "#f2d9a8", rough=0.95), B.mat("m_floor", "#e9c98d", rough=0.55), wall_y=1.5, r=0.12)
-    sheet = [lined_paper("m_kertas", "#fffaf0", "#8d8577"), lined_paper("m_kertas_b", "#fff3d6", "#a08a5a")]
-    notes = [B.mat("m_catatan_0", "#ffd43b", rough=0.9), B.mat("m_catatan_1", "#ff8a5b", rough=0.9), B.mat("m_catatan_2", "#8fc9b0", rough=0.9)]
-    P = [((0.33, 0.12, 0.45), (1.1, 0.35, 0.3)), ((0.10, 0.38, 0.55), (1.4, -0.3, -0.25)), ((0.46, 0.30, 0.30), (1.2, 0.6, 0.7)),
-         ((-0.13, 0.34, 0.44), (1.3, 0.2, 0.5)), ((0.52, 0.05, 0.56), (0.8, 0.5, -0.5))]
-    for i, (l, r) in enumerate(P):
-        paper("m_lembar", l, r, sheet[i % 2], curl=0.014, phase=i * 1.3)
-    N = [((0.27, 0.2, 0.42), (1.2, 0.3, 0.4)), ((-0.10, 0.25, 0.40), (1.3, -0.5, 0.2)), ((0.42, 0.02, 0.44), (1.0, 0.7, 0.1)),
-         ((0.22, 0.30, 0.58), (1.5, 0.2, 0.6)), ((0.34, -0.16, 0.20), (0.5, 0.4, 0.9))]
-    for i, (l, r) in enumerate(N):
-        paper("m_catatan", l, r, notes[i % 3], w=0.055, h=0.055, curl=0.006, phase=i)
-    wood = B.mat("m_pensil", "#f08a24", rough=0.45)
-    for l, r in (((0.30, -0.24, 0.006), (math.radians(90), 0, math.radians(62))), ((-0.02, 0.30, 0.50), (0.9, 0.5, 0.4))):
-        cylinder("m_pensil", 0.0045, 0.15, l, wood, bevel=0, seg=6, rot=r)
-    sun = bpy.data.lights.new("m_matahari", "SUN")
-    sun.energy, sun.color, sun.angle = 5.2, B.srgb("#ffd9a0")[:3], math.radians(0.9)
-    so = bpy.data.objects.new("m_matahari", sun)
-    bpy.context.scene.collection.objects.link(so)
-    d = Vector((0.85, 1.0, -0.72)).normalized()
-    so.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
-    frame = B.mat("m_kusen", "#000000", rough=1.0)  # kusen di luar bingkai: hanya bayangannya yang terlihat
-    c = Vector((0.35, 1.5, 0.85)) - d * 3.2
-    q = d.to_track_quat("-Z", "Y").to_matrix()
-    bars = [((0.05, 3.0), (x, 0)) for x in (-0.95, -0.32, 0.32, 0.95)] + [((3.0, 0.05), (0, y)) for y in (-0.6, 0.05, 0.7)]
-    bars += [((3.0, 1.6), (0, 1.75)), ((1.6, 5.0), (-2.05, 0))]
-    for (w, h), (x, y) in bars:
-        o = box("m_kusen", (w, h, 0.01), c + q @ Vector((x, y, 0)), frame, q.to_euler(), 0)
-        o.visible_camera = o.visible_glossy = o.visible_diffuse = False
-    area("m_isi", (-1.4, -1.6, 1.6), (2.0, 2.0), 30, "#fff0d8", glossy=False)
-    area("m_kiri", (-1.2, 0.1, 0.8), (0.4, 1.4), 7, "#fff4e0", glossy=False)
-    area("m_kanan", (1.3, -0.4, 0.8), (0.4, 1.4), 9, "#ffffff")
-    world("#ffe9c4", 0.45)
+    """Malam belajar: meja kayu, cahaya lampu keemasan, buku kain dan pena; kertas tipis terangkat di belakang."""
+    place(z=0.0022, explode=0, screen="screen-mahasiswa.png", glow=1.15)
+    backdrop("#ffd08a", "#f09a30", "#5e2c06", 0.42, seed=21, shaft=0.75)
+    box("meja", (4.4, 2.2, 0.04), (0, 0.35, -0.02), wood("kayu", "#1c0d06", "#5a3216"), bevel=0.002)
+    pages, foil = B.mat("halaman", "#e9dcc0", rough=0.9), B.mat("foil", "#d9a441", rough=0.25, metal=1.0)
+    book((0.300, 0.215, 0), (0.235, 0.165, 0.036), -14, cloth("kain_hijau", "#17352c"), pages, foil)
+    book((0.295, 0.220, 0.036), (0.215, 0.150, 0.028), -7, cloth("kain_merah", "#6a1f14"), pages, foil)
+    book((0.303, 0.218, 0.064), (0.200, 0.140, 0.022), -19, cloth("kain_krem", "#b98a3c"), pages, foil)
+    # buku catatan dan pena di kiri depan laptop
+    note = B.mat("kulit", "#1a100b", rough=0.5)
+    a = math.radians(-10)
+    box("catatan", (0.125, 0.175, 0.011), (-0.235, -0.115, 0.0055), note, (0, 0, a), 0.003)
+    box("karet", (0.004, 0.1755, 0.0114), (-0.187, -0.1235, 0.0056), B.mat("karet", "#c8641e", rough=0.6), (0, 0, a), 0.0005)
+    ink, gold = B.mat("pena", "#08080a", rough=0.08, coat=1.0), foil
+    for loc, r, h, m in (((0, 0, 0), 0.0052, 0.088, ink), ((0, 0, 0.0445), 0.0055, 0.003, gold), ((0, 0, 0.066), 0.0047, 0.040, ink), ((0, 0, -0.046), 0.0045, 0.004, gold)):
+        q = Matrix.Rotation(math.radians(58), 3, "Z") @ Matrix.Rotation(math.radians(90), 3, "X")
+        c = Vector((-0.245, -0.112, 0.0166)) + q @ Vector(loc)
+        cylinder("pena", r, h, c, m, bevel=0.0012, rot=q.to_euler())
+    sheets = [lined_paper("m_kertas", "#fff6e2", "#a8977c"), lined_paper("m_kertas_b", "#fdeccb", "#a08a5a")]
+    for i, (l, r) in enumerate([((0.10, 0.42, 0.44), (1.2, 0.35, 0.4)), ((0.34, 0.50, 0.40), (1.35, -0.35, -0.3)), ((0.50, 0.38, 0.30), (1.1, 0.6, 0.6)), ((-0.12, 0.50, 0.36), (1.3, 0.2, 0.5))]):
+        paper("m_lembar", l, r, sheets[i % 2], w=0.105, h=0.148, curl=0.017, phase=i * 1.3)
+    dust("#ffcf8a", 4, 90, 6)
+    rim("#ffb050", "#fff0d8", 26, 8, 6, 9)
+    spot("lampu", (0.62, 0.55, 0.95), (0.05, 0.0, 0.0), 42, "#ffbe6a", 62, 0.8, 0.05)
+    world("#140a04", 0.35)
 
 
 def kantor(place):
-    """Biru senja: meja rapi di depan jendela kota yang menyala, satu lampu hangat."""
-    place(z=0.0022, explode=0, screen="screen-kantor.png", glow=2.2)
-    desk = wet_floor("o_meja", "#141c33", 0.22)
-    box("o_meja", (3.4, 1.15, 0.04), (0, 0.05, -0.02), desk, bevel=0.004)
-    # langit senja: gradasi vertikal pada bidang jauh
-    m, nt, out = shader("o_langit")
-    tc, sep, ramp, em = (nt.nodes.new(k) for k in ("ShaderNodeTexCoord", "ShaderNodeSeparateXYZ", "ShaderNodeValToRGB", "ShaderNodeEmission"))
-    nt.links.new(tc.outputs["Generated"], sep.inputs[0])
-    nt.links.new(sep.outputs["Y"], ramp.inputs[0])
-    nt.links.new(ramp.outputs[0], em.inputs["Color"])
-    nt.links.new(em.outputs[0], out.inputs["Surface"])
-    em.inputs["Strength"].default_value = 0.7
-    e = ramp.color_ramp.elements
-    e[0].position, e[0].color = 0.415, B.srgb("#a04a2a")
-    e[1].position, e[1].color = 0.80, B.srgb("#0b1a4a")
-    for pos, col in ((0.445, "#5c3a62"), (0.49, "#2a4188")):
-        k = e.new(pos)
-        k.color = B.srgb(col)
-    bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 30, 2), rotation=(math.radians(90), 0, 0))
-    sky = bpy.context.active_object
-    sky.scale = (70, 40, 1)
-    sky.data.materials.append(m)
-    rnd = random.Random(21)
-    tower = B.mat("o_gedung", "#101a38", rough=0.8)
-    lit = [emission("o_jendela_a", "#ffc27a", 5), emission("o_jendela_b", "#ffe2b8", 4), emission("o_jendela_c", "#8fb4ff", 3)]
-    wins = {i: ([], []) for i in range(3)}
-    x = -13.0
-    while x < 13:
-        w, y = rnd.uniform(0.7, 1.7), rnd.uniform(12, 19)
-        # Sisi kiri (di balik teks desktop) rendah dan gelap supaya tulisan terbaca.
-        quiet = x < -5.6
-        h = rnd.uniform(0.5, 1.5) if quiet else rnd.uniform(1.0, 2.6) if x < -0.8 else rnd.uniform(1.4, 3.2)
-        top = -4 + h + 2.2
-        box("o_gedung", (w, w, h + 6), (x, y, top - (h + 6) / 2), tower, bevel=0)
-        for r in range(int((h + 3) / 0.24)):
-            for c in range(int(w / 0.2)):
-                if rnd.random() > 0.34 or quiet:
-                    continue
-                k = rnd.choice((0, 0, 1, 2))
-                vs, fs = wins[k]
-                b = len(vs)
-                cx, cz, yy = x - w / 2 + 0.12 + c * 0.2, top - 0.18 - r * 0.24, y - w / 2 - 0.01
-                vs += [(cx - .05, yy, cz - .06), (cx + .05, yy, cz - .06), (cx + .05, yy, cz + .06), (cx - .05, yy, cz + .06)]
-                fs.append((b, b + 1, b + 2, b + 3))
-        x += w + rnd.uniform(0.05, 0.5)
-    for k, (vs, fs) in wins.items():
-        mesh_obj("o_jendela", vs, fs, lit[k], smooth=False)
-    frame = B.mat("o_kusen", "#0a1024", rough=0.4)
-    for xx in (-1.7, 0.62):
-        box("o_kusen", (0.035, 0.05, 4), (xx, 1.3, 1.5), frame, bevel=0.003)
-    # cangkir, buku catatan, pena, lampu
-    ceramic = B.mat("o_keramik", "#f3f1ec", rough=0.22, coat=0.6)
-    cylinder("o_cangkir", 0.036, 0.078, (-0.235, -0.03, 0.039), ceramic, bevel=0.004)
-    cylinder("o_kopi", 0.0325, 0.002, (-0.235, -0.03, 0.0775), B.mat("o_kopi", "#1f0f07", rough=0.12), bevel=0)
-    v, f = B.torus3(0.022, 0.0052, seg=64)
-    h = mesh_obj("o_gagang", [(a, b * 1.15, c) for a, b, c in v], f, ceramic)
-    h.location, h.rotation_euler = (-0.277, -0.03, 0.04), (math.radians(90), 0, 0)
-    nb = (0, 0, math.radians(14))
-    box("o_buku", (0.135, 0.19, 0.014), (-0.13, -0.24, 0.007), B.mat("o_buku", "#e0752d", rough=0.6), nb, 0.003)
-    cylinder("o_pena", 0.0042, 0.135, (-0.125, -0.24, 0.0185), B.MATS["steel"], bevel=0.001, rot=(math.radians(90), 0, math.radians(38)))
-    brass = B.mat("o_kuningan", "#b98a48", rough=0.25, metal=1.0)
-    cylinder("o_lampu_kaki", 0.07, 0.012, (0.235, 0.24, 0.006), brass)
-    cylinder("o_lampu_tiang", 0.0055, 0.36, (0.235, 0.24, 0.19), brass, bevel=0)
-    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.043, segments=64, ring_count=32, location=(0.235, 0.24, 0.385))
-    globe = bpy.context.active_object
-    globe.data.materials.append(emission("o_lampu", "#ffb060", 3.5))
-    bpy.ops.object.shade_smooth()
-    area("o_kunci", (-1.1, -1.2, 1.4), (1.0, 1.0), 20, "#9db8ff", glossy=False)
-    area("o_kiri", (-1.2, 0.3, 0.7), (0.3, 1.4), 15, "#5f8bff", glossy=False)
-    area("o_belakang", (0.0, 1.1, 1.0), (2.0, 0.4), 26, "#5a80ff", glossy=False)
-    area("o_hangat", (0.75, -0.2, 0.75), (0.25, 0.6), 7, "#ffb468")
-    world("#16245a", 0.55)
+    """Biru malam: meja batu hitam, cahaya kota jauh, secangkir kopi, gelombang cahaya biru."""
+    place(z=0.0022, explode=0, screen="screen-kantor.png", glow=1.25)
+    backdrop("#a8ccff", "#2f6bff", "#0a1c70", 0.50, seed=31, shaft=0.45, y=5.6).scale = (3.2, 1, 2.2)
+    m = B.mat("batu", "#07090e", rough=0.10, coat=0.5)
+    nt = m.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    geo, nz, ramp = nt.nodes.new("ShaderNodeNewGeometry"), nt.nodes.new("ShaderNodeTexNoise"), nt.nodes.new("ShaderNodeValToRGB")
+    nz.inputs["Scale"].default_value, nz.inputs["Detail"].default_value, nz.inputs["Distortion"].default_value = 3.2, 9, 1.8
+    nt.links.new(geo.outputs["Position"], nz.inputs["Vector"])
+    nt.links.new(nz.outputs[0], ramp.inputs[0])
+    e = ramp.color_ramp.elements  # urat tipis: puncak sempit di tengah nilai noise
+    e[0].position, e[0].color = 0.485, B.srgb("#07090e")
+    e[1].position, e[1].color = 0.515, B.srgb("#07090e")
+    e.new(0.5).color = B.srgb("#4a5672")
+    nt.links.new(ramp.outputs[0], bsdf.inputs["Base Color"])
+    box("meja", (4.4, 2.0, 0.04), (0, 0.25, -0.02), m, bevel=0.002)
+    bokeh(["#ffc27a", "#ffe2b8", "#7fa8ff", "#ff9a4a"], 170, 14, x=(-0.9, 3.0), z=(0.0, 0.85))
+    wave = silk_material("gelombang", "#cfe2ff", "#2360ff", 1.8, 0.04, 2.6)
+    silk("kain", [(-0.40, 0.42, 0.03), (-0.10, 0.44, 0.12), (0.22, 0.40, 0.20), (0.46, 0.40, 0.42), (0.86, 0.40, 0.62)], (0.02, 0.06, 0.10, 0.11, 0.12), wave, 3, 2.4, 0.045)
+    # cangkir: dinding sungguhan (profil putar), bukan silinder pejal
+    ceramic = B.mat("keramik", "#15171c", rough=0.28, coat=0.5)
+    prof = [(0.0, 0.0), (0.026, 0.0), (0.029, 0.002), (0.0335, 0.016), (0.0375, 0.045), (0.0390, 0.076), (0.0386, 0.0772), (0.0376, 0.0765), (0.0360, 0.045), (0.032, 0.017), (0.025, 0.006), (0.0, 0.005)]
+    seg = 96
+    vs = [(r * math.cos(2 * math.pi * k / seg), r * math.sin(2 * math.pi * k / seg), z) for r, z in prof for k in range(seg)]
+    fs = [(i * seg + k, i * seg + (k + 1) % seg, (i + 1) * seg + (k + 1) % seg, (i + 1) * seg + k) for i in range(len(prof) - 1) for k in range(seg)]
+    cup = Vector((-0.235, -0.055, 0.006))
+    o = mesh_obj("cangkir", vs, fs, ceramic)
+    o.modifiers.new("halus", "SUBSURF").render_levels = 1
+    o.location = cup
+    cylinder("kopi", 0.0368, 0.001, cup + Vector((0, 0, 0.066)), B.mat("kopi", "#170a04", rough=0.06), bevel=0)
+    h = tube("gagang", [(-0.034, 0, 0.062), (-0.056, 0, 0.064), (-0.064, 0, 0.044), (-0.054, 0, 0.026), (-0.032, 0, 0.022)], 0.0042, ceramic, taper=False)
+    h.location = cup
+    cylinder("tatakan", 0.066, 0.005, (cup.x, cup.y, 0.0028), ceramic, bevel=0.002)
+    steam = silk_material("uap", "#dfeaff", "#8fb0ff", 0.5, 0.02, 2.2)
+    silk("uap", [cup + Vector(q) for q in ((0, 0, 0.07), (0.012, 0.01, 0.12), (-0.012, 0.01, 0.18), (0.010, 0.01, 0.25))], (0.010, 0.018, 0.020, 0.014), steam, 2, 1.6, 0.008, 160, 40)
+    a = math.radians(12)
+    box("catatan", (0.13, 0.19, 0.012), (-0.10, -0.235, 0.006), B.mat("kulit", "#0f1422", rough=0.45), (0, 0, a), 0.003)
+    cylinder("pena", 0.0042, 0.135, (-0.095, -0.232, 0.0163), B.MATS["steel"], bevel=0.0012, rot=(math.radians(90), 0, math.radians(38)))
+    rim("#4a80ff", "#e6eeff", 30, 9)
+    area("hangat", (0.7, 0.35, 0.3), (0.12, 0.5), 5, "#ffb060")
+    world("#040a1c", 0.35)
 
 
 WORLDS = {"gamer": gamer, "kreator": kreator, "mahasiswa": mahasiswa, "kantor": kantor}
-EXPOSURE = {"gamer": 0.35, "kreator": 0.15, "mahasiswa": -0.1, "kantor": 0.25}
+EXPOSURE = {"gamer": 0.2, "kreator": 0.2, "mahasiswa": 0.2, "kantor": 0.2}
 
 
 def build(persona):
@@ -485,6 +636,9 @@ def build(persona):
         bsdf.inputs["Emission Strength"].default_value = glow
 
     WORLDS[persona](place)
+    anodise()
+    light_only(("rim", "atas", "depan", "hangat"))
+    sc.cycles.transparent_max_bounces = 32
     sc.view_settings.exposure = EXPOSURE[persona]
     return cam
 
@@ -513,7 +667,7 @@ def main():
             B.set_camera(cam, pos, target, fov)
             cam.data.dof.use_dof = True
             cam.data.dof.focus_distance = (B.three_to_blender(pos) - Vector((0, 0, 0.15))).length
-            cam.data.dof.aperture_fstop = {"kantor": 2.2, "mahasiswa": 5.6}.get(persona, 4.5)
+            cam.data.dof.aperture_fstop = {"kantor": 1.6}.get(persona, 3.2)
             sc.render.resolution_x, sc.render.resolution_y = RES[device]
             sc.render.resolution_percentage = B.SCALE
             sc.render.filepath = str(OUT / f"{persona}-{device}.png")

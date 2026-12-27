@@ -6,13 +6,9 @@
   overflow: hidden;
   isolation: isolate;
   color: #fff;
-  background: #121314;
-  transition: color 300ms ease-out;
+  background: #050506;
   /* Titik tengah layar laptop di gambar: pusat gerak "masuk ke layar". */
-  --screen: 64% 60%;
-}
-.ps-stage[data-ink="dark"] {
-  color: #2a1d08;
+  --screen: 62% 62%;
 }
 
 .ps-world {
@@ -50,18 +46,17 @@
 }
 
 .ps-title {
-  font-family: var(--font-archivo), sans-serif;
-  font-stretch: 125%;
-  font-weight: 800;
-  font-size: 13.2vw;
-  line-height: 1;
-  letter-spacing: -0.045em;
+  font-family: var(--font-instrument), serif;
+  font-weight: 400;
+  font-size: 21vw;
+  line-height: 0.95;
+  letter-spacing: -0.025em;
 }
 .ps-mask {
   display: block;
   overflow: hidden;
-  padding: 0.04em 0.06em 0.16em 0;
-  margin-bottom: -0.06em;
+  padding: 0.04em 0.08em 0.2em 0;
+  margin-bottom: -0.08em;
 }
 .ps-mask > span {
   display: block;
@@ -112,10 +107,8 @@
   flex-direction: column-reverse;
 }
 .ps-specs dd {
-  font-family: var(--font-archivo), sans-serif;
-  font-stretch: 112%;
-  font-weight: 700;
-  font-size: 22px;
+  font-size: 20px;
+  font-weight: 500;
   letter-spacing: -0.02em;
   white-space: nowrap;
 }
@@ -132,10 +125,10 @@
   margin-top: auto;
   padding: 0 26px;
   border-radius: 999px;
-  background: #ff6a1a;
-  color: #121314;
+  background: #fff;
+  color: #0b0b0d;
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 500;
 }
 .ps-cta:active {
   scale: 0.97;
@@ -150,7 +143,8 @@
   translate: -50% 0;
   padding: 5px;
   border-radius: 999px;
-  background: #121314;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  background: #0b0b0d;
   color: #fff;
 }
 .ps-nav button {
@@ -168,8 +162,8 @@
     color 200ms ease-out;
 }
 .ps-nav button[aria-current="true"] {
-  background: #fff;
-  color: #121314;
+  background: #2a2a2e;
+  color: #fff;
 }
 .ps-nav button:focus-visible,
 .ps-cta:focus-visible {
@@ -177,7 +171,7 @@
   outline-offset: 2px;
 }
 .ps-cta:focus-visible {
-  outline-color: currentColor;
+  outline-color: #ff6a1a;
 }
 .ps-dot {
   width: 9px;
@@ -187,13 +181,13 @@
 
 @media (min-width: 768px) {
   .ps-stage {
-    --screen: 80% 42%;
+    --screen: 78% 54%;
   }
   .ps-copy {
-    inset: 17svh auto auto 5.5vw;
+    inset: 20svh auto auto 5.5vw;
   }
   .ps-title {
-    font-size: min(6.7vw, 13svh);
+    font-size: min(10.4vw, 21svh);
   }
   .ps-line {
     max-width: 27ch;
@@ -209,7 +203,7 @@
     font-size: 15px;
   }
   .ps-specs dd {
-    font-size: clamp(24px, 2.3vw, 36px);
+    font-size: clamp(22px, 1.8vw, 28px);
   }
   .ps-specs dt {
     font-size: 15px;

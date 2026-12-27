@@ -1,4 +1,4 @@
-import { Archivo, Geist, IBM_Plex_Mono, Instrument_Serif } from "next/font/google";
+import { Geist, IBM_Plex_Mono, Instrument_Serif } from "next/font/google";
 
 /**
  * Font cerita (redesign sinematik, docs/redesign/CREATIVE_DIRECTION.md §5): serif untuk kata-kata manusia,
@@ -29,10 +29,3 @@ export const plexMono = IBM_Plex_Mono({
 });
 
 export const labFonts = `${geist.variable} ${plexMono.variable}`;
-
-/** Judul adegan persona (contoh "Satu laptop, banyak dunia"): grotesk lebar, sumbu wdth 125. */
-export const archivo = Archivo({
-  variable: "--font-archivo",
-  subsets: ["latin"],
-  axes: ["wdth"],
-});

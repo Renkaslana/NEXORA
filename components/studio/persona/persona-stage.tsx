@@ -12,11 +12,11 @@ import "./persona-stage.css"
  * Transisi "masuk ke layar": gambar yang ditinggalkan membesar ke arah layar laptop lalu memudar, dan dunia
  * berikutnya sudah siap di bawahnya, jadi layar tidak pernah kosong. Teks memakai waktu sendiri, tidak ditarik scroll.
  */
-const WORLDS: { id: LandingProfileId; line: string; ink: "light" | "dark"; dot: string }[] = [
-  { id: "gamer", line: "Game berat, frame rate tinggi. Kartu grafis dan pendingin yang menentukan.", ink: "light", dot: "#ff3d12" },
-  { id: "kreator", line: "Edit video dan desain. Layar akurat, dan GPU yang ikut bekerja.", ink: "light", dot: "#e6296f" },
-  { id: "mahasiswa", line: "Skripsi, banyak tab, sesekali coding. RAM lega dan baterai seharian.", ink: "dark", dot: "#f0b429" },
-  { id: "kantor", line: "Laporan seharian, rapat tanpa jeda. Baterai dan keyboard yang utama.", ink: "light", dot: "#4f7cff" },
+const WORLDS: { id: LandingProfileId; line: string; dot: string }[] = [
+  { id: "gamer", line: "Game berat, frame rate tinggi.", dot: "#ff3d12" },
+  { id: "kreator", line: "Edit video dan desain, warna yang akurat.", dot: "#e6296f" },
+  { id: "mahasiswa", line: "Skripsi, banyak tab, sesekali coding.", dot: "#f0b429" },
+  { id: "kantor", line: "Laporan seharian, rapat tanpa jeda.", dot: "#4f7cff" },
 ]
 
 const src = (id: string, device: "desktop" | "mobile") => `/studio/persona/${id}-${device}.webp`
@@ -51,12 +51,10 @@ export function PersonaStage({ profiles }: { profiles: LandingProfile[] }) {
     window.scrollTo({ top: top + (range * i) / (WORLDS.length - 1), behavior: "instant" })
   }, [])
 
-  const ink = WORLDS[active].ink
   return (
     <div ref={root} style={{ height: `${WORLDS.length * 100}svh` }}>
       <div
         className="ps-stage"
-        data-ink={ink}
         onTouchStart={(e) => {
           touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }
         }}

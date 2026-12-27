@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { archivo, labFonts } from "@/app/fonts"
+import { instrumentSerif, labFonts } from "@/app/fonts"
 import { PersonaStage } from "@/components/studio/persona/persona-stage"
 import { getLandingProfiles } from "@/lib/api"
 
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function PersonaPage() {
   return (
-    <main className={`${labFonts} ${archivo.variable} font-lab bg-lab-ink`}>
+    <main className={`${labFonts} ${instrumentSerif.variable} font-lab bg-lab-ink`}>
       <PersonaStage profiles={getLandingProfiles()} />
     </main>
   )
