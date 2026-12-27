@@ -36,6 +36,9 @@ YAW = -24
 # penuh (SWIPE bingkai ke kiri-kanan) isi layar digeser seperti berpindah desktop. Isi layar tidak pernah dilebur.
 ORDER = ["gamer", "kreator", "mahasiswa", "kantor"]
 HOLD, EXIT, SWIPE = 24, 48, 10
+# Dunia yang layarnya sudah menampilkan dunia berikutnya sejak awal (contoh "tembus", Fahren 27 Des 2026): kamera
+# masuk sekali jalan selama EXIT penuh dan bingkai terakhirnya menyambung ke bingkai 0 dunia itu. Tanpa geser/mundur.
+TUNNEL = set(B.arg("--tembus", "gamer").split(","))
 GLOW_FULL = 1.35  # terang layar saat memenuhi bingkai; sama untuk semua dunia supaya sambungannya tak terlihat
 ANIM = []  # fungsi(f, o) yang memperbarui kain, air, debu, kertas. f = bingkai adegan; o = fase putaran 0..2π
 # Putaran saat berhenti (--loop): kamera diam di bingkai REST, fase o berputar penuh dalam LOOP bingkai. Semua gerak
@@ -762,8 +765,46 @@ def screen_swipe(persona):
     return update
 
 
-def away(f):
+def gate_path(persona, device):
+    return OUT / "gerbang" / f"{persona}-{device}.exr"
+
+
+def render_gate(persona, device):
+    """Bingkai 0 sebuah dunia selebar layar laptop (16:10), linear, untuk dipasang di layar dunia sebelumnya."""
+    cam = build(persona)
+    aim(cam, device, persona)
+    clear_text_area(cam, device)
+    for step in ANIM:
+        step(0)
+    fly(cam, device, 0)
+    sc = bpy.context.scene
+    h = RES[device][1]
+    sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = round(h * 0.301 / 0.188), h, 100
+    sc.render.image_settings.file_format, sc.render.image_settings.color_depth = "OPEN_EXR", "16"
+    sc.render.filepath = str(gate_path(persona, device))
+    bpy.ops.render.render(write_still=True)
+
+
+def screen_world(persona, device):
+    """Pasang dunia berikutnya di layar. Isinya tidak pernah berubah; hanya terangnya turun ke nilai asli saat masuk."""
+    nt = B.MATS["screen"].node_tree
+    out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
+    tex, em = nt.nodes.new("ShaderNodeTexImage"), nt.nodes.new("ShaderNodeEmission")
+    tex.image = bpy.data.images.load(str(gate_path(ORDER[ORDER.index(persona) + 1], device)))
+    tex.extension = "EXTEND"
+    nt.links.new(tex.outputs[0], em.inputs["Color"])
+    nt.links.new(em.outputs[0], out.inputs["Surface"])
+
+    def update(f):
+        em.inputs["Strength"].default_value = 1.5 - 0.5 * smooth(away(f, True) / 0.8)
+    update(0)
+    return update
+
+
+def away(f, tunnel=False):
     """0 = di dunia ini, 1 = layar memenuhi bingkai (masuk setelah HOLD, atau mundur sebelum bingkai 0)."""
+    if tunnel:
+        return min(1, max(0, (f - HOLD) / EXIT))
     return min(1, max(0, (f - HOLD) / (EXIT / 2), -f / (EXIT / 2)))
 
 
@@ -772,7 +813,7 @@ def smooth(x):
     return x * x * x * (x * (6 * x - 15) + 10)
 
 
-def fly(cam, device, f):
+def fly(cam, device, f, tunnel=False):
     """HOLD: kamera mendekat pelan. EXIT: berbelok ke depan layar lalu masuk sampai layar tepat memenuhi bingkai;
     f negatif adalah kebalikannya, mundur dari layar ke dunia ini."""
     fov = CAMERA[device][2]
@@ -780,7 +821,7 @@ def fly(cam, device, f):
     # laju halus tanpa henti: hanyut pelan terus berjalan, terbang ditambahkan di atasnya
     pos = a + (b - a) * 0.045 * (f / HOLD) + Vector((-0.018 * f / HOLD, 0, 0))
     q0 = (b - pos).to_track_quat("-Z", "Y")
-    e = smooth(away(f))
+    e = smooth(away(f, tunnel))
     if e > 0:
         scr = bpy.data.objects["screen"]
         co = [scr.matrix_world @ v.co for v in scr.data.vertices]  # 0,1 = atas kiri-kanan; 3,2 = bawah
@@ -790,10 +831,10 @@ def fly(cam, device, f):
         dist = (co[0] - co[3]).length / 2 / math.tan(math.radians(fov) / 2)
         end = c + n * dist
         q1 = Matrix((right, up, n)).transposed().to_quaternion()
-        q = q0.slerp(q1, smooth(away(f) * 1.15))
+        q = q0.slerp(q1, smooth(away(f, tunnel) * 1.15))
         # jarak ke layar disusutkan secara geometris supaya laju membesarnya rata
         d0, d1 = (pos - c).length, dist
-        v = (pos - c).normalized().lerp(n, smooth(away(f) * 1.15)).normalized()
+        v = (pos - c).normalized().lerp(n, smooth(away(f, tunnel) * 1.15)).normalized()
         cam.location = c + v * (d0 * (d1 / d0) ** e) if e < 1 else end
         # layar bergeser dari sisi bingkai ke tengah: koreksi arah mengikuti sisa sudut awal
         cam.rotation_mode = "QUATERNION"
@@ -834,21 +875,24 @@ def anim():
         dst = OUT / B.arg("--ke", "seq") / device
         dst.mkdir(parents=True, exist_ok=True)
         for k, persona in enumerate(ORDER):
-            lo = -(EXIT // 2) + 1 if k else 0
-            hi = HOLD if k == len(ORDER) - 1 else HOLD + EXIT // 2
+            tunnel = persona in TUNNEL
+            lo = -(EXIT // 2) + 1 if k and ORDER[k - 1] not in TUNNEL else 0
+            hi = HOLD if k == len(ORDER) - 1 else span - 1 if tunnel else HOLD + EXIT // 2
             frames = [f for f in range(lo, hi + 1) if picks is None or k * span + f in picks]
             if not frames:
                 continue
+            if tunnel and ("--gerbang" in sys.argv or not gate_path(ORDER[k + 1], device).exists()):
+                render_gate(ORDER[k + 1], device)
             cam = build(persona)
             aim(cam, device, persona)
             clear_text_area(cam, device)
             bpy.context.view_layer.update()
-            show = screen_swipe(persona)
+            show = screen_world(persona, device) if tunnel else screen_swipe(persona)
             for f in frames:
                 for step in ANIM:
                     step(f)
                 show(f)
-                fly(cam, device, f)
+                fly(cam, device, f, tunnel)
                 render_to(dst / f"{k * span + f:04d}.png", RES[device])
 
 
@@ -865,6 +909,8 @@ def loop():
             cam = build(persona)
             aim(cam, device, persona)
             clear_text_area(cam, device)
+            if persona in TUNNEL:
+                screen_world(persona, device)
             fly(cam, device, REST)
             for j in picks:
                 for step in ANIM:
@@ -881,6 +927,8 @@ def main():
     for persona in PERSONAS:
         cam = build(persona)
         for device in B.DEVICES:
+            if persona in TUNNEL:
+                screen_world(persona, device)
             aim(cam, device, persona)
             clear_text_area(cam, device)
             render_to(OUT / f"{persona}-{device}.png", RES[device])
