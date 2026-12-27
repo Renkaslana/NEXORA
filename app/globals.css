@@ -1,4 +1,11 @@
-@import "tailwindcss";
+/* Hanya folder kode yang dipindai. Pemindaian otomatis ikut membaca ribuan gambar di public/ dan scripts/ sampai build
+   gagal (os error 1450). Folder baru yang memakai kelas Tailwind harus ditambahkan di sini. */
+@import "tailwindcss" source(none);
+@source "../app";
+@source "../components";
+@source "../lib";
+@source "../data";
+@source "../store";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
