@@ -133,9 +133,21 @@
   pointer-events: none;
 }
 /* HP: selalu di kiri tombol menu navbar, juga saat navbar tersembunyi. */
+/* Sengaja samar: cukup terlihat saat dicari, tidak menyaingi gambar. Area sentuh tetap 44px. */
 .ls-stage .ps-pause {
   top: 10px;
   right: 58px;
+  border-color: transparent;
+  background: transparent;
+  color: rgb(255 255 255 / 0.55);
+  transition: color 160ms ease-out;
+}
+.ls-stage .ps-pause svg {
+  width: 14px;
+  height: 14px;
+}
+.ls-stage .ps-pause:is(:hover, :focus-visible) {
+  color: #fff;
 }
 .ls-jump button {
   position: absolute;

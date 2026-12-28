@@ -143,6 +143,8 @@ Hero (usulan Fahren): laptop tertutup berlogo SPECO di alas
   - **Uji HP sungguhan, 28 Des 2026** (satu HP Android milik Fahren, 375x747 @3.25, lewat hotspot): tingkat `tajam` bertahan sampai
     akhir, 58-62 fps di semua bagian yang terukur, 2 bingkai di atas 34 ms, jeda terpanjang 67 ms (Gamer), 27,8 MB terunduh.
     Bagian pembuka tidak terekam. HP kelas bawah, iPhone, dan unduhan lambat lewat internet belum diuji.
+  - **Tombol jeda, 28 Des 2026** (permintaan Fahren): di landing tombol jeda gerak latar dibuat samar (ikon 14 px, putih 55%, tanpa
+    bulatan hitam) dan jelas saat disorot atau difokus. Tidak dihapus karena WCAG 2.2.2; area sentuh tetap 44 px.
   - **Unduhan aura, 28 Des 2026:** putaran aura diunduh sejak kamera masih terbang, didahulukan dari bingkai gerak, dan
     mulai diputar sebelum lengkap bila sisanya cukup cepat tiba. Gambar landing disimpan browser 7 hari (`next.config.ts`);
     bila dirender ulang, ganti nama foldernya.
