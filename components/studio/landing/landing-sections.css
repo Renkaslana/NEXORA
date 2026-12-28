@@ -139,12 +139,12 @@
   right: 58px;
   border-color: transparent;
   background: transparent;
-  color: rgb(255 255 255 / 0.55);
+  color: rgb(255 255 255 / 0.3);
   transition: color 160ms ease-out;
 }
 .ls-stage .ps-pause svg {
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
 }
 .ls-stage .ps-pause:is(:hover, :focus-visible) {
   color: #fff;
